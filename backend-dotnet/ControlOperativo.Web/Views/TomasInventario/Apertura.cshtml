@@ -1,0 +1,145 @@
+@using ControlOperativo.Application.Abstractions
+@using System.Globalization
+@model TomaInventarioDetalle
+@{
+    var doc = (AperturaCentral)ViewData["Apertura"]!;
+    var abierta = Model.Toma.Estado == "En proceso";
+    var gt = CultureInfo.GetCultureInfo("es-GT");
+    var grupos = doc.Lineas.GroupBy(x => x.ProductoId).ToArray();
+    var total = doc.Lineas.Sum(x => AperturaCentral.Valor(x) ?? 0m);
+    ViewData["Title"] = "Inventario inicial";
+}
+<link rel="stylesheet" href="~/inventario-traslados.css" asp-append-version="true" />
+<section class="branch-page admin-module ti-page">
+    <header class="branch-heading admin-module-heading">
+        <div><span class="eyebrow">Bodega Central · @Model.Toma.Estado</span><h1>Inventario inicial</h1>
+            <small>@Model.Toma.Id · Versión @doc.Revision</small></div>
+        <a class="secondary-link" asp-action="Index" asp-route-sucursalId="@Model.Toma.SucursalId">Volver a inventarios</a>
+    </header>
+    @if (TempData["Error"] is string error) { <div class="error-banner" role="alert">@error</div> }
+    @if (TempData["Success"] is string ok) { <div class="success-banner" role="status">@ok</div> }
+    <div class="ti-kpi-strip">
+        <div class="ti-kpi"><span>Productos</span><strong>@grupos.Length</strong></div>
+        <div class="ti-kpi"><span>Valor conocido</span><strong>Q @total.ToString("N2",gt)</strong></div>
+        <div class="ti-kpi"><span>Productos con existencia pendiente de valorización</span><strong>@grupos.Count(g => AperturaCentral.CantidadPendiente(g) > 0m)</strong></div>
+    </div>
+    @if (abierta)
+    {
+        var productos = (IReadOnlyList<ProductoBodegaFila>)ViewData["Catalogo"]!;
+        var disponibles = (IReadOnlyList<ProductoBodegaFila>)ViewData["Disponibles"]!;
+        <section class="cg-section-card">
+            <h2>Conteo por presentación</h2>
+            <p>Guarda cada presentación o lote por separado. Solo se admiten productos sin movimientos previos en Central.</p>
+            <form asp-action="RegistrarInicial" method="post" class="ti-fields">
+                <input type="hidden" name="revision" value="@doc.Revision" />
+                <label>Producto<select name="productoId" required id="ini-producto">
+                    <option value="">Selecciona un producto</option>
+                    @foreach (var p in productos)
+                    {
+                        <option value="@p.ProductoId" data-unidad="@p.UnidadBase">@p.Codigo @p.Nombre · @p.UnidadBase</option>
+                    }
+                </select></label>
+                <label>Presentación<select name="empaque" id="ini-empaque"><option value="">Unidad base</option></select></label>
+                <label>Cantidad<input required type="number" name="cantidad" min="0.001" step="0.001" /></label>
+                <label hidden id="ini-contenido">Contenido real total o individual<input name="contenido" placeholder="98.25 o 48.5;49.75" maxlength="4000" /></label>
+                <label><span id="ini-costo-texto">Costo por unidad de control (Q)</span><input name="costo" type="number" min="0.0001" step="0.0001" placeholder="Pendiente" /></label>
+                <label>o importe total de la línea (Q)<input name="importe" type="number" min="0.01" step="0.01" placeholder="Pendiente" /></label>
+                <label>Lote<input name="lote" maxlength="60" /></label>
+                <label>Vencimiento<input type="date" name="vence" /></label>
+                <button class="primary-link">Guardar en borrador</button>
+            </form>
+            <template id="ini-opciones">
+                @foreach (var p in productos)
+                {
+                    @foreach (var e in p.Presentaciones.Where(x => x.Activa))
+                    {
+                        <option data-id="@p.ProductoId" data-variable="@(e.ContenidoVariable ? "1" : "0")" value="@e.Nombre">@e.Nombre · @e.FactorConversion.ToString("0.####") @p.UnidadBase @(e.ContenidoVariable ? "(variable)" : "")</option>
+                    }
+                }
+            </template>
+        </section>
+        <details class="cg-section-card"><summary>Habilitar un producto existente o crear un insumo</summary>
+            <form asp-action="HabilitarInicial" method="post" class="ti-fields">
+                <label>Catálogo maestro<select name="productoId" required><option value="">Selecciona un producto</option>
+                    @foreach (var p in disponibles.Where(x => x.Tipo != "Transformado")) { <option value="@p.ProductoId">@p.Codigo @p.Nombre</option> }
+                </select></label><button class="secondary-link">Habilitar</button>
+            </form>
+            <form asp-action="NuevoInsumo" asp-route-id="@Model.Toma.Id" method="post" class="ti-fields">
+                <label>Nombre<input name="nombre" required maxlength="120" /></label>
+                <label>Código<input name="codigo" maxlength="40" /></label>
+                <label>Unidad<input name="unidad" required value="Unidad" /></label><button class="secondary-link">Crear insumo</button>
+            </form>
+        </details>
+        <details class="cg-section-card"><summary>Importar desde Excel</summary>
+            <p>Hasta 500 filas y 2 MB. Usa códigos de producto como texto. Deja la presentación vacía para la unidad base. Para empaques variables escribe el contenido total o los pesos separados por punto y coma. Costo: por presentación en empaques fijos y por unidad de control en la unidad base o en empaques variables; o bien ImporteTotal con el valor de la línea. Sin costo ni importe, la línea queda pendiente de valorización. Usa punto decimal y fechas AAAA-MM-DD.</p>
+            <form asp-action="RegistrarInicial" method="post" enctype="multipart/form-data" class="ti-fields">
+                <input type="hidden" name="revision" value="@doc.Revision" />
+                <a class="secondary-link" asp-action="PlantillaInicial">Descargar plantilla</a>
+                <input type="file" name="archivo" accept=".xlsx" required aria-label="Archivo de inventario inicial" />
+                <button class="primary-link">Agregar al borrador</button>
+            </form>
+        </details>
+    }
+    <section class="cg-section-card">
+        <h2>Revisión por producto</h2>
+        @if (grupos.Length == 0) { <p>Aún no hay productos registrados.</p> }
+        @foreach (var g in grupos)
+        {
+            var promedio = AperturaCentral.Promedio(g);
+            var pendienteGrupo = AperturaCentral.CantidadPendiente(g);
+            <details>
+                <summary>@g.First().Nombre · @g.Sum(x => x.Total).ToString("0.###") @g.First().Unidad · @(promedio.HasValue ? $"Q {promedio:N6} por unidad valorizada" : "Sin costo conocido")@(pendienteGrupo > 0m ? $" · {pendienteGrupo:0.###} {g.First().Unidad} pendientes de valorización" : "")</summary>
+                @foreach (var x in g)
+                {
+                    var f = x.Entrada;
+                    <div class="ti-fields">
+                        <span>@f.Cantidad.ToString("0.###") @(f.Empaque == "" ? x.Unidad : f.Empaque) × @x.FactorNominal.ToString("0.####") · Real @x.Total.ToString("0.###") @x.Unidad @f.Contenido</span>
+                        <span>@(AperturaCentral.Valor(x) is decimal valorLinea ? $"Q {valorLinea:N2} (Q {AperturaCentral.CostoBase(x):N6} por {x.Unidad})" : "Pendiente de valorización") · Lote @f.Lote @f.Vence</span>
+                        @if (abierta)
+                        {
+                            <form asp-action="RegistrarInicial" method="post">
+                                <input type="hidden" name="revision" value="@doc.Revision" />
+                                <button class="secondary-link" name="quitar" value="@Array.IndexOf(doc.Lineas.ToArray(), x)">Quitar fila</button>
+                            </form>
+                        }
+                    </div>
+                }
+            </details>
+        }
+    </section>
+    @if (abierta && grupos.Length > 0)
+    {
+        <form asp-action="Finalizar" asp-route-id="@Model.Toma.Id" method="post" class="ti-fields">
+            <input type="hidden" name="revisionInicial" value="@doc.Revision" />
+            <label><input type="checkbox" required /> Revisé el conteo y los costos. Las cantidades sin costo quedarán pendientes de valorización y no podrán despacharse hasta valorizarlas. Al confirmar se registrarán las existencias y se cerrará la apertura.</label>
+            <button class="primary-link">Confirmar inventario inicial</button>
+        </form>
+    }
+</section>
+@section Scripts {
+<script>
+(() => {
+    const producto = document.querySelector('#ini-producto');
+    if (!producto) return;
+    const empaque = document.querySelector('#ini-empaque');
+    const real = document.querySelector('#ini-contenido');
+    const opciones = document.querySelector('#ini-opciones').content.querySelectorAll('option');
+    function cambiar() {
+        const variable = empaque.selectedOptions[0]?.dataset.variable === '1';
+        real.hidden = !variable;
+        real.querySelector('input').disabled = !variable;
+        real.querySelector('input').required = variable;
+        producto.form.elements.cantidad.step = empaque.value ? '1' : '0.001';
+        document.querySelector('#ini-costo-texto').textContent = empaque.value && !variable
+            ? 'Costo por presentación (Q)' : 'Costo por unidad de control (Q)';
+    }
+    producto.onchange = () => {
+        empaque.replaceChildren(new Option(producto.selectedOptions[0]?.dataset.unidad || 'Unidad base',''));
+        for (const o of opciones) if (o.dataset.id === producto.value) empaque.append(o.cloneNode(true));
+        cambiar();
+    };
+    empaque.onchange = cambiar;
+    producto.onchange();
+})();
+</script>
+}

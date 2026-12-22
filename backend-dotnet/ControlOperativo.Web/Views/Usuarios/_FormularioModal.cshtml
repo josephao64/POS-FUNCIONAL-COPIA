@@ -1,0 +1,96 @@
+@model ControlOperativo.Web.Models.UsuarioFormViewModel
+<form asp-controller="Usuarios" asp-action="Editar" asp-route-uid="@Model.Uid" method="post" class="usr-edit-form">
+    @Html.AntiForgeryToken()
+    <header class="usr-edit-head">
+        <div>
+            <span class="usr-edit-eyebrow">SEGURIDAD · ADMINISTRACIÓN</span>
+            <h2 id="usr-edit-title">Editar usuario</h2>
+            <p>Actualiza el acceso y alcance de esta cuenta.</p>
+        </div>
+        <button type="button" class="usr-edit-close" data-user-edit-cancel aria-label="Cerrar">×</button>
+    </header>
+
+    <div class="usr-edit-body">
+        <div asp-validation-summary="ModelOnly" class="usr-edit-summary" role="alert"></div>
+
+        <div class="usr-edit-field usr-edit-field-wide">
+            <label asp-for="Usuario">Nombre de usuario</label>
+            <input asp-for="Usuario" autocomplete="off" required autofocus />
+            <span asp-validation-for="Usuario" class="usr-edit-validation"></span>
+        </div>
+
+        <div class="usr-edit-field">
+            <label asp-for="Rol">Rol</label>
+            @if (User.IsInRole("superadmin"))
+            {
+                <select asp-for="Rol" id="usr-edit-role">
+                    <option value="viewer">Cajero</option>
+                    <option value="cocina">Cocina</option>
+                    <option value="inventario">Encargado de bodega central</option>
+                    <option value="abastecimiento">Encargado de abastecimiento de sucursal</option>
+                    <option value="admin">Administración</option><option value="encargado">Encargado de sucursal</option><option value="produccion">Producción</option>
+                    <option value="superadmin">Superadmin</option>
+                </select>
+            }
+            else
+            {
+                <select asp-for="Rol" id="usr-edit-role">
+                    <option value="viewer">Cajero</option>
+                    <option value="cocina">Cocina</option>
+                </select>
+            }
+            <span asp-validation-for="Rol" class="usr-edit-validation"></span>
+        </div>
+
+        <div class="usr-edit-field" id="usr-edit-branch-field" hidden="@(Model.Rol is "superadmin" or "inventario" ? "hidden" : null)">
+            <label asp-for="SucursalId">Sucursal principal</label>
+            @if (User.IsInRole("superadmin"))
+            {
+                <select asp-for="SucursalId">
+                    <option value="">Selecciona una sucursal</option>
+                    @foreach (var branch in Model.Sucursales) { <option value="@branch.Id">@branch.Nombre</option> }
+                </select>
+            }
+            else
+            {
+                <input type="hidden" asp-for="SucursalId" />
+                <input value="@(Model.Sucursales.FirstOrDefault(x => x.Id == Model.SucursalId)?.Nombre ?? Model.SucursalId)" disabled />
+            }
+            <span asp-validation-for="SucursalId" class="usr-edit-validation"></span>
+        </div>
+
+        <div class="usr-edit-field" id="usr-edit-area-field" hidden="@(Model.Rol != "cocina" ? "hidden" : null)">
+            <label asp-for="AreaPreparacionId">Área de preparación</label>
+            <select asp-for="AreaPreparacionId" id="usr-edit-area">
+                @foreach (var area in Model.AreasPreparacion)
+                {
+                    <option value="@area.Id">@area.Nombre@(area.EsPredeterminada ? " (predeterminada)" : "")</option>
+                }
+                <option value="">Todas las áreas (monitor general)</option>
+            </select>
+            <small>Define qué comandas verá esta cuenta en el monitor de preparación.</small>
+            <span asp-validation-for="AreaPreparacionId" class="usr-edit-validation"></span>
+        </div>
+
+        <div class="usr-edit-field usr-edit-field-wide">
+            <label asp-for="Password">Nueva contraseña <span>(opcional)</span></label>
+            <input asp-for="Password" autocomplete="new-password" placeholder="Déjalo vacío para conservar la actual" />
+            <span asp-validation-for="Password" class="usr-edit-validation"></span>
+        </div>
+
+        <div class="usr-edit-field usr-edit-field-wide">
+            <label asp-for="Pin">PIN único de acceso <span>(@(Model.TienePin ? "ya configurado · opcional para cambiar" : "opcional · 4 a 6 dígitos"))</span></label>
+            <input asp-for="Pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="off" placeholder="@(Model.TienePin ? "Déjalo vacío para conservar el PIN actual" : "Ej. 4827 (único por usuario)")" />
+            <small>Se utiliza para autorizaciones rápidas en el POS sin pedir usuario y contraseña.</small>
+            <span asp-validation-for="Pin" class="usr-edit-validation"></span>
+        </div>
+
+        <label class="usr-edit-check"><input asp-for="DebeCambiarContrasena" /> Obligar a cambiarla en el siguiente ingreso</label>
+        <label class="usr-edit-check"><input asp-for="Deshabilitado" /> Cuenta deshabilitada</label>
+    </div>
+
+    <footer class="usr-edit-foot">
+        <button type="button" class="usr-edit-cancel" data-user-edit-cancel>Cancelar</button>
+        <button type="submit" class="usr-edit-save">Guardar cambios</button>
+    </footer>
+</form>

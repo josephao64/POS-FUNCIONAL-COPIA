@@ -1,0 +1,515 @@
+@using System.Globalization
+@using System.Text.Json
+@model ControlOperativo.Application.Abstractions.PedidoDetalle
+@{
+    var posBodega = ViewData["BodegaPos"] is true;
+    if (posBodega) { Layout = "_PedidosPos"; }
+    var pedidosBase = posBodega ? "/pos/bodega" : "/inventario/abastecimiento";
+    var p = Model.Pedido;
+    var gt = CultureInfo.GetCultureInfo("es-GT");
+    ViewData["Title"] = $"Pedido {p.Folio}";
+    ViewData["TopbarEyebrow"] = "BODEGA CENTRAL · PEDIDO DE SUCURSAL A BODEGA";
+    ViewData["TopbarTitle"] = $"Pedido {p.Folio} · {p.Sucursal}";
+    ViewData["CompactContentCard"] = true;
+    DateTime Guatemala(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).AddHours(-6);
+    var esAbierto = p.Estado is "Solicitado" or "EnRevision" or "Aprobado" or "Preparando" or "AtendidoParcial";
+    var esVistaSucursal = ViewData["EsVistaSucursal"] is true || User.IsInRole("admin") || User.IsInRole("abastecimiento");
+    var puedeGestionarBodega = !esVistaSucursal && (User.IsInRole("superadmin") || User.IsInRole("inventario"));
+    var puedeCrearPedido = posBodega ? User.PuedeAcceder("pedidos-pos", "crear") : User.IsInRole("superadmin") || User.IsInRole("admin") || User.IsInRole("abastecimiento");
+    var origenAbastecimiento = ViewData["OrigenAbastecimiento"] is true || esVistaSucursal;
+    var volverUrl = origenAbastecimiento
+        ? $"{pedidosBase}?tab=recepciones&vista=pedidos&sucursalId={Uri.EscapeDataString(p.SucursalId)}"
+        : "/inventario/traslados?tab=traslados&subtab=pedidos";
+    var trasladoBaseUrl = posBodega ? "/pos/bodega/traslados" : origenAbastecimiento ? "/inventario/abastecimiento/traslados" : "/inventario/traslados";
+    var repetirUrl = $"{pedidosBase}?tab=pedidos&repetirPedido={Uri.EscapeDataString(p.Id)}&sucursalId={Uri.EscapeDataString(p.SucursalId)}";
+    var editarUrl = $"{pedidosBase}?tab=pedidos&editarPedido={Uri.EscapeDataString(p.Id)}&sucursalId={Uri.EscapeDataString(p.SucursalId)}";
+    var esEditableAntesAprobacion = p.Estado is "Solicitado" or "EnRevision" && p.TotalDespachado == 0m && Model.TrasladosVinculados.All(t => t.Estado == "Cancelado");
+    var nuevoPedidoUrl = $"{pedidosBase}?tab=pedidos&sucursalId={Uri.EscapeDataString(p.SucursalId)}";
+
+    string Presentacion(ControlOperativo.Application.Abstractions.PedidoDetalleItem it) =>
+        !string.IsNullOrWhiteSpace(it.PresentacionNombre)
+            ? it.PresentacionNombre.Trim().ToUpperInvariant()
+            : (string.IsNullOrWhiteSpace(it.Unidad) ? "UNIDAD" : it.Unidad.Trim()).ToUpperInvariant();
+
+    string EstadoTexto(string e) => e switch
+    {
+        "Solicitado" => "Solicitado",
+        "EnRevision" => "En revisión",
+        "Aprobado" => "Aprobado",
+        "Preparando" => "Preparando",
+        "AtendidoParcial" => "Atendido parcial",
+        "PendienteConciliacion" => "Pendiente de conciliación",
+        "AtendidoTotal" => "Atendido total",
+        "Rechazado" => "Rechazado",
+        "Cancelado" => "Cancelado",
+        _ => e
+    };
+
+    string EstadoClase(string e) => e switch
+    {
+        "AtendidoTotal" => "is-done",
+        "Aprobado" or "Preparando" or "AtendidoParcial" or "PendienteConciliacion" => "is-transit",
+        "Solicitado" or "EnRevision" => "is-warning",
+        "Rechazado" or "Cancelado" => "is-danger",
+        _ => "is-draft"
+    };
+
+    int PasoPedido(string e) => e switch
+    {
+        "Solicitado" => 1,
+        "EnRevision" or "Aprobado" => 2,
+        "Preparando" => 3,
+        "AtendidoParcial" or "PendienteConciliacion" or "AtendidoTotal" => 4,
+        _ => 0
+    };
+
+    string EstadoTrasladoTexto(string e) => e switch
+    {
+        "EnTransito" => "En tránsito",
+        "RecepcionParcial" => "Recepción parcial",
+        "RecibidoConDiferencia" => "Recibido con diferencia",
+        "Recibido" => "Recibido",
+        "Cancelado" => "Cancelado",
+        _ => e
+    };
+
+    var creadoGt = Guatemala(p.CreadoAt);
+    string FormatearDiaYHora(DateTime dt)
+    {
+        var dRaw = dt.ToString("dddd", gt);
+        var dCap = dRaw.Length > 0 ? char.ToUpper(dRaw[0], gt) + dRaw[1..] : dRaw;
+        var hTxt = dt.ToString("hh:mm tt", CultureInfo.InvariantCulture)
+            .Replace("AM", "a. m.", StringComparison.Ordinal)
+            .Replace("PM", "p. m.", StringComparison.Ordinal);
+        return $"{dCap}, {dt:dd/MM/yyyy} · {hTxt}";
+    }
+    var diaYHoraTexto = FormatearDiaYHora(creadoGt);
+    var editadoDiaYHoraTexto = p.EditadoAt.HasValue ? FormatearDiaYHora(Guatemala(p.EditadoAt.Value)) : "";
+    var paso = PasoPedido(p.Estado);
+    var totalAprobado = Model.Items.Sum(i => i.CantidadAprobada ?? i.CantidadSolicitada);
+    var totalPendiente = Model.Items.Sum(i => i.PendientePorSurtir);
+    var totalEstimado = Model.Items.Sum(i => decimal.Round((i.CantidadAprobada ?? i.CantidadSolicitada) * i.CostoUnitario, 2, MidpointRounding.AwayFromZero));
+
+    var voucherDataJson = JsonSerializer.Serialize(new
+    {
+        folio = p.Folio,
+        tipoPedido = "Pedido de sucursal a bodega",
+        proveedor = "BODEGA CENTRAL",
+        sucursal = p.Sucursal.ToUpperInvariant(),
+        entregaEn = $"Tienda · {p.Sucursal.ToUpperInvariant()}",
+        solicitadoPor = p.SolicitadoPor,
+        diaYHora = diaYHoraTexto,
+        editadoPor = p.EditadoAt.HasValue ? (p.EditadoPor ?? "Usuario") : "",
+        editadoDiaYHora = editadoDiaYHoraTexto,
+        totalUnidades = p.TotalSolicitado.ToString("0.###", CultureInfo.InvariantCulture),
+        observacion = (p.Observacion ?? "").Trim(),
+        logoUrl = "/img/sistemi-restaurante-icon.png",
+        items = Model.Items.Select(it => new
+        {
+            producto = it.Producto.ToUpperInvariant(),
+            presentacion = Presentacion(it),
+            cantidad = it.CantidadSolicitada.ToString("0.###", CultureInfo.InvariantCulture)
+        })
+    });
+}
+<link rel="stylesheet" href="~/inventario-traslados.css" asp-append-version="true" />
+<section class="branch-page admin-module ti-page ti-order-doc ab-compact-page" data-transfer-page>
+    <div class="po-detail-bar ti-no-print">
+        <div class="po-detail-bar-meta">
+            <span class="ti-status @EstadoClase(p.Estado)">@EstadoTexto(p.Estado)</span>
+            <span>Realizado por <strong>@p.SolicitadoPor</strong> · @diaYHoraTexto</span>
+        </div>
+        <div class="heading-actions">
+            <button type="button" class="primary-link" data-download-order-image>🖼 Descargar imagen</button>
+            <button type="button" class="secondary-link" data-print-order>🖨 Imprimir / PDF</button>
+            @if ((posBodega ? User.PuedeAcceder("pedidos-pos", "editar") : puedeCrearPedido) && esEditableAntesAprobacion)
+            {
+                <a class="secondary-link" href="@editarUrl">✎ Editar pedido</a>
+            }
+            @if (puedeCrearPedido)
+            {
+                <a class="secondary-link" href="@repetirUrl">↻ Repetir</a>
+            }
+            @if (origenAbastecimiento && puedeCrearPedido)
+            {
+                <a class="secondary-link" href="@nuevoPedidoUrl">＋ Nuevo pedido</a>
+            }
+            @if (puedeGestionarBodega && esAbierto)
+            {
+                <a class="primary-link" href="/inventario/traslados?tab=traslados&desdePedido=@p.Id">Preparar traslado</a>
+            }
+            <a class="secondary-link" href="@volverUrl">← Volver</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] is string ok) { <div class="success-banner ti-no-print" role="status">@ok</div> }
+    @if (TempData["Error"] is string error) { <div class="error-banner ti-no-print" role="alert">@error</div> }
+
+    <article class="po-voucher-card" data-order-voucher="@voucherDataJson" aria-label="Comprobante de pedido @p.Folio">
+        <div class="po-voucher-banner">
+            <div class="po-voucher-banner-left">
+                <div class="po-voucher-logo-badge">
+                    <img src="/img/sistemi-restaurante-icon.png" alt="SISTEMI POS" class="po-voucher-logo" />
+                </div>
+                <div>
+                    <span class="po-voucher-kicker">SISTEMI POS</span>
+                    <h2 class="po-voucher-title">Orden de Pedido</h2>
+                    <span class="po-voucher-type-pill">PEDIDO DE SUCURSAL A BODEGA</span>
+                </div>
+            </div>
+            <div class="po-voucher-folio-box">
+                <span>ID PEDIDO</span>
+                <strong>@p.Folio</strong>
+            </div>
+        </div>
+
+        <div class="po-voucher-body">
+            <div class="po-voucher-route">
+                <div>
+                    <span>SUCURSAL SOLICITANTE</span>
+                    <strong>@p.Sucursal.ToUpperInvariant()</strong>
+                </div>
+                <span class="po-voucher-route-arrow" aria-hidden="true">→</span>
+                <div>
+                    <span>DESTINO / BODEGA</span>
+                    <strong>BODEGA CENTRAL</strong>
+                </div>
+            </div>
+
+            <div class="po-voucher-meta-grid">
+                <div class="po-voucher-meta-tile">
+                    <span>TIPO DE PEDIDO</span>
+                    <strong>Pedido de sucursal a bodega</strong>
+                </div>
+                <div class="po-voucher-meta-tile">
+                    <span>REALIZADO POR (USUARIO)</span>
+                    <strong>@p.SolicitadoPor</strong>
+                </div>
+                <div class="po-voucher-meta-tile">
+                    <span>DÍA Y HORA</span>
+                    <strong>@diaYHoraTexto</strong>
+                </div>
+                <div class="po-voucher-meta-tile">
+                    <span>ENTREGA EN</span>
+                    <strong>Tienda · @p.Sucursal.ToUpperInvariant()</strong>
+                </div>
+            </div>
+
+            @if (p.EditadoAt.HasValue)
+            {
+                <div class="po-voucher-edited" role="note">
+                    <span class="po-voucher-edited-badge">✎ PEDIDO EDITADO</span>
+                    <span>Editado por <strong>@(p.EditadoPor ?? "Usuario")</strong> el <strong>@editadoDiaYHoraTexto</strong></span>
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(p.Observacion))
+            {
+                <div class="po-voucher-note">
+                    <span>OBSERVACIÓN:</span> @p.Observacion
+                </div>
+            }
+
+            <div class="po-voucher-section-head">
+                <strong>Productos solicitados</strong>
+                <span>@Model.Items.Count producto(s)</span>
+            </div>
+
+            <div class="po-voucher-table-wrap">
+                <table class="po-voucher-table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Presentación</th>
+                            <th>Cantidad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var it in Model.Items)
+                    {
+                        <tr>
+                            <td class="po-v-prod">@it.Producto.ToUpperInvariant()</td>
+                            <td class="po-v-pres">@Presentacion(it)</td>
+                            <td class="po-v-qty">@it.CantidadSolicitada.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                        </tr>
+                    }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="2"><strong>Total de unidades solicitadas</strong></td>
+                            <td class="po-v-qty"><strong>@p.TotalSolicitado.ToString("0.###", CultureInfo.InvariantCulture)</strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <p class="po-voucher-thanks">Gracias por su pedido · SISTEMI POS</p>
+        </div>
+    </article>
+
+    @if (!string.IsNullOrWhiteSpace(p.MotivoCierre))
+    {
+        <div class="ti-notice is-warn ti-no-print"><strong>Motivo de cierre (@EstadoTexto(p.Estado)):</strong> @p.MotivoCierre</div>
+    }
+
+    @if (paso > 0)
+    {
+        <section class="cg-section-card ti-card ti-no-print">
+            <div class="ti-card-heading">
+                <div>
+                    <span class="eyebrow">SEGUIMIENTO</span>
+                    <h2>Estado del pedido: @EstadoTexto(p.Estado)</h2>
+                </div>
+                <span class="ti-role-badge">Despachado: @p.TotalDespachado.ToString("0.###", CultureInfo.InvariantCulture) / @p.TotalSolicitado.ToString("0.###", CultureInfo.InvariantCulture)</span>
+            </div>
+            @if (p.TotalDespachado > 0m)
+            {
+                @* Decisión 06: los distintos pendientes se muestran por separado. *@
+                <div class="ti-kpi-strip" aria-label="Situación del pedido">
+                    <div class="ti-kpi @(p.PorDespachar > 0 ? "is-warn" : "")"><span>Pendiente de despacho</span><strong>@p.PorDespachar.ToString("0.###", CultureInfo.InvariantCulture)</strong></div>
+                    <div class="ti-kpi"><span>En tránsito / por recibir</span><strong>@p.EnTransito.ToString("0.###", CultureInfo.InvariantCulture)</strong></div>
+                    <div class="ti-kpi"><span>Recibido y aceptado</span><strong class="ti-ok-text">@p.Recibido.ToString("0.###", CultureInfo.InvariantCulture)</strong></div>
+                    <div class="ti-kpi @(p.PorConciliar > 0 ? "is-alert" : "")"><span>Pendiente de conciliación</span><strong>@p.PorConciliar.ToString("0.###", CultureInfo.InvariantCulture)</strong></div>
+                </div>
+            }
+            <div class="ab-steps" aria-label="Avance de la orden de pedido">
+                <div class="ab-step-node @(paso > 1 ? "is-done" : paso == 1 ? "is-current" : "")">
+                    <span class="ab-step-dot">@(paso > 1 ? "✓" : "1")</span>
+                    <span class="ab-step-label">Solicitado</span>
+                </div>
+                <div class="ab-step-node @(paso > 2 ? "is-done" : paso == 2 ? "is-current" : "")">
+                    <span class="ab-step-dot">@(paso > 2 ? "✓" : "2")</span>
+                    <span class="ab-step-label">Aprobado</span>
+                </div>
+                <div class="ab-step-node @(paso > 3 ? "is-done" : paso == 3 ? "is-current" : "")">
+                    <span class="ab-step-dot">@(paso > 3 ? "✓" : "3")</span>
+                    <span class="ab-step-label">Preparando</span>
+                </div>
+                <div class="ab-step-node @(paso == 4 ? "is-done" : "")">
+                    <span class="ab-step-dot">@(paso == 4 ? "✓" : "4")</span>
+                    <span class="ab-step-label">@(p.Estado switch { "AtendidoParcial" => "Atendido parcial", "PendienteConciliacion" => p.PorConciliar > 0m ? "Por conciliar" : "Por recibir", _ => "Atendido" })</span>
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (puedeGestionarBodega)
+    {
+        <section class="cg-section-card ti-card ti-no-print">
+            <div class="ti-card-heading">
+                <div>
+                    <span class="eyebrow">GESTIÓN DE BODEGA CENTRAL</span>
+                    <h2>Aprobación y despacho del pedido</h2>
+                </div>
+                <span class="ti-role-badge">Revisado por: @(p.RevisadoPor ?? "Pendiente")</span>
+            </div>
+
+            <form method="post" action="/inventario/traslados/pedidos/@p.Id/estado" style="margin-top:8px;">
+                @Html.AntiForgeryToken()
+                <div class="ti-table-wrap">
+                    <table class="ti-items">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Producto</th>
+                                <th>Presentación</th>
+                                <th>Stock bodega</th>
+                                <th>Solicitado</th>
+                                <th>Aprobado @(esAbierto ? "(editable)" : "")</th>
+                                <th>Despachado</th>
+                                <th>Por despachar</th>
+                                <th>En tránsito</th>
+                                <th>Recibido</th>
+                                <th>Por conciliar</th>
+                                <th>Costo est.</th>
+                                <th>Subtotal est.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @for (var i = 0; i < Model.Items.Count; i++)
+                        {
+                            var it = Model.Items[i];
+                            var aprob = it.CantidadAprobada ?? it.CantidadSolicitada;
+                            var sub = decimal.Round(aprob * it.CostoUnitario, 2, MidpointRounding.AwayFromZero);
+                            <tr>
+                                <td>@(i + 1)</td>
+                                <td><strong>@it.Producto.ToUpperInvariant()</strong><small>@(string.IsNullOrWhiteSpace(it.Codigo) ? "Sin código" : it.Codigo)</small><input type="hidden" name="Aprobaciones[@i].ProductoId" value="@it.ProductoId" /><input type="hidden" name="Aprobaciones[@i].ItemId" value="@it.Id" /></td>
+                                <td>@Presentacion(it)</td>
+                                <td class="@(it.ExistenciaBodega < it.PendientePorSurtir ? "ti-shortage" : "ti-ok-text")">@it.ExistenciaBodega.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                                <td>@it.CantidadSolicitada.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                                <td>
+                                    @if (esAbierto)
+                                    {
+                                        @if (it.FactorConversion is > 0m)
+                                        {
+                                            <select name="Aprobaciones[@i].EnEmpaque" aria-label="Unidad de aprobación">
+                                                <option value="false">@it.Unidad</option>
+                                                <option value="true">@it.PresentacionNombre (×@it.FactorConversion)</option>
+                                            </select>
+                                        }
+                                        <input type="number" name="Aprobaciones[@i].CantidadAprobada" min="0" step="0.001" value="@aprob.ToString("0.###", CultureInfo.InvariantCulture)" />
+                                    }
+                                    else
+                                    {
+                                        <span>@aprob.ToString("0.###", CultureInfo.InvariantCulture)</span>
+                                    }
+                                </td>
+                                <td>@it.CantidadDespachada.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                                <td class="@(it.PendientePorSurtir > 0 ? "ti-shortage" : "")">@it.PendientePorSurtir.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                                <td>@it.EnTransito.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                                <td class="@(it.Recibido > 0 ? "ti-ok-text" : "")">@it.Recibido.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                                <td class="@(it.PorConciliar > 0 ? "ti-shortage" : "")">@it.PorConciliar.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                                <td>Q @it.CostoUnitario.ToString("N2", gt)</td>
+                                <td><strong>Q @sub.ToString("N2", gt)</strong></td>
+                            </tr>
+                        }
+                        </tbody>
+                        <tfoot>
+                            <tr class="ti-table-total">
+                                <td colspan="4"><strong>Totales (@Model.Items.Count líneas)</strong></td>
+                                <td><strong>@p.TotalSolicitado.ToString("0.###", CultureInfo.InvariantCulture)</strong></td>
+                                <td><strong>@totalAprobado.ToString("0.###", CultureInfo.InvariantCulture)</strong></td>
+                                <td><strong>@p.TotalDespachado.ToString("0.###", CultureInfo.InvariantCulture)</strong></td>
+                                <td><strong>@totalPendiente.ToString("0.###", CultureInfo.InvariantCulture)</strong></td>
+                                <td><strong>@p.EnTransito.ToString("0.###", CultureInfo.InvariantCulture)</strong></td>
+                                <td><strong>@p.Recibido.ToString("0.###", CultureInfo.InvariantCulture)</strong></td>
+                                <td><strong>@p.PorConciliar.ToString("0.###", CultureInfo.InvariantCulture)</strong></td>
+                                <td></td>
+                                <td><strong>Q @totalEstimado.ToString("N2", gt)</strong></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                @if (esAbierto)
+                {
+                    <div class="ti-form-footer">
+                        <p>Edita las cantidades aprobadas en la tabla y guarda el cambio de estado, o rechaza/cancela indicando motivo.</p>
+                        <div class="ti-footer-buttons">
+                            @if (p.Estado == "Solicitado") { <button type="submit" name="NuevoEstado" value="EnRevision" class="secondary-link">Marcar en revisión</button> }
+                            @if (p.Estado is "Solicitado" or "EnRevision") { <button type="submit" name="NuevoEstado" value="Aprobado" class="primary-link">Aprobar cantidades</button> }
+                            @if (p.Estado is "Solicitado" or "EnRevision" or "Aprobado") { <button type="submit" name="NuevoEstado" value="Preparando" class="secondary-link">En preparación</button> }
+                            @if (p.Estado is "Solicitado" or "EnRevision")
+                            {
+                                <button type="button" class="danger-link"
+                                        data-open-dialog="ti-pedido-reason-dialog"
+                                        data-action-url="/inventario/traslados/pedidos/@p.Id/estado"
+                                        data-dialog-title="Rechazar pedido @p.Folio"
+                                        data-dialog-desc="El pedido quedará en estado Rechazado y el historial se conservará. Indica el motivo obligatorio."
+                                        data-hidden-name="NuevoEstado" data-hidden-value="Rechazado">Rechazar pedido</button>
+                            }
+                            @if (p.Estado == "AtendidoParcial")
+                            {
+                                <button type="button" class="secondary-link"
+                                        data-open-dialog="ti-pedido-reason-dialog"
+                                        data-action-url="/inventario/traslados/pedidos/@p.Id/estado"
+                                        data-dialog-title="Cerrar pendientes de @p.Folio"
+                                        data-dialog-desc="Lo despachado se conserva y las cantidades pendientes ya no se enviarán. Indica el motivo obligatorio."
+                                        data-hidden-name="NuevoEstado" data-hidden-value="AtendidoTotal">Cerrar pendientes</button>
+                            }
+                            <button type="button" class="danger-link"
+                                    data-open-dialog="ti-pedido-reason-dialog"
+                                    data-action-url="/inventario/traslados/pedidos/@p.Id/estado"
+                                    data-dialog-title="Cancelar pedido @p.Folio"
+                                    data-dialog-desc="El pedido quedará en estado Cancelado conservando su trazabilidad. Indica el motivo obligatorio."
+                                    data-hidden-name="NuevoEstado" data-hidden-value="Cancelado">Cancelar pedido</button>
+                        </div>
+                    </div>
+                }
+                @if (p.Estado == "PendienteConciliacion")
+                {
+                    <div class="ti-form-footer">
+                        <p>Todo lo aprobado fue despachado. El pedido se completará solo al recibirse la mercadería en tránsito y resolverse las diferencias de sus traslados.</p>
+                        <div class="ti-footer-buttons">
+                            <button type="button" class="secondary-link"
+                                    data-open-dialog="ti-pedido-reason-dialog"
+                                    data-action-url="/inventario/traslados/pedidos/@p.Id/estado"
+                                    data-dialog-title="Cerrar @p.Folio con pendientes"
+                                    data-dialog-desc="El pedido quedará Atendido total. Las diferencias y la mercadería en tránsito seguirán pendientes y visibles en sus traslados. Indica el motivo obligatorio."
+                                    data-hidden-name="NuevoEstado" data-hidden-value="AtendidoTotal">Cerrar pedido con motivo</button>
+                        </div>
+                    </div>
+                }
+            </form>
+        </section>
+    }
+
+    <section class="cg-section-card ti-card ti-no-print">
+        <div class="ti-card-heading"><div><span class="eyebrow">TRAZABILIDAD</span><h2>Traslados vinculados (@Model.TrasladosVinculados.Count)</h2></div></div>
+        @if (Model.TrasladosVinculados.Count == 0)
+        {
+            <p class="ti-empty-stock">Aún no se ha generado ningún traslado a partir de este pedido.</p>
+        }
+        else
+        {
+            <div class="ti-table-wrap">
+                <table class="ti-items">
+                    <thead><tr><th>Folio</th><th>Fecha</th><th>Estado</th><th>Productos</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var t in Model.TrasladosVinculados)
+                    {
+                        <tr>
+                            <td><strong>@t.Folio</strong></td>
+                            <td>@Guatemala(t.DespachadoAt).ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@EstadoTrasladoTexto(t.Estado)</td>
+                            <td>@t.Productos</td>
+                            <td><a class="secondary-link ti-small-link" href="@trasladoBaseUrl/@t.Id">@(t.TienePendienteRecepcion && origenAbastecimiento && (!posBodega || (t.Estado != "RecibidoConDiferencia" && User.PuedeAcceder("pedidos-pos", "autorizar"))) ? "Verificar y recibir" : "Ver traslado")</a></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @if (Model.Historial is { Count: > 0 } historial)
+    {
+        <section class="cg-section-card ti-card ti-no-print">
+            <div class="ti-card-heading"><div><span class="eyebrow">TRAZABILIDAD</span><h2>Responsables del pedido</h2></div></div>
+            <div class="ti-table-wrap">
+                <table class="ti-items">
+                    <thead><tr><th>Fecha</th><th>Usuario</th><th>Operación</th><th>Detalle</th></tr></thead>
+                    <tbody>
+                    @foreach (var e in historial)
+                    {
+                        <tr>
+                            <td>@Guatemala(e.Fecha).ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@e.Usuario</td>
+                            <td>@e.Operacion</td>
+                            <td>@e.Detalle</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</section>
+
+@if (puedeGestionarBodega)
+{
+    <dialog id="ti-pedido-reason-dialog" class="ti-dialog ti-no-print" aria-labelledby="ti-ped-dlg-title">
+        <form method="post" action="">
+            @Html.AntiForgeryToken()
+            <div class="ti-dialog-head">
+                <div>
+                    <span class="eyebrow">CIERRE DE PEDIDO</span>
+                    <h3 id="ti-ped-dlg-title" data-dialog-title>Confirmar acción</h3>
+                </div>
+                <button type="button" class="ti-dialog-close" data-close-dialog aria-label="Cerrar modal">✕</button>
+            </div>
+            <div class="ti-dialog-content">
+                <p class="ti-copy" data-dialog-desc></p>
+                <label>Motivo obligatorio *
+                    <textarea name="MotivoCierre" rows="3" maxlength="300" required placeholder="Ej. Sin existencia disponible o solicitud duplicada"></textarea>
+                </label>
+            </div>
+            <div class="ti-dialog-footer">
+                <button type="button" class="secondary-link" data-close-dialog>Volver</button>
+                <button type="submit" class="danger-link">Confirmar</button>
+            </div>
+        </form>
+    </dialog>
+}
+<script src="~/inventario-traslados.js" asp-append-version="true" defer></script>
+

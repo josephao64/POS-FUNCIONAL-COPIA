@@ -1,0 +1,45 @@
+@model ControlOperativo.Web.Models.PagosAdministrativosIndexViewModel
+@{ ViewData["Title"] = "Pagos administrativos"; }
+<section class="branch-page admin-payments-page admin-module">
+    <header class="branch-heading admin-module-heading"><div><span class="eyebrow">FINANZAS · EGRESOS</span><h1>Pagos administrativos</h1><p>Registra pagos de la propietaria, una sucursal o una cuenta bancaria y consulta el historial.</p></div></header>
+    @if(TempData["Success"] is string success){<div class="success-banner">@success</div>}
+    @if(TempData["Error"] is string error){<div class="error-banner">@error</div>}
+    <section class="closure-card admin-payment-entry"><header><div><h2>Registrar pago</h2><p>La factura asociada actualiza el saldo por pagar; caja y bancos se reflejan según el origen.</p></div></header>
+        <form method="post" enctype="multipart/form-data" action="/finanzas/pagos-administrativos/nuevo" class="admin-payment-form">@Html.AntiForgeryToken()
+            <label>Fecha<input name="Fecha" type="date" value="@DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-6)).ToString("yyyy-MM-dd")" required/></label>
+            @if(Model.EsSuperadmin){<label>Sucursal<select name="SucursalId" id="admin-payment-branch" required><option value="">Selecciona una sucursal</option>@foreach(var branch in Model.Sucursales){<option value="@branch.Id" selected="@(Model.FormSucursalId==branch.Id)">@branch.Nombre</option>}</select></label>}
+            else{<input type="hidden" name="SucursalId" value="@Model.FormSucursalId"/><label>Sucursal<input value="@(Model.Sucursales.FirstOrDefault(x=>x.Id==Model.FormSucursalId)?.Nombre??Model.FormSucursalId)" disabled/></label>}
+            <label>Tipo de gasto<input name="Tipo" maxlength="120" required placeholder="Ej. Alquiler"/></label>
+            <label>Beneficiario / proveedor<input name="Beneficiario" maxlength="160" required/></label>
+            <label class="admin-payment-wide">Descripción<input name="Descripcion" maxlength="1000"/></label>
+            <label>Monto (Q)<input name="Monto" type="number" min="0.01" step="0.01" placeholder="0.00" required/></label>
+            <label>Pagado por<select name="PagadoPor" id="admin-payment-payer"><option>Sucursal</option><option selected>Propietaria</option><option>Cuenta bancaria del negocio</option></select></label>
+            <label>Forma de pago<select name="FormaPago" id="admin-payment-method"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Cheque</option></select></label>
+            <label class="admin-payment-bank">Cuenta bancaria<select name="CuentaBancariaId" id="admin-payment-account"><option value="">Selecciona cuenta</option>@foreach(var account in Model.CuentasBancarias){<option value="@account.Id" data-branches="@string.Join(',',account.Sucursales.Select(x=>x.Id))">@account.Banco · @account.Numero · @account.Nombre</option>}</select></label>
+            <label>Factura pendiente (opcional)<select name="CuentaPorPagarId" id="admin-payment-debt"><option value="">No aplica</option>@foreach(var debt in Model.Facturas){<option value="@debt.Id" data-branch="@debt.SucursalId" data-vendor="@debt.Proveedor" data-reference="@debt.Referencia" data-balance="@debt.Saldo">@debt.Proveedor · @debt.Referencia · saldo Q @debt.Saldo.ToString("N2")</option>}</select></label>
+            <label>Referencia<input name="Referencia" maxlength="160"/></label>
+            <label>Comprobante<input name="Comprobante" type="file" accept="image/jpeg,image/png,image/webp,.pdf"/></label>
+            <label class="admin-payment-wide">Observación<textarea name="Observacion" maxlength="1000" rows="2"></textarea></label>
+            <div class="admin-payment-note" id="admin-payment-note"></div>
+            <div class="admin-payment-actions">
+                <button class="primary-button" type="submit">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h9"/></svg>
+                    <span>Guardar pago administrativo</span>
+                </button>
+            </div>
+        </form>
+    </section>
+    <section class="closure-card admin-payment-history"><header><div><h2>Historial</h2><p>Pagos registrados en el periodo seleccionado.</p></div></header>
+        <form method="get" class="admin-module-filter admin-payment-filters">
+            @if(Model.EsSuperadmin){<label>Sucursal<select name="sucursalId"><option value="all" selected="@(Model.SucursalId=="all")">Todas</option>@foreach(var branch in Model.Sucursales){<option value="@branch.Id" selected="@(Model.SucursalId==branch.Id)">@branch.Nombre</option>}</select></label>}
+            <label>Desde<input type="date" name="desde" value="@Model.Desde.ToString("yyyy-MM-dd")"/></label><label>Hasta<input type="date" name="hasta" value="@Model.Hasta.ToString("yyyy-MM-dd")"/></label><button class="secondary-button" type="submit">Filtrar</button>
+        </form>
+        @if(Model.Pagos.Count==0){<p class="expense-empty">No hay pagos administrativos en este periodo.</p>}
+        else{<div class="user-table-wrap"><table class="admin-module-table user-table closure-table"><thead><tr><th>Fecha / sucursal</th><th>Tipo / beneficiario</th><th>Pagado por</th><th>Detalle relacionado</th><th>Monto</th><th>Registró</th></tr></thead><tbody>
+            @foreach(var payment in Model.Pagos){<tr><td>@payment.Fecha.ToString("dd/MM/yyyy")<small>@payment.SucursalNombre</small></td><td><strong>@payment.Tipo</strong><small>@payment.Beneficiario@if(!string.IsNullOrWhiteSpace(payment.Descripcion)){<text> · @payment.Descripcion</text>}</small></td><td>@payment.PagadoPor<small>@payment.FormaPago @if(!string.IsNullOrWhiteSpace(payment.Referencia)){<text> · Ref. @payment.Referencia</text>}</small></td><td>@if(payment.Proveedor is not null){<span>Factura: @payment.Proveedor · @payment.Factura</span>}else if(payment.CuentaBancaria is not null){<span>@payment.CuentaBancaria</span>}else{<span>—</span>}@if(!string.IsNullOrWhiteSpace(payment.ArchivoUrl)){<small><a href="@payment.ArchivoUrl" target="_blank" rel="noopener">Comprobante</a></small>}</td><td><strong>Q @payment.Monto.ToString("N2")</strong></td><td>@(payment.Usuario??"—")</td></tr>}
+        </tbody></table></div>}
+    </section>
+</section>
+<script>
+(()=>{const branch=document.getElementById('admin-payment-branch'),payer=document.getElementById('admin-payment-payer'),method=document.getElementById('admin-payment-method'),bank=document.querySelector('.admin-payment-bank'),account=document.getElementById('admin-payment-account'),debt=document.getElementById('admin-payment-debt'),note=document.getElementById('admin-payment-note');const update=()=>{if(!payer||!method)return;bank.hidden=payer.value!=='Cuenta bancaria del negocio';[...method.options].forEach(o=>o.disabled=(payer.value==='Sucursal'&&o.value!=='Efectivo')||(payer.value==='Cuenta bancaria del negocio'&&!['Transferencia','Cheque'].includes(o.value)));if(payer.value==='Sucursal')method.value='Efectivo';if(payer.value==='Cuenta bancaria del negocio'&&!['Transferencia','Cheque'].includes(method.value))method.value='Transferencia';note.textContent=payer.value==='Sucursal'?'El pago se vincula a una caja abierta en la fecha seleccionada.':payer.value==='Propietaria'?'Se registra como pagado por la propietaria sin descontar efectivo de sucursal.':'El pago se registra como salida de la cuenta bancaria.'};const filter=()=>{const id=branch?.value;[...account.options].forEach(o=>{if(o.value)o.hidden=!!id&&!o.dataset.branches.split(',').includes(id)});[...debt.options].forEach(o=>{if(o.value)o.hidden=!!id&&o.dataset.branch!==id})};payer?.addEventListener('change',update);branch?.addEventListener('change',filter);debt?.addEventListener('change',()=>{const opt=debt.selectedOptions[0];if(opt?.value){document.querySelector('[name="Beneficiario"]').value=opt.dataset.vendor||'';document.querySelector('[name="Referencia"]').value=opt.dataset.reference||'';document.querySelector('[name="Monto"]').max=opt.dataset.balance||''}});update();filter()})();
+</script>

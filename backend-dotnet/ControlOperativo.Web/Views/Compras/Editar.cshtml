@@ -1,0 +1,107 @@
+@model ControlOperativo.Web.Models.NuevaCompraViewModel
+@using ControlOperativo.Application.Abstractions
+@using System.Globalization
+@{
+    var compra = (CompraDocumento)ViewData["CompraOriginal"]!;
+    ViewData["Title"] = "Editar compra";
+    string Number(decimal number) => number.ToString("0.###", CultureInfo.InvariantCulture);
+    string ProductoEtiqueta(ProductoCompraOpcion p) => string.Join(" · ", new[] { p.Nombre, p.PresentacionNombre, p.Unidad }.Where(x => !string.IsNullOrWhiteSpace(x)));
+}
+<section class="purchase-form-page admin-module admin-module-form">
+    <a class="back-link" asp-action="Ver" asp-route-id="@compra.Id">← Volver a la compra</a>
+    <header class="purchase-heading admin-module-heading">
+        <div><h1>Editar compra</h1><p>@compra.Proveedor · Compra a crédito</p></div>
+    </header>
+    <form asp-action="Editar" asp-route-id="@compra.Id" method="post" class="purchase-form" id="purchase-form">
+        <div asp-validation-summary="All" class="error-banner"></div>
+        @if (compra.Pagado > 0)
+        {
+            <p class="provider-notice">Pagos registrados Q @compra.Pagado.ToString("N2"). El nuevo total debe cubrirlos.</p>
+        }
+        <section class="purchase-details">
+            <div class="purchase-grid">
+                <div><label asp-for="Documento">Factura / recibo</label><input asp-for="Documento" maxlength="120" /></div>
+                <div><label asp-for="Fecha">Fecha</label><input asp-for="Fecha" type="date" readonly="@(compra.Pagado > 0)" required /></div>
+                <div class="wide-field"><label asp-for="Observaciones">Observaciones</label><textarea asp-for="Observaciones" rows="2"></textarea></div>
+            </div>
+        </section>
+        <section class="purchase-lines">
+            <div class="purchase-lines-heading"><h2>Productos recibidos</h2><button type="button" class="secondary-button" id="add-line">+ Agregar producto</button></div>
+            <div class="purchase-lines-table">
+                <div class="purchase-line header-row"><span>Producto</span><span>Cantidad</span><span>Precio unitario</span><span>Subtotal</span><span></span></div>
+                <div id="purchase-lines">
+                    @for (var i = 0; i < Model.Items.Count; i++)
+                    {
+                        var item = Model.Items[i];
+                        <div class="purchase-line">
+                            <select name="Items[@i].ProductoId" class="product-choice" aria-label="Producto" required>
+                                <option value="">Selecciona producto</option>
+                                @foreach (var p in Model.Productos) { <option value="@p.Id" selected="@(p.Id == item.ProductoId)">@ProductoEtiqueta(p)</option> }
+                            </select>
+                            <input name="Items[@i].Cantidad" type="number" class="line-quantity" aria-label="Cantidad" min="0.001" step="0.001" value="@Number(item.Cantidad)" required />
+                            <input name="Items[@i].PrecioUnitario" type="number" class="line-price" aria-label="Precio unitario" min="0" step="0.01" value="@Number(item.PrecioUnitario)" required />
+                            <strong class="line-subtotal">Q @((item.Cantidad * item.PrecioUnitario).ToString("N2"))</strong>
+                            <button type="button" class="remove-line" aria-label="Quitar producto">×</button>
+                        </div>
+                    }
+                </div>
+            </div>
+            <template id="line-template">
+                <div class="purchase-line">
+                    <select class="product-choice" data-field="ProductoId" aria-label="Producto" required>
+                        <option value="">Selecciona producto</option>
+                        @foreach (var p in Model.Productos) { <option value="@p.Id">@ProductoEtiqueta(p)</option> }
+                    </select>
+                    <input data-field="Cantidad" type="number" class="line-quantity" aria-label="Cantidad" min="0.001" step="0.001" value="1" required />
+                    <input data-field="PrecioUnitario" type="number" class="line-price" aria-label="Precio unitario" min="0" step="0.01" value="0" required />
+                    <strong class="line-subtotal">Q 0.00</strong>
+                    <button type="button" class="remove-line" aria-label="Quitar producto">×</button>
+                </div>
+            </template>
+        </section>
+        <footer class="purchase-footer"><span>Total compra</span><strong id="purchase-total">Q @compra.Total.ToString("N2")</strong>
+            <a class="secondary-button" asp-action="Ver" asp-route-id="@compra.Id">Cancelar</a><button type="submit" class="filter-button">Guardar cambios</button>
+        </footer>
+    </form>
+</section>
+<script>
+(() => {
+    const list = document.querySelector('#purchase-lines');
+    const refresh = () => {
+        let total = 0;
+        Array.from(list.children).forEach((row, index) => {
+            [['.product-choice', 'ProductoId'], ['.line-quantity', 'Cantidad'], ['.line-price', 'PrecioUnitario']]
+                .forEach(([selector, field]) => row.querySelector(selector).name = `Items[${index}].${field}`);
+            const quantity = Number(row.querySelector('.line-quantity').value);
+            const price = Number(row.querySelector('.line-price').value);
+            const subtotal = Math.round(quantity * price * 100);
+            total += subtotal;
+            row.querySelector('.line-subtotal').textContent = `Q ${(subtotal / 100).toFixed(2)}`;
+        });
+        document.querySelector('#purchase-total').textContent = `Q ${(total / 100).toFixed(2)}`;
+    };
+    document.querySelector('#add-line').addEventListener('click', () => {
+        list.append(document.querySelector('#line-template').content.cloneNode(true));
+        refresh();
+        window.initializePurchaseProductSearch?.(list.lastElementChild);
+    });
+    list.addEventListener('input', refresh);
+    list.addEventListener('click', (event) => {
+        const button = event.target.closest('.remove-line');
+        if (button && list.children.length > 1) {
+            button.closest('.purchase-line').remove();
+            refresh();
+        }
+    });
+    refresh();
+    const editForm = document.getElementById('purchase-form');
+    let editSubmitting = false;
+    editForm?.addEventListener('submit', (event) => {
+        if (editSubmitting) { event.preventDefault(); return; }
+        if (editForm.checkValidity && !editForm.checkValidity()) return;
+        editSubmitting = true;
+        const btn = editForm.querySelector('button[type="submit"]');
+        if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Guardando…'; }
+    });
+})();
+</script>

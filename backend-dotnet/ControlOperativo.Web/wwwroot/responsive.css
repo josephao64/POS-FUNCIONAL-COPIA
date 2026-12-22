@@ -1,0 +1,597 @@
+/* Shared responsive behavior for the MVC application. Keep page-specific visual
+   language in its existing stylesheet; this layer handles reflow and overflow. */
+.date-range-presets,
+.result-period-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+
+.date-range-presets button,
+.result-period-presets button {
+  min-height: 40px;
+  padding: 8px 15px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--brand-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+
+.date-range-presets button:hover,
+.result-period-presets button:hover {
+  border-color: var(--brand);
+  background: #f0f8f7;
+}
+
+.date-range-presets button[aria-pressed="true"],
+.result-period-presets button[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+.date-range-presets button:focus-visible,
+.result-period-presets button:focus-visible {
+  outline: 3px solid var(--brand-border);
+  outline-offset: 2px;
+}
+
+/* Shared action controls across the MVC admin interface. POS has its own
+   high-density interaction system and keeps its dedicated button styling. */
+body:not(.pos-workspace):not(.pos-panel) .content-card :is(
+  button:not(.recipe-remove):not(.logout-button):not(.menu-btn):not(.lv-action):not(.lv-pill),
+  input[type="submit"], input[type="button"],
+  a.primary-button, a.secondary-button, a.primary-link, a.hp-button, a.provider-button,
+  a.result-button, a.filter-button, a.login-bootstrap-link,
+  a.recipe-action, a.recipe-secondary, a.provider-row-action:not(.lv-action)
+) {
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: .58rem .95rem;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: var(--admin-action-font-size, 14px);
+  font-weight: 650;
+  line-height: 1.25;
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+
+body:not(.pos-workspace):not(.pos-panel) .content-card :is(
+  button:not(.recipe-remove):not(.logout-button):not(.menu-btn):not(.lv-action):not(.lv-pill),
+  input[type="submit"], input[type="button"],
+  a.primary-button, a.secondary-button, a.primary-link, a.hp-button, a.provider-button,
+  a.result-button, a.filter-button, a.login-bootstrap-link,
+  a.recipe-action, a.recipe-secondary, a.provider-row-action:not(.lv-action)
+):not(:disabled):not([aria-disabled="true"]):not([aria-busy="true"]):hover {
+  filter: brightness(.97);
+  box-shadow: 0 3px 9px rgba(31, 45, 51, .12);
+  transform: translateY(-1px);
+}
+
+body:not(.pos-workspace):not(.pos-panel) .content-card :is(
+  button, input[type="submit"], input[type="button"],
+  a.primary-button, a.secondary-button, a.primary-link, a.hp-button, a.provider-button,
+  a.result-button, a.filter-button, a.login-bootstrap-link,
+  a.recipe-action, a.recipe-secondary, a.provider-row-action
+):focus-visible {
+  outline: 3px solid var(--brand-border);
+  outline-offset: 2px;
+}
+
+body:not(.pos-workspace):not(.pos-panel) .content-card :is(
+  button, input[type="submit"], input[type="button"]
+):disabled,
+body:not(.pos-workspace):not(.pos-panel) .content-card [aria-disabled="true"] {
+  cursor: not-allowed;
+  filter: saturate(.55);
+  opacity: .62;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Acciones de la fila en una sola línea (Ver · Editar · Registrar compra), alineadas a la derecha. */
+.provider-page .provider-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.provider-page .provider-row-actions .provider-row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--brand-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.provider-page .provider-row-actions .provider-row-action-primary {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+.provider-page .provider-row-actions .provider-row-action:hover {
+  border-color: var(--brand-hover);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.provider-page .provider-row-actions .provider-row-action-primary:hover {
+  background: var(--brand-hover);
+  color: #fff;
+}
+
+body:not(.pos-workspace):not(.pos-panel) .content-card :is(
+  .user-actions, .provider-row-actions, .closure-row-actions
+) a,
+body:not(.pos-workspace):not(.pos-panel) .content-card :is(
+  .user-actions, .provider-row-actions, .closure-row-actions
+) button {
+  white-space: nowrap;
+}
+
+body:not(.pos-workspace):not(.pos-panel) .content-card :is(
+  .user-table button, .bank-table button, .recipe-table button,
+  .closure-table button, .audit-table button
+) {
+  min-height: 38px;
+  padding: .42rem .65rem;
+  font-size: 13px;
+}
+
+html {
+  min-width: 320px;
+  overflow-x: clip;
+  scroll-padding-top: 1rem;
+}
+
+body {
+  min-width: 320px;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+:where(.admin-container, .admin-content, .content-card, main, section, article, form, fieldset) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-container {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-content {
+  width: 100%;
+  padding-left: max(0px, env(safe-area-inset-left));
+  padding-right: max(0px, env(safe-area-inset-right));
+}
+
+.content-card {
+  width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+/* Evita heredar la división de palabras de las tarjetas en celdas tabulares. */
+:where(.user-table, .admin-module-table) :is(th, td) {
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: none;
+}
+
+:where(.user-table, .admin-module-table) thead th {
+  overflow-wrap: normal;
+}
+
+.money-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.content-card :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea, button) {
+  max-width: 100%;
+}
+
+.content-card :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-width: 0;
+}
+
+:where(.user-table-wrap, .hp-table-wrap, .bank-table-wrap, .provider-table-wrap,
+  .audit-table-wrap, .result-scroll, .cg-section-card) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+:where(.user-table-wrap, .hp-table-wrap, .bank-table-wrap, .provider-table-wrap,
+  .audit-table-wrap, .result-scroll, .cg-section-card):focus-visible {
+  outline: 3px solid var(--brand-border);
+  outline-offset: 2px;
+}
+
+:where(.user-table-wrap, .hp-table-wrap, .bank-table-wrap, .provider-table-wrap,
+  .audit-table-wrap, .result-scroll) table {
+  max-width: none;
+}
+
+:where(.branch-heading-actions, .branch-card-actions, .provider-head-actions,
+  .bank-actions, .cg-top-actions, .closure-heading-actions, .closure-row-actions,
+  .hp-actions, .result-actions, .audit-actions) {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+:where(.user-detail-grid, .inventory-layout, .result-columns, .payment-workspace,
+  .cash-movement-grid, .finance-summary, .cash-summary, .branch-grid) > *,
+:where(.user-detail-grid, .inventory-layout, .result-columns, .payment-workspace,
+  .cash-movement-grid, .finance-summary, .cash-summary, .branch-grid) > * > * {
+  min-width: 0;
+}
+
+:where(.product-editor-grid, .recipe-form-grid, .branch-form-grid,
+  .agenda-form-grid, .instruction-row, .instruction-confirm-form,
+  .closure-system-form, .production-form, .admin-payment-form,
+  .deposit-form, .bank-form, .bank-close-form, .purchase-grid,
+  .expense-form-page .purchase-grid, .cash-inline-fields) > * {
+  min-width: 0;
+}
+
+:where(.content-card, .provider-page, .bank-page, .hp-page, .cg-page,
+  .audit-page, .branch-page, .result-page) :where(h1, h2, h3, p, label, a, strong, small) {
+  overflow-wrap: anywhere;
+}
+
+:where(.content-card, .provider-page, .bank-page, .hp-page, .cg-page,
+  .audit-page, .branch-page, .result-page) pre {
+  max-width: 100%;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .admin-container {
+    width: 100%;
+    min-width: 0;
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+
+  .admin-content {
+    width: 100%;
+    min-width: 0;
+    padding-top: 72px;
+  }
+
+  .content-card {
+    min-width: 0;
+    padding: clamp(14px, 2.5vw, 24px);
+  }
+
+  :where(.inventory-layout, .result-columns, .payment-workspace) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .admin-content :is(.provider-summary, .provider-summary-5, .result-kpis,
+    .hp-stats, .report-close-kpis, .liquidation-report-summary) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-content :is(.product-editor-grid, .recipe-form-grid, .branch-form-grid,
+    .agenda-form-grid, .production-form, .admin-payment-form, .deposit-form,
+    .bank-form, .purchase-grid, .expense-form-page .purchase-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-content .hp-dashboard :is(.hp-kpi-grid, .hp-kpi-grid-3) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .purchase-line {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, .65fr);
+  }
+
+  .purchase-line > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  :where(.purchase-line, .instruction-row, .instruction-confirm-form) > * {
+    min-width: 0;
+  }
+
+  .purchase-footer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  html,
+  body {
+    height: auto;
+    min-height: 100%;
+    overflow-x: clip;
+    overflow-y: auto;
+  }
+
+  .admin-container {
+    min-height: 100dvh;
+    padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+
+  .admin-content {
+    min-height: 0;
+    padding: 68px 0 max(12px, env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+
+  .content-card {
+    min-height: 0;
+    padding: clamp(12px, 3.5vw, 18px);
+    border-radius: 14px;
+  }
+
+  .userbar {
+    max-width: 100%;
+  }
+
+  :where(.branch-heading, .provider-page .provider-head,
+    .provider-page .provider-card-head, .bank-heading, .bank-section-heading,
+    .audit-heading, .cg-page > header, .hp-page > header, .result-page > header) {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  :where(.branch-heading-actions, .branch-card-actions, .provider-head-actions,
+    .bank-actions, .cg-top-actions, .closure-heading-actions, .hp-actions,
+    .result-actions, .audit-actions) {
+    width: 100%;
+  }
+
+  :where(.branch-heading-actions, .branch-card-actions, .provider-head-actions,
+    .bank-actions, .cg-top-actions, .closure-heading-actions, .hp-actions,
+    .result-actions, .audit-actions) > :is(a, button, input[type="submit"]) {
+    min-height: 44px;
+  }
+
+  .admin-content :is(.audit-filters, .bank-filters, .hp-filters, .report-filters,
+    .user-filters, .closure-liquidation-list .branch-filter-form,
+    .closure-filters) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-content :is(.audit-filters, .bank-filters, .hp-filters, .report-filters,
+    .user-filters, .closure-liquidation-list .branch-filter-form,
+    .closure-filters) > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-content :is(.product-editor-grid, .recipe-form-grid, .branch-form-grid,
+    .agenda-form-grid, .production-form, .admin-payment-form, .deposit-form,
+    .bank-form, .bank-close-form, .purchase-grid, .expense-form-page .purchase-grid,
+    .cash-inline-fields, .instruction-row, .instruction-confirm-form,
+    .closure-system-form, .closure-liquidation-list .branch-filter-form,
+    .user-detail-grid, .inventory-layout, .result-columns, .cash-movement-grid,
+    .finance-summary, .cash-summary) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-content .hp-dashboard :is(.hp-kpi-grid, .hp-kpi-grid-3) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :where(.purchase-line, .purchase-footer, .closure-request, .closure-event,
+    .bank-close-picker, .provider-branch-filter) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .purchase-line > :first-child,
+  .expense-form-page .purchase-footer > * {
+    grid-column: auto;
+  }
+
+  :where(.purchase-line, .purchase-footer, .closure-request, .closure-event,
+    .bank-close-picker, .provider-branch-filter) > * {
+    min-width: 0;
+    width: 100%;
+  }
+
+  :where(.purchase-footer, .cg-card-footer) {
+    text-align: left;
+  }
+
+  :where(.product-ingredient-row) {
+    grid-template-columns: minmax(0, 1fr) 124px 44px;
+  }
+
+  :where(.product-ingredient-row) > .ingredient-picker {
+    grid-column: 1 / -1;
+  }
+
+  :where(.provider-page, .bank-page, .hp-page, .cg-page,
+    .audit-page, .branch-page, .purchase-form-page, .result-page) {
+    width: 100%;
+    max-width: 100%;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  :where(.provider-table-wrap, .bank-table-wrap, .hp-table-wrap,
+    .user-table-wrap, .audit-table-wrap, .result-scroll) {
+    border-radius: 9px;
+    scrollbar-width: thin;
+  }
+
+  .menu-pos-table {
+    min-width: 680px;
+  }
+
+  body :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px !important;
+    font-size: 16px !important;
+  }
+
+  body :is(button, input[type="submit"], input[type="button"],
+    .primary-button, .secondary-button, .primary-link, .secondary-link) {
+    min-height: 44px !important;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  :where(dialog, [role="dialog"], .modal-dialog, .modal-content,
+    .pos-wide-dialog, .pos-operation-dialog) {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 480px) {
+  .date-range-presets,
+  .result-period-presets {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .result-period-presets {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .date-range-presets button,
+  .result-period-presets button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 6px;
+    width: auto !important;
+  }
+
+  body:not(.pos-workspace):not(.pos-panel) .content-card :is(
+    button:not(.recipe-remove):not(.logout-button):not(.menu-btn):not(.lv-action):not(.lv-pill),
+    input[type="submit"], input[type="button"],
+    a.primary-button, a.secondary-button, a.primary-link, a.hp-button, a.provider-button,
+    a.result-button, a.filter-button, a.login-bootstrap-link,
+    a.recipe-action, a.recipe-secondary, a.provider-row-action:not(.lv-action)
+  ) {
+    min-height: 44px;
+  }
+
+  .admin-container {
+    padding-left: max(6px, env(safe-area-inset-left));
+    padding-right: max(6px, env(safe-area-inset-right));
+  }
+
+  .content-card {
+    padding: 12px;
+  }
+
+  .admin-content :is(.provider-summary, .provider-summary-5, .result-kpis,
+    .hp-stats, .report-close-kpis, .liquidation-report-summary) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-content .hp-dashboard :is(.hp-kpi-grid, .hp-kpi-grid-3) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-content :is(.audit-filters, .bank-filters, .hp-filters, .report-filters,
+    .user-filters, .closure-filters) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-content :is(.audit-filters, .bank-filters, .hp-filters, .report-filters,
+    .user-filters, .closure-filters) :is(input, select, button, a) {
+    width: 100%;
+  }
+
+  :where(.branch-form-actions, .bank-actions, .provider-head-actions,
+    .cg-top-actions, .closure-heading-actions) > :is(a, button, input[type="submit"]) {
+    flex: 1 1 100%;
+  }
+
+  .userbar .meta strong {
+    max-width: 44vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (pointer: coarse) {
+  :where(.mobile-trigger, .menu-link, .sucursal-selector-option,
+    .pos-category, .pos-product-card, .pos-method-card) {
+    touch-action: manipulation;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media print {
+  html,
+  body {
+    min-width: 0;
+    overflow: visible !important;
+  }
+
+  .admin-container,
+  .admin-content,
+  .content-card {
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+  }
+}
+
+
+.bank-page {
+  --admin-action-font-size: 16px;
+}
+
+/* Estados vacíos en tablas con desplazamiento horizontal: alinear a la izquierda para que el mensaje quede en la parte visible. */
+@media screen and (max-width: 760px) {
+  :where(.user-table-wrap, .hp-table-wrap, .bank-table-wrap, .provider-table-wrap,
+    .audit-table-wrap, .result-scroll, .cg-section-card) td[colspan] {
+    text-align: left;
+  }
+}

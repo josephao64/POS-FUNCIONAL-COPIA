@@ -1,0 +1,126 @@
+@using System.Globalization
+@using ControlOperativo.Application.Abstractions
+@model ControlOperativo.Web.Models.InventarioViewModel
+@{
+    var inv = CultureInfo.InvariantCulture;
+    ViewData["Title"] = "Existencias";
+    var totalPaginas = Math.Max(1, (int)Math.Ceiling(Model.TotalMovimientos / (double)Model.TamanoPagina));
+    var desdeReg = Model.TotalMovimientos == 0 ? 0 : ((Model.Pagina - 1) * Model.TamanoPagina) + 1;
+    var hastaReg = Model.TotalMovimientos == 0 ? 0 : Math.Min(Model.TotalMovimientos, Model.Pagina * Model.TamanoPagina);
+    string SortState(string col) => Model.OrdenarPor == col ? (Model.Direccion == "asc" ? "ascending" : "descending") : "none";
+}
+<section class="branch-page product-inventory-page admin-module"
+         data-product-history-dynamic
+         data-product-history-url="@Url.Action("MovimientosProducto", "Productos", new { id = Model.Producto.Id })"
+         data-branch-id="@Model.SucursalId"
+         data-default-page-size="@ReglasCatalogoProductos.TamanoPaginaPorDefecto">
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <a class="back-link" href="/productos?inventario=true&sucursalId=@Model.SucursalId">← Kardex</a>
+            <span class="eyebrow">INVENTARIO · CONTROL DE EXISTENCIAS</span>
+            <h1>@Model.Producto.Nombre</h1>
+            <p>@Model.Producto.Categoria · @Model.Producto.Unidad</p>
+        </div>
+        <div class="stock-total">@Model.Producto.Existencia.ToString("0.###", inv) <small>@Model.Producto.Unidad disponibles</small></div>
+    </header>
+    <div class="inventory-layout">
+        <section class="inventory-history">
+            <div class="inventory-history-heading">
+                <div>
+                    <h2>Historial de movimientos</h2>
+                    <p>Consulta los cambios de existencias de este producto en @Model.Sucursales.FirstOrDefault(s => s.Id == Model.SucursalId)?.Nombre.</p>
+                </div>
+                <a class="secondary-link catalog-action" href="/inventario/movimientos?sucursalId=@Model.SucursalId">Registrar movimiento</a>
+            </div>
+            <form method="get" class="admin-module-filter inventory-history-filters" id="prod-hist-filter-form">
+                <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                <input type="hidden" name="tamano" id="prod-hist-filter-tamano" value="@Model.TamanoPagina" />
+                <input type="hidden" name="orden" id="prod-hist-filter-orden" value="@Model.OrdenarPor" />
+                <input type="hidden" name="dir" id="prod-hist-filter-dir" value="@Model.Direccion" />
+                <input type="hidden" name="pagina" value="1" />
+                <input type="search" id="prod-hist-filter-q" name="q" value="@Model.ConsultaMovimientos" placeholder="Buscar motivo o referencia…" aria-label="Buscar movimientos" />
+                <select id="prod-hist-filter-tipo" name="tipo" aria-label="Tipo de movimiento">
+                    <option value="" selected="@(Model.TipoMovimiento == "")">Todos los tipos</option>
+                    <option value="Venta" selected="@(Model.TipoMovimiento == "Venta")">Venta</option>
+                    <option value="Merma" selected="@(Model.TipoMovimiento == "Merma")">Merma</option>
+                    <option value="Devolucion" selected="@(Model.TipoMovimiento == "Devolucion")">Devolución</option>
+                    <option value="Compra" selected="@(Model.TipoMovimiento == "Compra")">Compra</option>
+                    <option value="Ajuste" selected="@(Model.TipoMovimiento == "Ajuste")">Ajuste</option>
+                    <option value="Produccion" selected="@(Model.TipoMovimiento == "Produccion")">Producción</option>
+                    <option value="Apertura" selected="@(Model.TipoMovimiento == "Apertura")">Apertura</option>
+                    <option value="Traslado" selected="@(Model.TipoMovimiento == "Traslado")">Traslados</option>
+                </select>
+                <button type="submit" class="filter-button">Filtrar</button>
+            </form>
+            <div class="pc-table-toolbar">
+                <label class="pc-page-size-control">
+                    <span>Mostrar</span>
+                    <select id="prod-hist-page-size" aria-label="Movimientos por página">
+                        @foreach (var size in Model.TamanosPaginaPermitidos)
+                        {
+                            <option value="@size" selected="@(Model.TamanoPagina == size)">@size</option>
+                        }
+                    </select>
+                    <span>registros</span>
+                </label>
+                <div class="pc-table-status">
+                    <span id="prod-hist-loading" class="pc-loading-badge" hidden>Actualizando…</span>
+                    <span id="prod-hist-range" class="pc-range-text" hidden="@(Model.TotalMovimientos == 0)">Mostrando @desdeReg–@hastaReg de @Model.TotalMovimientos @(Model.TotalMovimientos == 1 ? "movimiento" : "movimientos")</span>
+                </div>
+            </div>
+            <div class="error-banner" id="prod-hist-error" role="alert" hidden></div>
+            <div class="user-table-wrap" id="prod-hist-table-wrap" hidden="@(Model.Movimientos.Count == 0)">
+                <table class="admin-module-table user-table"
+                       id="prod-hist-table"
+                       data-sort-col="@Model.OrdenarPor"
+                       data-sort-dir="@Model.Direccion"
+                       data-page="@Model.Pagina"
+                       data-page-size="@Model.TamanoPagina">
+                    <thead>
+                        <tr>
+                            <th aria-sort="@SortState("fecha")"><button type="button" class="pc-sort-btn" data-sort-col="fecha">Fecha <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                            <th aria-sort="@SortState("tipo")"><button type="button" class="pc-sort-btn" data-sort-col="tipo">Tipo <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                            <th aria-sort="@SortState("cantidad")"><button type="button" class="pc-sort-btn" data-sort-col="cantidad">Cambio <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                            <th>Motivo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="prod-hist-tbody">
+                        @foreach (var move in Model.Movimientos)
+                        {
+                            <tr>
+                                <td>@move.Fecha.AddHours(-6).ToString("dd/MM/yyyy HH:mm", inv)</td>
+                                <td>@(move.Tipo == "TrasladoEntrada" ? "Traslado recibido" : move.Tipo == "TrasladoSalida" ? "Traslado enviado" : move.Tipo == "Devolucion" ? "Devolución" : move.Tipo)</td>
+                                <td class="@(move.Cantidad < 0 ? "money-overdue" : "money-cell")">@move.Cantidad.ToString("+0.###;-0.###;0", inv)</td>
+                                <td>@(string.IsNullOrWhiteSpace(move.Observacion) ? (string.IsNullOrWhiteSpace(move.Referencia) ? "—" : move.Referencia) : move.Observacion)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="branch-empty" id="prod-hist-empty" hidden="@(Model.Movimientos.Count > 0)">
+                <strong>Sin movimientos</strong>
+                <span>Los ajustes y recepciones aparecerán aquí.</span>
+            </div>
+            <nav class="pc-pagination" id="prod-hist-pagination" aria-label="Paginación de movimientos" hidden="@(Model.TotalMovimientos == 0)">
+                <span id="prod-hist-page-info">Página @Model.Pagina de @totalPaginas · @Model.TotalMovimientos @(Model.TotalMovimientos == 1 ? "movimiento" : "movimientos")</span>
+                <div class="pc-page-controls" id="prod-hist-page-controls">
+                    @if (Model.Pagina > 1)
+                    {
+                        <a class="pc-page-btn" data-page="@(Model.Pagina - 1)" href="@Url.Action("Inventario", new { id = Model.Producto.Id, sucursalId = Model.SucursalId, pagina = Model.Pagina - 1, tamano = Model.TamanoPagina, tipo = Model.TipoMovimiento, q = Model.ConsultaMovimientos, orden = Model.OrdenarPor, dir = Model.Direccion })">← Anterior</a>
+                    }
+                    @for (var p = Math.Max(1, Model.Pagina - 2); p <= Math.Min(totalPaginas, Model.Pagina + 2); p++)
+                    {
+                        <a class="pc-page-btn @(p == Model.Pagina ? "is-current" : "")" data-page="@p" aria-current="@(p == Model.Pagina ? "page" : null)" href="@Url.Action("Inventario", new { id = Model.Producto.Id, sucursalId = Model.SucursalId, pagina = p, tamano = Model.TamanoPagina, tipo = Model.TipoMovimiento, q = Model.ConsultaMovimientos, orden = Model.OrdenarPor, dir = Model.Direccion })">@p</a>
+                    }
+                    @if (Model.Pagina < totalPaginas)
+                    {
+                        <a class="pc-page-btn" data-page="@(Model.Pagina + 1)" href="@Url.Action("Inventario", new { id = Model.Producto.Id, sucursalId = Model.SucursalId, pagina = Model.Pagina + 1, tamano = Model.TamanoPagina, tipo = Model.TipoMovimiento, q = Model.ConsultaMovimientos, orden = Model.OrdenarPor, dir = Model.Direccion })">Siguiente →</a>
+                    }
+                </div>
+            </nav>
+        </section>
+    </div>
+</section>
+@section Scripts {
+    <script src="~/productos-dynamic-tables.js" asp-append-version="true" defer></script>
+}

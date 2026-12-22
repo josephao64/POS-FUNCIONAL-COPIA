@@ -1,0 +1,206 @@
+@model IReadOnlyList<ControlOperativo.Domain.Entities.ComprobanteRegla>
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using ControlOperativo.Web.Models
+@{
+    ViewData["Title"] = "Configuración de comprobantes";
+    var branch = (string)ViewBag.Branch;
+    var branches = (IEnumerable<SelectListItem>)ViewBag.Branches;
+    var methods = (string[])ViewBag.Methods;
+    var history = (IEnumerable<ControlOperativo.Web.Controllers.ComprobanteHistorialItem>)ViewBag.History;
+    var infile = (ControlOperativo.Domain.Entities.InfileConfiguracion)ViewBag.Infile;
+    var tab = Context.Request.Query["vista"].ToString();
+    var tabs = new Dictionary<string,string> { ["general"]="Regla general", ["metodos"]="Formas de pago", ["infile"]="INFILE", ["historial"]="Historial" };
+    if (!tabs.ContainsKey(tab)) tab = "general";
+    var labels = new Dictionary<string,string> {
+        ["General"]="Regla general", ["Efectivo"]="Efectivo", ["Tarjeta"]="Tarjeta",
+        ["PedidosYa"]="PedidosYa"
+    };
+    var icons = new Dictionary<string,string> {
+        ["General"]="◎", ["Efectivo"]="Q", ["Tarjeta"]="▰", ["PedidosYa"]="P"
+    };
+    var days = new[] { new ReceiptDayOption("1","Lun"), new ReceiptDayOption("2","Mar"), new ReceiptDayOption("3","Mié"), new ReceiptDayOption("4","Jue"), new ReceiptDayOption("5","Vie"), new ReceiptDayOption("6","Sáb"), new ReceiptDayOption("7","Dom") };
+}
+<link rel="stylesheet" href="~/receipt-config.css" asp-append-version="true" />
+
+<div class="receipt-workspace admin-module">
+    <header class="receipt-hero admin-module-heading">
+        <div class="receipt-hero-copy">
+            <span class="receipt-kicker">FACTURACIÓN Y COMPROBANTES</span>
+            <h1>Configuración de comprobantes</h1>
+            <p>Elige las opciones con un clic. La regla general se aplica automáticamente y puedes personalizar cada forma de pago.</p>
+        </div>
+        <form method="get" class="receipt-branch-picker">
+            <input type="hidden" name="vista" value="@tab" /><span>Sucursal</span>
+            <label><span class="receipt-branch-icon" aria-hidden="true">⌂</span><select id="sucursalId" name="sucursalId" onchange="this.form.submit()" asp-items="branches" aria-label="Seleccionar sucursal"></select></label>
+        </form>
+    </header>
+
+    @if(TempData["Success"] is string success)
+    {
+        <div class="receipt-toast" role="status"><span aria-hidden="true">✓</span><div><strong>Configuración actualizada</strong><small>@success</small></div></div>
+    }
+    @if(TempData["Error"] is string error)
+    {
+        <div class="error-banner" role="alert">@error</div>
+    }
+
+    <nav class="receipt-navigation" aria-label="Configuración de comprobantes">
+        @foreach (var item in tabs)
+        {
+            <a asp-action="Index" asp-route-sucursalId="@branch" asp-route-vista="@item.Key" aria-current="@(tab == item.Key ? "page" : null)">@item.Value</a>
+        }
+    </nav>
+    @if(tab == "infile")
+    {
+    <section class="receipt-status-strip" aria-label="Estado de facturación">
+        <div class="receipt-status-icon" aria-hidden="true">!</div>
+        <div><strong>FEL todavía no envía facturas a INFILE</strong><span>Puedes preparar las reglas ahora. La certificación se activará cuando se conecten las credenciales.</span></div>
+        <span class="receipt-status-pill">Integración pendiente</span>
+    </section>
+
+    }
+    @if(tab == "general")
+    {
+    var printCfg = (ControlOperativo.Application.Abstractions.CocinaImpresionConfig?)ViewBag.PrintConfig ?? new ControlOperativo.Application.Abstractions.CocinaImpresionConfig(branch);
+    var printers = (IReadOnlyList<string>?)ViewBag.Printers ?? Array.Empty<string>();
+    var hasKnownPrinter = printers.Any(p => string.Equals(p, printCfg.ImpresoraVentas, StringComparison.OrdinalIgnoreCase));
+    var supportsWin = ViewBag.SoportaImpresionWindows is true;
+    <section id="sunmi-settings" class="receipt-section" data-branch="@branch" hidden>
+        <h2>Impresoras de esta terminal</h2>
+        <p>La selección se guarda en esta terminal para la sucursal elegida. La impresora seleccionada para ventas imprime al cobrar. Para cocina, configura la salida de la sucursal en Pantalla + Impresión automática, origen POS y modo Navegador.</p>
+        <div class="receipt-infile-grid">
+            <label>Ticket de venta<select id="sunmi-sales"><option value="">Usar regla de la sucursal</option><option value="ip">Red local ESC/POS · puerto 9100</option></select></label>
+            <label hidden>IP de caja<input id="sunmi-sales-ip" placeholder="192.168.1.39" maxlength="15" /></label>
+            <label>Comanda de preparación<select id="sunmi-prep"><option value="">Usar configuración de cocina</option><option value="ip">Red local ESC/POS · puerto 9100</option></select></label>
+            <label hidden>IP de cocina<input id="sunmi-ip" placeholder="192.168.1.40" maxlength="15" /></label>
+        </div>
+        <p id="sunmi-status" role="status"></p>
+        <button class="receipt-save" type="button" id="sunmi-scan">Buscar impresoras</button>
+        <button class="receipt-save" type="button" data-sunmi-action="sales">Probar ticket</button>
+        <button class="receipt-save" type="button" data-sunmi-action="prep">Probar comanda</button>
+        <button class="receipt-save" type="button" data-sunmi-action="save">Guardar en esta terminal</button>
+    </section>
+    <script src="~/sunmi.js" asp-append-version="true"></script>
+    <section class="receipt-section" style="margin-top:0;margin-bottom:22px;">
+        <div class="receipt-section-heading">
+            <div><span class="receipt-step">0</span><div><h2>Impresora predeterminada para ventas</h2><p>Asigna en qué impresora saldrán los tickets y constancias de venta en esta sucursal.</p></div></div>
+        </div>
+        <form class="receipt-rule-card" method="post" action="/configuracion-comprobantes/impresora/guardar">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="sucursalId" value="@branch" />
+            <div class="receipt-infile-grid" style="padding:18px;">
+                <label>Modo de impresión
+                    <select name="impresoraVentasModo" id="sales-printer-mode">
+                        <option value="Navegador" selected="@(printCfg.ImpresoraVentasModo == "Navegador")">Navegador (diálogo del sistema)</option>
+                        <option value="Windows" selected="@(printCfg.ImpresoraVentasModo == "Windows")">Impresora Windows directa</option>
+                        <option value="EscPosRaw" selected="@(printCfg.ImpresoraVentasModo == "EscPosRaw")">Térmica ESC/POS directa (RAW Windows)</option>
+                        <option value="Tcp9100" selected="@(printCfg.ImpresoraVentasModo == "Tcp9100")">Impresora de red ESC/POS (IP:9100)</option>
+                    </select>
+                    <small>@(supportsWin ? "Impresión directa Windows disponible." : "En servidor remoto usa Navegador o Red IP:9100.")</small>
+                </label>
+                <label>Impresora detectada
+                    <select id="sales-printer-select" aria-label="Seleccionar impresora detectada para ventas">
+                        <option value="">— Seleccionar impresora o escribir a la derecha —</option>
+                        @foreach (var p in printers)
+                        {
+                            <option value="@p" selected="@string.Equals(p, printCfg.ImpresoraVentas, StringComparison.OrdinalIgnoreCase)">@p</option>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(printCfg.ImpresoraVentas) && !hasKnownPrinter)
+                        {
+                            <option value="@printCfg.ImpresoraVentas" selected>@printCfg.ImpresoraVentas (configurada)</option>
+                        }
+                    </select>
+                </label>
+                <label>Nombre de impresora o IP:9100
+                    <input type="text" id="sales-printer-input" name="impresoraVentas" value="@printCfg.ImpresoraVentas" maxlength="200" placeholder="Ej. POS-80 o 192.168.1.40:9100" />
+                </label>
+            </div>
+            <div class="receipt-rule-footer">
+                <button class="secondary-button" type="submit" formaction="/configuracion-comprobantes/impresora/probar">Imprimir ticket de prueba</button>
+                <button class="receipt-save" type="submit"><span aria-hidden="true">✓</span> Guardar impresora de ventas</button>
+            </div>
+        </form>
+    </section>
+    <section class="receipt-section receipt-section--general">
+        <div class="receipt-section-heading">
+            <div><span class="receipt-step">1</span><div><h2>Regla principal</h2><p>Esta será la opción utilizada en todas las ventas.</p></div></div>
+            <span class="receipt-section-note">Recomendada</span>
+        </div>
+        @foreach(var method in methods.Where(x => x == "General"))
+        {
+            var rule = Model.FirstOrDefault(x => x.Metodo == method);
+            var selectedDays = (rule?.DiasSemana ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+            <form class="receipt-rule-card receipt-rule-card--general" method="post" action="/configuracion-comprobantes/guardar" data-receipt-rule>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="sucursalId" value="@branch" />
+                <input type="hidden" name="metodo" value="@method" />
+                <div class="receipt-rule-topline">
+                    <div class="receipt-rule-identity"><span class="receipt-method-icon">@icons[method]</span><div><h3>@labels[method]</h3><small>Respaldo para todos los métodos de pago</small></div></div>
+                    <label class="receipt-master-switch"><input type="checkbox" name="activa" value="true" checked="@(rule?.Activa == true)" /><span></span><strong data-active-label>@(rule?.Activa == true ? "Activa" : "Desactivada")</strong></label>
+                </div>
+                @await Html.PartialAsync("~/Views/Comprobantes/_ReglaVisual.cshtml", new ReceiptRuleVisualViewModel(method, rule, selectedDays, days))
+            </form>
+        }
+    </section>
+
+    }
+    @if(tab == "metodos")
+    {
+    <section class="receipt-section">
+        <div class="receipt-section-heading">
+            <div><span class="receipt-step">2</span><div><h2>Personalizar por forma de pago</h2><p>Activa únicamente los métodos que necesiten un comportamiento diferente.</p></div></div>
+        </div>
+        <div class="receipt-method-grid">
+            @foreach(var method in methods.Where(x => x != "General"))
+            {
+                var rule = Model.FirstOrDefault(x => x.Metodo == method);
+                var selectedDays = (rule?.DiasSemana ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+                <form class="receipt-rule-card receipt-rule-card--method @(rule?.Activa == true ? "is-enabled" : "")" method="post" action="/configuracion-comprobantes/guardar" data-receipt-rule>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="sucursalId" value="@branch" />
+                    <input type="hidden" name="metodo" value="@method" />
+                    <div class="receipt-rule-topline">
+                        <div class="receipt-rule-identity"><span class="receipt-method-icon">@icons[method]</span><div><h3>@labels[method]</h3><small data-rule-source>@(rule?.Activa == true ? "Configuración propia" : "Usa la regla principal")</small></div></div>
+                        <label class="receipt-master-switch receipt-master-switch--compact"><input type="checkbox" name="activa" value="true" checked="@(rule?.Activa == true)" /><span></span><strong data-active-label>@(rule?.Activa == true ? "Activa" : "Usar general")</strong></label>
+                    </div>
+                    <div class="receipt-rule-body">@await Html.PartialAsync("~/Views/Comprobantes/_ReglaVisual.cshtml", new ReceiptRuleVisualViewModel(method, rule, selectedDays, days))</div>
+                </form>
+            }
+        </div>
+    </section>
+
+    }
+    @if(tab == "infile")
+    {
+    <section class="receipt-advanced"><h2 class="receipt-panel-title">Datos de INFILE</h2>
+        <form class="receipt-infile-form" method="post" action="/configuracion-comprobantes/infile/guardar" autocomplete="off">
+            @Html.AntiForgeryToken()<input type="hidden" name="sucursalId" value="@branch" />
+            <div class="receipt-advanced-message"><strong>Configuración técnica</strong><span>Completa esta sección únicamente cuando tengas las credenciales proporcionadas por INFILE.</span></div>
+            <div class="receipt-infile-grid">
+                <label>NIT<input type="text" name="nit" maxlength="250" value="@infile.Nit" /></label><label>Razón social<input type="text" name="razonSocial" maxlength="250" value="@infile.RazonSocial" /></label>
+                <label>Nombre comercial<input type="text" name="nombreComercial" maxlength="250" value="@infile.NombreComercial" /></label><label>Establecimiento<input type="text" name="establecimiento" maxlength="250" value="@infile.Establecimiento" /></label>
+                <label class="receipt-wide">Dirección<input type="text" name="direccion" maxlength="250" value="@infile.Direccion" /></label><label>Régimen<input type="text" name="regimen" maxlength="250" value="@infile.Regimen" /></label>
+                <label>Usuario o alias INFILE<input type="text" name="usuarioInfile" maxlength="250" value="@infile.UsuarioInfile" autocomplete="off" /></label>
+                <label>Llave de firma <small>@(infile.LlaveFirmaCifrada.Length > 0 ? "Guardada · vacío conserva la actual" : "Sin guardar")</small><input type="password" name="llaveFirma" maxlength="4000" autocomplete="new-password" /></label>
+                <label>Llave de certificación <small>@(infile.LlaveCertificacionCifrada.Length > 0 ? "Guardada · vacío conserva la actual" : "Sin guardar")</small><input type="password" name="llaveCertificacion" maxlength="4000" autocomplete="new-password" /></label>
+                <label class="receipt-wide">Credenciales adicionales <small>@(infile.CredencialesAdicionalesCifradas.Length > 0 ? "Guardadas · vacío conserva las actuales" : "Sin guardar")</small><input type="password" name="credencialesAdicionales" maxlength="4000" autocomplete="new-password" /></label>
+                <label>URL de pruebas<input type="url" name="urlPruebas" maxlength="500" value="@infile.UrlPruebas" placeholder="https://" /></label><label>URL de producción<input type="url" name="urlProduccion" maxlength="500" value="@infile.UrlProduccion" placeholder="https://" /></label>
+                <label>Ambiente<select name="ambiente"><option value="Pruebas" selected="@(infile.Ambiente == "Pruebas")">Pruebas</option><option value="Produccion" selected="@(infile.Ambiente == "Produccion")">Producción</option></select></label>
+            </div>
+            <div class="receipt-form-footer"><span>Estado: conexión pendiente</span><button class="receipt-save" type="submit">Guardar datos técnicos</button></div>
+        </form>
+    </section>
+
+    }
+    @if(tab == "historial")
+    {
+    <section class="receipt-history"><h2 class="receipt-panel-title">Historial de comprobantes</h2>
+        <div class="receipt-table-wrap"><table class="admin-module-table"><thead><tr><th>Venta</th><th>Fecha</th><th>Pago</th><th>Comprobante</th><th>Estado</th><th>Regla</th><th>Total</th></tr></thead><tbody>
+            @foreach(var item in history){<tr><td><strong>#@item.Numero</strong></td><td>@item.Fecha.HoraGuatemala().ToString("dd/MM/yyyy HH:mm")</td><td>@item.FormaPago</td><td>@item.Tipo</td><td><span class="receipt-table-status">@item.Estado</span></td><td>@item.Regla</td><td><strong>Q @item.Total.ToString("0.00")</strong></td></tr>}
+            @if(!history.Any()){<tr><td colspan="7" class="receipt-empty">Todavía no hay comprobantes registrados para esta sucursal.</td></tr>}
+        </tbody></table></div>
+    </section>
+}
+</div>
+
+<script src="~/receipt-config.js" asp-append-version="true" defer></script>

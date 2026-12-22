@@ -1,0 +1,261 @@
+.closures-supervision .closure-heading-actions,.closures-supervision .closure-row-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.closures-supervision .closure-row-actions .secondary-button,.closures-supervision .closure-row-actions .primary-link{display:inline-flex;align-items:center;padding:7px 10px;border-radius:7px;text-decoration:none;font-size:11px;font-weight:700}.closures-supervision .closure-row-actions .primary-link{background:#28777a;color:#fff}.closures-supervision .closure-status{display:inline-flex;padding:5px 8px;border-radius:999px;background:#edf1f3;color:#536773;font-size:10px;font-weight:750;white-space:nowrap}.closures-supervision .closure-status-ok{background:#e7f4ec;color:#276b45}.closures-supervision .closure-status-correction{background:#fff3dc;color:#8d6100}.closures-supervision .closure-status-short{background:#ffebe8;color:#a14337}.closures-supervision .closure-status-over{background:#eaf2fb;color:#345f88}.closures-supervision .closure-status-review{background:#edf4f4;color:#286c70}.closures-supervision .closure-filters{gap:10px}.closures-supervision .closure-filters label{font-size:11px;font-weight:700}.closures-supervision .closure-filters select{min-width:110px}.closures-supervision .closure-filters input[type=date]{min-width:135px}@media(max-width:850px){.closures-supervision .closure-heading-actions{width:100%}.closures-supervision .closure-filters>*{flex:1 1 130px}}
+
+/* Cuadres: compact filter fields, clear primary action, and a single
+   segmented date control. Keep the report and turn navigation available. */
+.closures-supervision .closure-heading-actions a,
+.closures-supervision .closure-row-actions a {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 13px;
+  border: 1px solid #cbdadd;
+  border-radius: 9px;
+  background: #fff;
+  color: #286f72;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+}
+.closures-supervision .closure-heading-actions .primary-link,
+.closures-supervision .closure-row-actions .primary-link {
+  border-color: #28777a;
+  background: #28777a;
+  color: #fff;
+}
+.closures-supervision .closure-heading-actions a:hover,
+.closures-supervision .closure-row-actions a:hover {
+  border-color: #1f6468;
+  background: #eef7f6;
+  color: #1f6468;
+  transform: translateY(-1px);
+}
+.closures-supervision .closure-heading-actions .primary-link:hover,
+.closures-supervision .closure-row-actions .primary-link:hover {
+  background: #1f6468;
+  color: #fff;
+}
+.closures-supervision .closure-filters {
+  display: grid;
+  grid-template-columns: minmax(280px, 1.7fr) minmax(190px, 1fr) minmax(170px, .9fr) auto;
+  align-items: end;
+  gap: 12px 14px;
+  padding: 16px;
+  border: 1px solid #e1e9ec;
+  border-radius: 12px;
+  background: #f5f7f7;
+}
+.closures-supervision .closure-filters-super {
+  grid-template-columns: minmax(170px, 1fr) minmax(280px, 1.7fr) minmax(190px, 1fr) minmax(170px, .9fr) auto;
+}
+.closures-supervision .closure-date-range {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.closures-supervision .closure-filter-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.closures-supervision .closure-filter-field label {
+  color: #526572;
+  font-size: 11px;
+  font-weight: 750;
+}
+.closures-supervision .closure-filter-field :is(select, input[type="date"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #cfdcdf;
+  border-radius: 8px;
+  background: #fff;
+  color: #193044;
+  font: inherit;
+  font-size: 13px;
+}
+.closures-supervision .closure-filters > .filter-button {
+  min-height: 40px;
+  padding: 8px 17px;
+  border: 1px solid #28777a;
+  border-radius: 9px;
+  background: #28777a;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.closures-supervision .closure-filters > .filter-button:hover { background: #1f6468; }
+.closures-supervision .closure-filters .date-range-presets {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  justify-self: start;
+  flex-wrap: nowrap;
+  width: auto;
+  max-width: 100%;
+  gap: 0;
+  padding: 3px;
+  border: 1px solid #cbdadd;
+  border-radius: 10px;
+  background: #fff;
+}
+.closures-supervision .closure-filters .date-range-presets button {
+  min-height: 34px;
+  padding: 6px 15px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #3e5964;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.closures-supervision .closure-filters .date-range-presets button:hover { background: #eef7f6; }
+.closures-supervision .closure-filters .date-range-presets button[aria-pressed="true"] {
+  background: #28777a;
+  color: #fff;
+}
+.closures-supervision .user-table-wrap {
+  border: 1px solid #dfe8ea;
+  border-radius: 12px;
+  box-shadow: 0 5px 18px rgba(25, 48, 68, .04);
+}
+.closures-supervision .closure-row-actions { gap: 6px; }
+.closures-supervision .closure-row-actions a { min-height: 34px; padding: 6px 9px; font-size: 11px; }
+@media (max-width: 850px) {
+  .closures-supervision .closure-filters,
+  .closures-supervision .closure-filters-super { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .closures-supervision .closure-date-range { grid-column: 1 / -1; }
+  .closures-supervision .closure-filters > .filter-button { width: 100%; }
+  .closures-supervision .closure-filters .date-range-presets { justify-self: stretch; }
+  .closures-supervision .closure-filters .date-range-presets button { flex: 1; }
+}
+@media (max-width: 520px) {
+  .closures-supervision .closure-heading { align-items: flex-start; flex-direction: column; }
+  .closures-supervision .closure-heading-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .closures-supervision .closure-heading-actions a { min-width: 0; padding-inline: 8px; font-size: 11px; }
+  .closures-supervision .closure-filters,
+  .closures-supervision .closure-filters-super { grid-template-columns: minmax(0, 1fr); }
+  .closures-supervision .closure-date-range { grid-column: auto; }
+  .closures-supervision .closure-row-actions { align-items: stretch; flex-direction: column; }
+}
+
+.closures-supervision .closure-filters :is(input, select, button):focus-visible {
+  outline: 2px solid #2f6f73;
+  outline-offset: 2px;
+}
+
+.closure-action-dialog{box-sizing:border-box;width:min(1180px,calc(100vw - 32px));max-width:none;height:min(88dvh,940px);max-height:calc(100dvh - 24px);padding:0;border:1px solid #dce6e9;border-radius:14px;background:#fff;color:#193044;box-shadow:0 22px 70px #102c3a42;overflow:hidden}
+.closure-action-dialog[data-liquidation-report-modal="true"]{width:min(1680px,calc(100vw - 32px))}
+.closure-action-dialog::backdrop{background:#102c3a80;backdrop-filter:blur(2px)}
+.closure-action-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;border-bottom:1px solid #e6ecee}
+.closure-action-dialog>header h2{margin:0;color:#193044;font-size:19px;letter-spacing:-.02em}
+.closure-action-dialog>header button{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid #d4e0e3;border-radius:9px;background:#fff;color:#38515d;font-size:23px;cursor:pointer}
+.closure-action-dialog>header button:hover{background:#f1f7f6}
+.closure-action-content{position:relative;width:100%;height:calc(100% - 64px);min-height:0;overflow:hidden;background:#fff}
+.closure-action-content iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:#fff}
+.closure-action-content iframe[hidden]{display:none!important}
+.closure-action-loading{position:absolute;z-index:2;top:10px;right:12px;display:inline-flex;align-items:center;gap:8px;margin:0;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-muted);font-size:12px;box-shadow:0 2px 8px rgba(var(--brand-rgb),.08)}
+.closure-action-loading[hidden],.closure-action-skeleton[hidden]{display:none!important}
+.closure-action-loading-indicator{width:13px;height:13px;border:2px solid color-mix(in srgb,var(--brand) 20%,var(--surface));border-top-color:var(--brand);border-radius:50%;animation:closure-loading-spin .8s linear infinite}
+.closure-action-skeleton{position:absolute;z-index:1;inset:0;display:grid;align-content:start;gap:14px;padding:58px 24px 24px;background:var(--surface)}
+.closure-action-skeleton span{height:18px;border-radius:6px;background:linear-gradient(90deg,var(--surface-soft) 25%,var(--brand-soft) 38%,var(--surface-soft) 62%);background-size:400% 100%;animation:closure-skeleton-pulse 1.4s ease infinite}
+.closure-action-skeleton span:nth-child(1){width:44%;height:28px}
+.closure-action-skeleton span:nth-child(2){width:92%;margin-top:10px}
+.closure-action-skeleton span:nth-child(3){width:76%}
+.closure-action-skeleton span:nth-child(4){width:86%;height:140px;margin-top:8px}
+.closure-action-content[aria-busy="true"] iframe:not([hidden]){pointer-events:none}
+@keyframes closure-loading-spin{to{transform:rotate(360deg)}}
+@keyframes closure-skeleton-pulse{to{background-position:-400% 0}}
+.closure-action-dialog :focus-visible{outline:3px solid #28777a55;outline-offset:2px}
+.closure-modal-notice[hidden]{display:none!important}
+@media(max-width:700px){.closure-action-dialog{width:calc(100vw - 16px);height:calc(100dvh - 16px);max-height:none;border-radius:12px}.closure-action-dialog[data-liquidation-report-modal="true"]{width:calc(100vw - 16px)}.closure-action-dialog>header{padding:10px 12px}.closure-action-dialog>header h2{font-size:17px}.closure-action-content{height:calc(100% - 60px)}.closure-action-skeleton{padding:52px 16px 16px}}
+@media(prefers-reduced-motion:reduce){.closure-action-loading-indicator,.closure-action-skeleton span{animation:none}}
+
+/* Período rápido segmentado: el grupo (padding 3px + borde) debe medir lo mismo que los controles de 40px del filtro. */
+.admin-panel .content-card > .closures-supervision.admin-module .closure-filters .date-range-presets button {
+  height: 32px !important;
+  min-height: 32px !important;
+}
+.admin-panel .content-card > .closures-supervision.admin-module .closure-filters .date-range-presets {
+  box-sizing: border-box;
+  height: 40px;
+}
+
+.closure-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+.closure-overview > div { padding: 9px 14px; }
+.closure-overview > div + div { border-inline-start: 1px solid var(--line); }
+.closure-overview dt { color: var(--ink-muted); font-size: .75rem; font-weight: 600; }
+.closure-overview dt span { font-weight: 500; }
+.closure-overview dd {
+  margin: 2px 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.closure-amount-short { color: #a14337; }
+.closure-amount-over { color: #345f88; }
+.closures-supervision .closure-difference-note { margin: 0 0 8px; color: var(--ink-muted); font-size: .78rem; }
+.closures-supervision .closure-table { min-width: 960px; }
+.closures-supervision .closure-table .closure-identity { min-width: 102px; overflow-wrap: break-word; }
+.closures-supervision .closure-table .closure-amount {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.closures-supervision .closure-table .closure-actions-heading { text-align: end; }
+.closures-supervision .closure-table .closure-row-actions {
+  flex-flow: row nowrap;
+  justify-content: flex-end;
+}
+.admin-panel .content-card > .closures-supervision.admin-module .closure-table .closure-row-actions a {
+  min-height: 36px;
+  padding: 6px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.closures-supervision .closure-date-cell { white-space: nowrap; }
+.closures-supervision .closure-date-value { color: var(--ink); font-weight: 700; }
+.closures-supervision .closure-table tbody tr:hover > td { background: var(--surface-soft); }
+.closures-supervision :is(.user-table-wrap, a):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+@media (max-width: 850px) {
+  .admin-panel .content-card > .closures-supervision.admin-module .closure-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .closures-supervision :is(.closure-filters-super > .closure-filter-field:first-child, .closure-date-range) {
+    grid-column: 1 / -1;
+  }
+  .admin-panel .content-card > .closures-supervision.admin-module .closure-filters .date-range-presets {
+    grid-column: auto;
+    width: 100%;
+  }
+  .admin-panel .content-card > .closures-supervision.admin-module .closure-filters .date-range-presets button {
+    padding-inline: 4px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 520px) {
+  .admin-panel .content-card > .closures-supervision.admin-module .closure-filters > :is(.filter-button, .date-range-presets) {
+    grid-column: 1 / -1;
+  }
+  .closure-overview > div { padding: 8px; }
+  .admin-panel .content-card > .closures-supervision.admin-module .closure-table .closure-row-actions a { min-height: 42px; }
+}

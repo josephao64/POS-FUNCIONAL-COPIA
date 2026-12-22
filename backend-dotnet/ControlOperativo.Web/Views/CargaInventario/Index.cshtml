@@ -1,0 +1,928 @@
+@using System.Globalization
+@using System.Text.Json
+@using ControlOperativo.Application.Abstractions
+@model ControlOperativo.Web.Models.CargaInventarioPageViewModel
+@{
+    ViewData["Title"] = "Carga de inventario";
+    var inv = CultureInfo.InvariantCulture;
+    var branchName = Model.Sucursales.FirstOrDefault(s => s.Id == Model.SucursalId)?.Nombre ?? Model.SucursalId;
+    var catalogJson = JsonSerializer.Serialize(Model.Productos.Select(p => new
+    {
+        id = p.Id,
+        nombre = p.Nombre,
+        codigo = p.Codigo,
+        codigoBarras = p.CodigoBarras,
+        unidad = p.Unidad,
+        tipo = p.Tipo,
+        existencia = p.Existencia,
+        costo = p.CostoUnitario
+    }));
+    var initialRowsJson = JsonSerializer.Serialize(Model.Form.Filas.Select(f => new
+    {
+        producto = f.Producto,
+        cantidad = f.Cantidad,
+        costo = f.Costo
+    }));
+    var sinCambioCount = Model.VistaPrevia.Count(x => x.Diferencia == 0m);
+    var conMovimientoCount = Model.VistaPrevia.Count - sinCambioCount;
+    var ultimaCarga = Model.Historial.FirstOrDefault();
+    var isInicial = Model.Form.Modalidad == "Inicial";
+    var activeTab = Model.PestanaActiva is "importar" or "historial" ? Model.PestanaActiva : "manual";
+    var ultimaCargaId = TempData["UltimaCargaId"] as string;
+    var analisis = Model.AnalisisArchivo;
+    var erroresJson = analisis is not null && analisis.ErroresDetallados.Count > 0
+        ? JsonSerializer.Serialize(analisis.ErroresDetallados, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        : "[]";
+}
+<link rel="stylesheet" href="~/inventario-cargas.css" asp-append-version="true" />
+
+<section class="branch-page admin-module ci-page"
+         data-carga-page
+         data-sucursal-id="@Model.SucursalId"
+         data-active-tab="@activeTab"
+         data-has-preview="@((Model.VistaPreviaGenerada && (Model.VistaPrevia.Count > 0 || analisis is not null)) ? "true" : "false")">
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <span class="eyebrow">INVENTARIO · CARGA MASIVA</span>
+            <h1>Carga de inventario</h1>
+            <p>Selecciona productos para cargar existencias en <strong>@branchName</strong>, importa desde Excel/CSV o consulta el historial de lotes.</p>
+        </div>
+        <div class="heading-actions ci-branch-action">
+            @if (Model.EsSuperadmin)
+            {
+                <label class="ci-header-branch" for="ci-sucursal-select">
+                    <span>Sucursal</span>
+                    <select id="ci-sucursal-select" aria-label="Seleccionar sucursal">
+                        @foreach (var b in Model.Sucursales)
+                        {
+                            <option value="@b.Id" selected="@(b.Id == Model.SucursalId)">@b.Nombre</option>
+                        }
+                    </select>
+                </label>
+            }
+            else
+            {
+                <div class="ci-branch-chip" aria-label="Sucursal asignada">
+                    <span>Sucursal</span>
+                    <strong>@branchName</strong>
+                </div>
+            }
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string success)
+    {
+        <div class="success-banner ci-success-row" role="status">
+            <span>@success</span>
+            @if (!string.IsNullOrWhiteSpace(ultimaCargaId))
+            {
+                <a class="ci-banner-link" href="/inventario/cargas/@ultimaCargaId">Ver detalle de la carga →</a>
+            }
+        </div>
+    }
+    @if (TempData["Error"] is string tempErr) { <div class="error-banner" role="alert">@tempErr</div> }
+
+    <nav class="product-type-tabs" aria-label="Secciones del módulo de inventario">
+        <a href="@Url.Action("Index", "Productos", new { sucursalId = Model.SucursalId, inventario = true })">Kardex</a>
+        <a href="/inventario/movimientos?sucursalId=@Model.SucursalId">Movimientos de inventario</a>
+        <a href="@Url.Action("Index", "TomasInventario", new { sucursalId = Model.SucursalId })">Tomas físicas</a>
+        <a class="selected" href="/inventario/cargas?sucursalId=@Model.SucursalId">Carga de inventario</a>
+    </nav>
+
+    <div class="ci-subtabs" role="tablist" aria-label="Apartados de carga de inventario">
+        <button type="button"
+                class="ci-subtab @(activeTab == "manual" ? "is-active" : "")"
+                role="tab"
+                id="ci-tab-btn-manual"
+                aria-selected="@(activeTab == "manual" ? "true" : "false")"
+                aria-controls="ci-panel-manual"
+                data-ci-tab="manual">
+            <span>Carga manual</span>
+            <span class="ci-tab-badge" id="ci-tab-manual-count">@Model.Form.Filas.Count</span>
+        </button>
+        <button type="button"
+                class="ci-subtab @(activeTab == "importar" ? "is-active" : "")"
+                role="tab"
+                id="ci-tab-btn-importar"
+                aria-selected="@(activeTab == "importar" ? "true" : "false")"
+                aria-controls="ci-panel-importar"
+                data-ci-tab="importar">
+            <span>Importar Excel / CSV</span>
+        </button>
+        <button type="button"
+                class="ci-subtab @(activeTab == "historial" ? "is-active" : "")"
+                role="tab"
+                id="ci-tab-btn-historial"
+                aria-selected="@(activeTab == "historial" ? "true" : "false")"
+                aria-controls="ci-panel-historial"
+                data-ci-tab="historial">
+            <span>Historial de cargas</span>
+            <span class="ci-tab-badge">@Model.Historial.Count</span>
+        </button>
+    </div>
+
+    <!-- ==================== PESTAÑA 1: CARGA MANUAL ==================== -->
+    <div id="ci-panel-manual"
+         class="ci-tab-panel"
+         role="tabpanel"
+         aria-labelledby="ci-tab-btn-manual"
+         data-ci-panel="manual"
+         hidden="@(activeTab != "manual")">
+
+        @if (!string.IsNullOrWhiteSpace(Model.AvisoImportacion))
+        {
+            <div class="ci-info-banner" role="status">@Model.AvisoImportacion</div>
+        }
+
+        @if (activeTab == "manual" && Model.Errores.Count > 0)
+        {
+            <div class="error-banner ci-error-list" role="alert">
+                <strong>Corrige los errores detectados antes de confirmar (@Model.Errores.Count):</strong>
+                <ul>
+                    @foreach (var err in Model.Errores)
+                    {
+                        <li>@err</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <div class="error-banner ci-error-list" id="ci-client-errors" role="alert" hidden></div>
+        <div class="ci-toast" id="ci-toast" role="status" aria-live="polite" hidden></div>
+
+        <section class="cg-section-card ci-section ci-mode-card" aria-label="Modalidad de carga">
+            <div class="ci-mode-bar">
+                <div>
+                    <span class="eyebrow">MODALIDAD DEL LOTE</span>
+                    <p class="ci-mode-hint" data-mode-hint>
+                        @(isInicial
+                            ? "Carga inicial: fija la existencia exacta del conteo autorizado (admite 0). Las diferencias respecto al saldo actual se registran en Kardex."
+                            : "Reposición de inventario: suma cantidades mayores a 0 sobre las existencias actuales sin reemplazarlas.")
+                    </p>
+                </div>
+                <div class="ci-mode-toggle" role="radiogroup" aria-label="Modalidad de carga">
+                    <label class="ci-mode-option is-replenish">
+                        <input type="radio" name="ci-mode-manual" value="Reposicion" data-mode-radio checked="@(!isInicial)" />
+                        <span>+ Reposición</span>
+                    </label>
+                    <label class="ci-mode-option is-initial">
+                        <input type="radio" name="ci-mode-manual" value="Inicial" data-mode-radio checked="@isInicial" />
+                        <span>= Carga inicial</span>
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <section class="cg-section-card ci-section" aria-labelledby="ci-picker-title">
+            <div class="cg-table-head">
+                <div>
+                    <span class="eyebrow">PASO 1 · SELECCIÓN DE PRODUCTOS</span>
+                    <h2 id="ci-picker-title">Buscar y agregar productos o insumos</h2>
+                    <p>Filtra por nombre, código o SKU y haz clic para agregarlo, o crea un producto rápido sin salir de esta carga.</p>
+                </div>
+                <div class="ci-table-toolbar">
+                    <span class="cg-result-count" id="ci-catalog-count">@Model.Productos.Count disponibles</span>
+                    <button type="button" class="primary-link catalog-action ci-btn-sm" id="ci-open-quick-product">+ Producto rápido</button>
+                </div>
+            </div>
+
+            <div class="branch-empty" id="ci-catalog-zero" hidden="@(Model.Productos.Count > 0)">
+                <strong>No hay productos activos en el catálogo</strong>
+                <span>Crea uno ahora con <strong>+ Producto rápido</strong> o desde <a href="/productos?sucursalId=@Model.SucursalId">Productos</a>.</span>
+                <button type="button" class="primary-link catalog-action ci-btn-sm" data-open-quick-product>+ Crear producto rápido</button>
+            </div>
+
+            <div id="ci-picker-body" hidden="@(Model.Productos.Count == 0)">
+                <div class="ci-picker-controls">
+                    <div class="ci-search-box">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.2 4.2" /></svg>
+                        <input type="search"
+                               id="ci-catalog-search"
+                               placeholder="Buscar por nombre, código interno o código de barras/SKU…"
+                               autocomplete="off"
+                               spellcheck="false"
+                               aria-label="Buscar producto o insumo para agregar" />
+                        <button type="button" class="ci-search-clear" id="ci-catalog-clear" aria-label="Limpiar búsqueda" hidden>×</button>
+                    </div>
+                    <div class="ci-type-filters" role="group" aria-label="Filtrar catálogo por tipo">
+                        <button type="button" class="ci-filter-chip is-active" data-type-filter="all">Todos</button>
+                        <button type="button" class="ci-filter-chip" data-type-filter="NoTransformado">Directos</button>
+                        <button type="button" class="ci-filter-chip" data-type-filter="Transformado">Preparados</button>
+                        <button type="button" class="ci-filter-chip" data-type-filter="Insumo">Insumos</button>
+                    </div>
+                </div>
+
+                <div class="ci-catalog-list" id="ci-catalog-list" role="listbox" aria-label="Lista de productos disponibles"></div>
+                <div class="ci-catalog-empty" id="ci-catalog-empty" hidden>
+                    <span>No se encontraron productos que coincidan con la búsqueda.</span>
+                    <button type="button" class="secondary-link catalog-action ci-btn-sm" data-open-quick-product>+ Crear «<span id="ci-empty-search-label">producto rápido</span>»</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="cg-section-card ci-section" aria-labelledby="ci-selected-title">
+            <div class="cg-table-head">
+                <div>
+                    <span class="eyebrow">PASO 2 · CANTIDADES Y VALIDACIÓN</span>
+                    <h2 id="ci-selected-title">Productos seleccionados para la carga</h2>
+                    <p>Completa las cantidades requeridas y el costo unitario opcional. Las validaciones se muestran al instante.</p>
+                </div>
+                <div class="ci-table-toolbar">
+                    <span class="cg-result-count" id="ci-selected-badge">0 seleccionados</span>
+                    <button type="button" class="secondary-link catalog-action ci-btn-sm" id="ci-clear-rows" disabled>Limpiar lista</button>
+                </div>
+            </div>
+
+            <form method="post" action="/inventario/cargas/vista-previa" id="ci-manual-form" novalidate>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="SucursalId" value="@Model.SucursalId" data-sync-sucursal />
+                <input type="hidden" name="Modalidad" value="@Model.Form.Modalidad" data-sync-modalidad />
+                <input type="hidden" name="OperacionId" value="@Model.Form.OperacionId" />
+                <input type="hidden" name="Origen" value="manual" />
+
+                <div class="branch-empty ci-empty-selection" id="ci-empty-rows">
+                    <strong>Aún no has agregado productos a esta carga</strong>
+                    <span>Usa el buscador de arriba y haz clic en los productos o insumos que deseas incluir.</span>
+                </div>
+
+                <div class="user-table-wrap" id="ci-table-wrap" hidden>
+                    <table class="admin-module-table user-table ci-edit-table">
+                        <thead>
+                            <tr>
+                                <th class="ci-col-idx">#</th>
+                                <th>Producto</th>
+                                <th>Existencia actual</th>
+                                <th>Unidad</th>
+                                <th id="ci-qty-col-head">@(isInicial ? "Conteo inicial *" : "Cantidad a sumar *")</th>
+                                <th>Costo unit. (Q)</th>
+                                <th>Existencia resultante</th>
+                                <th class="pc-actions-col">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ci-rows-body"></tbody>
+                    </table>
+                </div>
+
+                <div class="ci-form-footer">
+                    <div class="ci-validation-meta">
+                        <span class="ci-row-counter" id="ci-row-counter">0 producto(s) seleccionado(s) (máx. 500)</span>
+                        <span class="ci-validation-pill" id="ci-validation-summary" hidden></span>
+                    </div>
+                    <button type="submit" class="primary-link catalog-action" id="ci-validate-btn">Validar y ver vista previa</button>
+                </div>
+            </form>
+        </section>
+
+        @if (Model.VistaPreviaGenerada && Model.VistaPrevia.Count > 0)
+        {
+            <section id="ci-preview-section" class="cg-section-card ci-section ci-preview-card" aria-labelledby="ci-preview-title">
+                <div class="cg-table-head">
+                    <div>
+                        <span class="eyebrow">PASO 3 · REVISIÓN ANTES DE CONFIRMAR</span>
+                        <h2 id="ci-preview-title">Vista previa · @Model.VistaPrevia.Count producto(s)</h2>
+                        <p>Revisa los saldos resultantes en <strong>@branchName</strong>. Si necesitas ajustar algo, modifica o quita la fila arriba y vuelve a validar.</p>
+                    </div>
+                    <div class="ci-preview-pills">
+                        <span class="ci-pill is-brand">@(isInicial ? "Carga inicial" : "Reposición")</span>
+                        <span class="ci-pill is-ok">@conMovimientoCount en Kardex</span>
+                        @if (sinCambioCount > 0)
+                        {
+                            <span class="ci-pill is-neutral">@sinCambioCount sin variación</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="user-table-wrap">
+                    <table class="admin-module-table user-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Producto</th>
+                                <th>Existencia actual</th>
+                                <th>@(isInicial ? "Conteo inicial" : "Cantidad a sumar")</th>
+                                <th>Variación</th>
+                                <th>Existencia resultante</th>
+                                <th>Costo unitario</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var row in Model.VistaPrevia)
+                        {
+                            <tr>
+                                <td class="ci-num">@row.NumeroFila</td>
+                                <td>
+                                    <strong>@row.Nombre</strong>
+                                    @if (!string.IsNullOrWhiteSpace(row.Codigo))
+                                    {
+                                        <small class="ci-sub-cell">@row.Codigo</small>
+                                    }
+                                </td>
+                                <td class="ci-num">@row.ExistenciaActual.ToString("0.###", inv) @row.Unidad</td>
+                                <td class="ci-num">@row.CantidadIngresada.ToString("0.###", inv) @row.Unidad</td>
+                                <td class="ci-num">
+                                    <span class="ci-delta @(row.Diferencia > 0 ? "is-pos" : row.Diferencia < 0 ? "is-neg" : "is-zero")">
+                                        @(row.Diferencia == 0 ? "Sin cambio" : row.Diferencia.ToString("+0.###;-0.###;0", inv))
+                                    </span>
+                                </td>
+                                <td class="ci-num"><strong>@row.ExistenciaResultante.ToString("0.###", inv) @row.Unidad</strong></td>
+                                <td class="ci-num">Q @row.CostoUnitario.ToString("N2", inv)@(row.ActualizarCosto ? " · nuevo" : "")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (Model.Confirmable)
+                {
+                    <form method="post" action="/inventario/cargas/confirmar" id="ci-confirm-form" class="ci-confirm-bar">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                        <input type="hidden" name="Modalidad" value="@Model.Form.Modalidad" />
+                        <input type="hidden" name="OperacionId" value="@Model.Form.OperacionId" />
+                        @for (var i = 0; i < Model.VistaPrevia.Count; i++)
+                        {
+                            var r = Model.VistaPrevia[i];
+                            <input type="hidden" name="Filas[@i].Producto" value="@r.ProductoId" />
+                            <input type="hidden" name="Filas[@i].Cantidad" value="@r.CantidadIngresada.ToString("0.###", inv)" />
+                            <input type="hidden" name="Filas[@i].Costo" value="@(r.ActualizarCosto ? r.CostoUnitario.ToString("0.00", inv) : "")" />
+                            <input type="hidden" name="Filas[@i].ExistenciaVistaPrevia" value="@r.ExistenciaActual.ToString("0.###", inv)" />
+                        }
+                        <p>Se actualizarán las existencias y sus movimientos de Kardex en una sola transacción bajo el lote <code>@Model.Form.OperacionId[..8]</code>.</p>
+                        <button class="primary-link catalog-action" type="submit" id="ci-confirm-btn">Confirmar carga completa</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="ci-blocked-note">Corrige o elimina las filas con error en la tabla superior y pulsa <strong>Validar y ver vista previa</strong> para habilitar la confirmación.</p>
+                }
+            </section>
+        }
+    </div>
+
+    <!-- ==================== PESTAÑA 2: IMPORTAR EXCEL / CSV ==================== -->
+    <div id="ci-panel-importar"
+         class="ci-tab-panel"
+         role="tabpanel"
+         aria-labelledby="ci-tab-btn-importar"
+         data-ci-panel="importar"
+         hidden="@(activeTab != "importar")">
+
+        @if (activeTab == "importar" && Model.Errores.Count > 0)
+        {
+            <div class="error-banner ci-error-list" role="alert">
+                <strong>No se pudo procesar el archivo (@Model.Errores.Count):</strong>
+                <ul>
+                    @foreach (var err in Model.Errores)
+                    {
+                        <li>@err</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <div class="error-banner" id="ci-import-client-error" role="alert" hidden></div>
+
+        <section class="cg-section-card ci-section ci-mode-card" aria-label="Modalidad para importación">
+            <div class="ci-mode-bar">
+                <div>
+                    <span class="eyebrow">MODALIDAD PARA EL ARCHIVO</span>
+                    <p class="ci-mode-hint" data-mode-hint>
+                        @(isInicial
+                            ? "Carga inicial: fija la existencia exacta del conteo autorizado (admite 0). Las diferencias respecto al saldo actual se registran en Kardex."
+                            : "Reposición de inventario: suma cantidades mayores a 0 sobre las existencias actuales sin reemplazarlas.")
+                    </p>
+                </div>
+                <div class="ci-mode-toggle" role="radiogroup" aria-label="Modalidad de carga para archivo">
+                    <label class="ci-mode-option is-replenish">
+                        <input type="radio" name="ci-mode-import" value="Reposicion" data-mode-radio checked="@(!isInicial)" />
+                        <span>+ Reposición</span>
+                    </label>
+                    <label class="ci-mode-option is-initial">
+                        <input type="radio" name="ci-mode-import" value="Inicial" data-mode-radio checked="@isInicial" />
+                        <span>= Carga inicial</span>
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <section class="cg-section-card ci-section" aria-labelledby="ci-import-title">
+            <div class="cg-table-head">
+                <div>
+                    <span class="eyebrow">PASO 1 · PLANTILLA Y ARCHIVO EXCEL</span>
+                    <h2 id="ci-import-title">Importar plantilla de inventario en @branchName</h2>
+                    <p>Descarga la plantilla oficial, ingresa tus registros reales a partir de la <strong>fila 3</strong> (la fila 2 de ejemplo se excluye automáticamente) y valida el archivo antes de importar.</p>
+                </div>
+                <div class="ci-table-toolbar">
+                    <a class="primary-link catalog-action" href="/inventario/cargas/plantilla-xlsx?sucursalId=@Model.SucursalId">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-4-4m4 4 4-4M5 19h14" /></svg>
+                        <span>Descargar plantilla de inventario</span>
+                    </a>
+                    <a class="secondary-link catalog-action ci-btn-sm" href="/inventario/cargas/plantilla?sucursalId=@Model.SucursalId">
+                        <span>Plantilla CSV</span>
+                    </a>
+                </div>
+            </div>
+
+            <form method="post" action="/inventario/cargas/vista-previa" enctype="multipart/form-data" id="ci-import-form" class="ci-upload-form" novalidate>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="SucursalId" value="@Model.SucursalId" data-sync-sucursal />
+                <input type="hidden" name="Modalidad" value="@Model.Form.Modalidad" data-sync-modalidad />
+                <input type="hidden" name="OperacionId" value="@Model.Form.OperacionId" />
+                <input type="hidden" name="Origen" value="importar" />
+
+                <div class="ci-dropzone" id="ci-dropzone" tabindex="0" role="button" aria-label="Seleccionar o arrastrar archivo Excel">
+                    <input type="file" name="Archivo" id="ci-file-input" class="ci-dropzone-input" accept=".xlsx,.csv" required />
+                    <div class="ci-dropzone-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
+                    </div>
+                    <div class="ci-dropzone-copy">
+                        <strong id="ci-dropzone-title">Arrastra tu archivo Excel aquí o haz clic para seleccionarlo</strong>
+                        <small class="ci-file-meta" id="ci-file-meta">Formatos aceptados: Excel (.xlsx) o CSV (.csv) · Máx. 500 registros y 2 MB.</small>
+                    </div>
+                </div>
+
+                <div class="ci-upload-actions">
+                    <button type="submit" class="primary-link catalog-action" id="ci-import-submit">Validar archivo</button>
+                </div>
+            </form>
+        </section>
+
+        @if (analisis is not null)
+        {
+            <section id="ci-import-results" class="cg-section-card ci-section @(analisis.EsConfirmable ? "ci-preview-card" : "ci-error-card")" aria-labelledby="ci-import-res-title">
+                <div class="cg-table-head">
+                    <div>
+                        <span class="eyebrow">PASO 2 · RESULTADO DE VALIDACIÓN</span>
+                        <h2 id="ci-import-res-title">Resumen de «@analisis.NombreArchivo»</h2>
+                        <p>
+                            @if (analisis.EsConfirmable)
+                            {
+                                <span>Validación completada sin errores. Revisa los registros y pulsa <strong>Confirmar importación</strong> para aplicar el lote en <strong>@branchName</strong>.</span>
+                            }
+                            else
+                            {
+                                <span>Se detectaron <strong>@analisis.ErroresDetallados.Count error(es)</strong>. La importación está bloqueada hasta corregir el archivo y volver a validarlo.</span>
+                            }
+                        </p>
+                    </div>
+                    <div class="ci-preview-pills">
+                        <span class="ci-pill is-brand">@(isInicial ? "Carga inicial" : "Reposición")</span>
+                        @if (analisis.EsConfirmable)
+                        {
+                            <span class="ci-pill is-ok">Listo para importar</span>
+                        }
+                        else
+                        {
+                            <span class="ci-pill is-error">Importación bloqueada</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="ci-summary-grid" aria-label="Resumen cuantitativo de la importación">
+                    <article class="ci-summary-stat">
+                        <span>Total encontrados</span>
+                        <strong>@analisis.TotalRegistrosEncontrados</strong>
+                    </article>
+                    <article class="ci-summary-stat is-ok">
+                        <span>Registros válidos</span>
+                        <strong>@analisis.RegistrosValidos</strong>
+                    </article>
+                    <article class="ci-summary-stat @(analisis.RegistrosConErrores > 0 ? "is-danger" : "")">
+                        <span>Con errores</span>
+                        <strong>@analisis.RegistrosConErrores</strong>
+                    </article>
+                    <article class="ci-summary-stat @(analisis.RegistrosDuplicados > 0 ? "is-warn" : "")">
+                        <span>Duplicados</span>
+                        <strong>@analisis.RegistrosDuplicados</strong>
+                    </article>
+                    <article class="ci-summary-stat">
+                        <span>Filas vacías omitidas</span>
+                        <strong>@analisis.FilasVaciasOmitidas</strong>
+                    </article>
+                    <article class="ci-summary-stat is-brand">
+                        <span>Fila de ejemplo</span>
+                        <strong>@(analisis.FilaEjemploExcluida ? "Excluida (fila 2)" : "No presente")</strong>
+                    </article>
+                </div>
+
+                @if (analisis.ErroresDetallados.Count > 0)
+                {
+                    <div class="ci-errors-block">
+                        <div class="ci-errors-head">
+                            <div>
+                                <h3>Errores detectados (@analisis.ErroresDetallados.Count)</h3>
+                                <p>Todos los errores encontrados en el archivo se muestran a continuación con su ubicación exacta.</p>
+                            </div>
+                            <form method="post" action="/inventario/cargas/reporte-errores">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="NombreArchivo" value="@analisis.NombreArchivo" />
+                                <input type="hidden" name="ErroresJson" value="@erroresJson" />
+                                <button type="submit" class="secondary-link catalog-action ci-btn-sm">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-4-4m4 4 4-4M5 19h14" /></svg>
+                                    <span>Descargar reporte de errores</span>
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="user-table-wrap">
+                            <table class="admin-module-table user-table ci-errors-table">
+                                <thead>
+                                    <tr>
+                                        <th>Fila</th>
+                                        <th>Columna</th>
+                                        <th>Campo</th>
+                                        <th>Valor</th>
+                                        <th>Error</th>
+                                        <th>Cómo corregir</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                @foreach (var err in analisis.ErroresDetallados)
+                                {
+                                    <tr>
+                                        <td class="ci-num"><strong>@(err.Fila > 0 ? err.Fila.ToString(inv) : "—")</strong></td>
+                                        <td class="ci-num">@(err.ColumnaNumero > 0 ? $"{err.ColumnaLetra} ({err.ColumnaNumero})" : err.ColumnaLetra)</td>
+                                        <td><strong>@err.Campo</strong></td>
+                                        <td><code class="ci-bad-val">@(string.IsNullOrWhiteSpace(err.Valor) ? "Vacío" : err.Valor)</code></td>
+                                        <td class="ci-err-reason">@err.Motivo</td>
+                                        <td class="ci-err-fix">@err.ComoCorregir</td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="ci-blocked-note">No se permite confirmar la importación mientras existan errores de validación. Descarga el reporte de errores si lo necesitas, corrige tu archivo Excel y vuelve a subirlo en <strong>Validar archivo</strong>.</p>
+                    </div>
+                }
+
+                @if (analisis.FilasValidas.Count > 0)
+                {
+                    <div class="ci-import-preview-block">
+                        <div class="ci-errors-head">
+                            <div>
+                                <h3>Vista previa de registros válidos (@analisis.FilasValidas.Count)</h3>
+                                <p>Existencias actuales y resultantes que se aplicarán en <strong>@branchName</strong>.</p>
+                            </div>
+                            <div class="ci-preview-pills">
+                                <span class="ci-pill is-ok">@conMovimientoCount en Kardex</span>
+                                @if (sinCambioCount > 0)
+                                {
+                                    <span class="ci-pill is-neutral">@sinCambioCount sin variación</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="user-table-wrap">
+                            <table class="admin-module-table user-table">
+                                <thead>
+                                    <tr>
+                                        <th>Fila Excel</th>
+                                        <th>Producto</th>
+                                        <th>Existencia actual</th>
+                                        <th>@(isInicial ? "Conteo inicial" : "Cantidad a sumar")</th>
+                                        <th>Variación</th>
+                                        <th>Existencia resultante</th>
+                                        <th>Costo unitario</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                @foreach (var row in analisis.FilasValidas)
+                                {
+                                    <tr>
+                                        <td class="ci-num">@row.NumeroFila</td>
+                                        <td>
+                                            <strong>@row.Nombre</strong>
+                                            @if (!string.IsNullOrWhiteSpace(row.Codigo))
+                                            {
+                                                <small class="ci-sub-cell">@row.Codigo</small>
+                                            }
+                                        </td>
+                                        <td class="ci-num">@row.ExistenciaActual.ToString("0.###", inv) @row.Unidad</td>
+                                        <td class="ci-num">@row.CantidadIngresada.ToString("0.###", inv) @row.Unidad</td>
+                                        <td class="ci-num">
+                                            <span class="ci-delta @(row.Diferencia > 0 ? "is-pos" : row.Diferencia < 0 ? "is-neg" : "is-zero")">
+                                                @(row.Diferencia == 0 ? "Sin cambio" : row.Diferencia.ToString("+0.###;-0.###;0", inv))
+                                            </span>
+                                        </td>
+                                        <td class="ci-num"><strong>@row.ExistenciaResultante.ToString("0.###", inv) @row.Unidad</strong></td>
+                                        <td class="ci-num">Q @row.CostoUnitario.ToString("N2", inv)@(row.ActualizarCosto ? " · nuevo" : "")</td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+
+                @if (analisis.EsConfirmable)
+                {
+                    <form method="post" action="/inventario/cargas/confirmar" id="ci-import-confirm-form" class="ci-confirm-bar">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                        <input type="hidden" name="Modalidad" value="@Model.Form.Modalidad" />
+                        <input type="hidden" name="OperacionId" value="@Model.Form.OperacionId" />
+                        <input type="hidden" name="Origen" value="importar" />
+                        <input type="hidden" name="NombreArchivo" value="@analisis.NombreArchivo" />
+                        @for (var i = 0; i < analisis.FilasValidas.Count; i++)
+                        {
+                            var r = analisis.FilasValidas[i];
+                            <input type="hidden" name="Filas[@i].Producto" value="@r.ProductoId" />
+                            <input type="hidden" name="Filas[@i].Cantidad" value="@r.CantidadIngresada.ToString("0.###", inv)" />
+                            <input type="hidden" name="Filas[@i].Costo" value="@(r.ActualizarCosto ? r.CostoUnitario.ToString("0.00", inv) : "")" />
+                            <input type="hidden" name="Filas[@i].ExistenciaVistaPrevia" value="@r.ExistenciaActual.ToString("0.###", inv)" />
+                        }
+                        <p>Todo validado sin errores. Se importarán <strong>@analisis.RegistrosValidos registro(s)</strong> en una sola transacción atómica (lote <code>@Model.Form.OperacionId[..8]</code>) con registro en auditoría.</p>
+                        <button type="button" class="primary-link catalog-action" id="ci-open-import-confirm">Confirmar importación</button>
+                    </form>
+                }
+            </section>
+        }
+
+        <section class="cg-section-card ci-section" aria-labelledby="ci-guide-title">
+            <details class="ci-guide-details" open="@(analisis is null)">
+                <summary class="ci-guide-summary">
+                    <div>
+                        <span class="eyebrow">GUÍA DE FORMATO · REGLAS DEL SISTEMA</span>
+                        <h2 id="ci-guide-title">Instrucciones y limitaciones de la plantilla Excel</h2>
+                    </div>
+                    <span class="cg-result-count">Hoja «Instrucciones» incluida en el Excel</span>
+                </summary>
+
+                <div class="ci-guide-body">
+                    <div class="ci-guide-rules">
+                        <ul>
+                            <li><strong>No modifiques los encabezados (fila 1) ni el orden de las columnas A–F.</strong></li>
+                            <li><strong>Fila de ejemplo (fila 2, color amarillo):</strong> sirve solo como guía visual y el sistema la excluye automáticamente al importar.</li>
+                            <li><strong>Registros reales:</strong> ingrésalos a partir de la <strong>fila 3</strong>. Las filas completamente vacías se omiten automáticamente.</li>
+                            <li><strong>Sin duplicados:</strong> no repitas el mismo producto ni código/SKU en dos filas del archivo; consolida la cantidad en una sola fila.</li>
+                            <li><strong>Límites:</strong> máximo <strong>500 registros reales</strong> por archivo y <strong>2 MB</strong> (formatos <code>.xlsx</code> y <code>.csv</code>).</li>
+                        </ul>
+                    </div>
+
+                    <div class="user-table-wrap">
+                        <table class="admin-module-table user-table ci-guide-table">
+                            <thead>
+                                <tr>
+                                    <th>Columna</th>
+                                    <th>Encabezado</th>
+                                    <th>Obligatoriedad</th>
+                                    <th>Tipo y máx. caracteres</th>
+                                    <th>Formato / Rango permitido</th>
+                                    <th>Ejemplo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var col in Model.EspecificacionColumnas)
+                            {
+                                <tr>
+                                    <td class="ci-num"><strong>@col.Letra (@col.Numero)</strong></td>
+                                    <td><code>@col.Encabezado</code><small class="ci-sub-cell">@col.NombreCampo</small></td>
+                                    <td>@col.Obligatoriedad</td>
+                                    <td>@col.TipoDato<small class="ci-sub-cell">Máx. @col.LongitudMaxima</small></td>
+                                    <td>@col.FormatoYRango<small class="ci-sub-cell">@col.Descripcion</small></td>
+                                    <td><code>@col.Ejemplo</code></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="ci-guide-lists">
+                        <div>
+                            <strong>Unidades de medida aceptadas:</strong>
+                            <span>@string.Join(", ", ReglasPresentaciones.UnidadesValidas)</span>
+                        </div>
+                        @if (Model.CategoriasActivas.Count > 0)
+                        {
+                            <div>
+                                <strong>Categorías activas actuales:</strong>
+                                <span>@string.Join(", ", Model.CategoriasActivas)</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </details>
+        </section>
+    </div>
+
+    <!-- ==================== PESTAÑA 3: HISTORIAL DE CARGAS ==================== -->
+    <div id="ci-panel-historial"
+         class="ci-tab-panel"
+         role="tabpanel"
+         aria-labelledby="ci-tab-btn-historial"
+         data-ci-panel="historial"
+         hidden="@(activeTab != "historial")">
+
+        <div class="ci-kpi-grid" aria-label="Resumen de historial">
+            <article class="ci-kpi-card">
+                <span class="ci-kpi-label">Cargas registradas</span>
+                <strong class="ci-kpi-value">@Model.Historial.Count</strong>
+                <small class="ci-kpi-sub">Historial reciente en @branchName</small>
+            </article>
+            <article class="ci-kpi-card">
+                <span class="ci-kpi-label">Productos activos</span>
+                <strong class="ci-kpi-value">@Model.Productos.Count</strong>
+                <small class="ci-kpi-sub">Disponibles en catálogo de la sucursal</small>
+            </article>
+            <article class="ci-kpi-card is-accent">
+                <span class="ci-kpi-label">Última carga</span>
+                <strong class="ci-kpi-value">@(ultimaCarga is null ? "—" : ultimaCarga.FechaUtc.AddHours(-6).ToString("dd/MM HH:mm", inv))</strong>
+                <small class="ci-kpi-sub">@(ultimaCarga is null ? "Sin cargas previas" : $"{(ultimaCarga.Modalidad == "Inicial" ? "Carga inicial" : "Reposición")} · {ultimaCarga.CantidadProductos} producto(s)")</small>
+            </article>
+        </div>
+
+        <section class="cg-section-card ci-section" aria-labelledby="ci-history-title">
+            <div class="cg-table-head">
+                <div>
+                    <span class="eyebrow">TRAZABILIDAD · HISTORIAL</span>
+                    <h2 id="ci-history-title">Historial de cargas realizadas</h2>
+                    <p>Lotes aplicados en <strong>@branchName</strong> con fecha, responsable, modalidad y acceso a sus movimientos de Kardex.</p>
+                </div>
+                <span class="cg-result-count" id="ci-history-count">@Model.Historial.Count @(Model.Historial.Count == 1 ? "carga" : "cargas")</span>
+            </div>
+
+            @if (Model.Historial.Count > 0)
+            {
+                <div class="ci-history-filters">
+                    <div class="ci-search-box">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.2 4.2" /></svg>
+                        <input type="search" id="ci-history-search" placeholder="Filtrar por responsable, ID o fecha…" autocomplete="off" aria-label="Filtrar historial de cargas" />
+                    </div>
+                    <select id="ci-history-mode" aria-label="Filtrar por modalidad">
+                        <option value="">Todas las modalidades</option>
+                        <option value="Reposicion">Reposición</option>
+                        <option value="Inicial">Carga inicial</option>
+                    </select>
+                </div>
+
+                <div class="user-table-wrap">
+                    <table class="admin-module-table user-table" id="ci-history-table">
+                        <thead>
+                            <tr>
+                                <th>Fecha y hora</th>
+                                <th>Sucursal</th>
+                                <th>Responsable</th>
+                                <th>Modalidad</th>
+                                <th>Productos</th>
+                                <th>ID de carga</th>
+                                <th class="pc-actions-col">Detalle</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var h in Model.Historial)
+                        {
+                            var fechaGt = h.FechaUtc.AddHours(-6).ToString("dd/MM/yyyy HH:mm", inv);
+                            <tr data-history-row data-mode="@h.Modalidad" data-search="@fechaGt @h.Sucursal @h.Responsable @h.Id @(h.Modalidad == "Inicial" ? "Carga inicial" : "Reposición")">
+                                <td class="ci-num">@fechaGt</td>
+                                <td>@h.Sucursal</td>
+                                <td>@h.Responsable</td>
+                                <td>
+                                    <span class="ci-pill @(h.Modalidad == "Inicial" ? "is-brand" : "is-ok")">
+                                        @(h.Modalidad == "Inicial" ? "Carga inicial" : "Reposición")
+                                    </span>
+                                </td>
+                                <td class="ci-num"><strong>@h.CantidadProductos</strong></td>
+                                <td><code title="@h.Id">@h.Id[..Math.Min(8, h.Id.Length)]</code></td>
+                                <td class="user-actions"><a class="catalog-row-action" href="/inventario/cargas/@h.Id">Ver movimientos</a></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="branch-empty" id="ci-history-empty-filter" hidden>
+                    <strong>Ninguna carga coincide con el filtro</strong>
+                    <span>Prueba limpiando la búsqueda o cambiando la modalidad seleccionada.</span>
+                </div>
+            }
+            else
+            {
+                <div class="branch-empty">
+                    <strong>Aún no hay cargas registradas en @branchName</strong>
+                    <span>Registra existencias desde <strong>Carga manual</strong> o <strong>Importar Excel / CSV</strong> para ver el historial aquí.</span>
+                </div>
+            }
+        </section>
+    </div>
+</section>
+
+<dialog id="ci-quick-product-dialog" class="admin-module-dialog ci-confirm-dialog ci-quick-dialog" aria-labelledby="ci-quick-title">
+    <form id="ci-quick-form" class="ci-dialog-inner" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="SucursalId" value="@Model.SucursalId" data-sync-sucursal />
+        <header class="ci-dialog-head">
+            <div>
+                <span class="eyebrow">ALTA RÁPIDA · CATÁLOGO</span>
+                <h2 id="ci-quick-title">Crear producto rápido</h2>
+            </div>
+            <button type="button" class="ci-dialog-close" data-quick-close aria-label="Cerrar">×</button>
+        </header>
+
+        <div class="error-banner" id="ci-quick-error" role="alert" hidden></div>
+
+        <div class="ci-quick-grid">
+            <label class="ci-quick-wide">
+                <span>Nombre del producto o insumo *</span>
+                <input type="text" id="ci-qp-nombre" name="Nombre" maxlength="200" required autocomplete="off" placeholder="Ej. COCA COLA 600 ML" />
+            </label>
+
+            <label>
+                <span>Tipo *</span>
+                <select id="ci-qp-tipo" name="Tipo">
+                    <option value="NoTransformado">Producto directo</option>
+                    <option value="Insumo">Insumo</option>
+                </select>
+            </label>
+
+            <label>
+                <span>Unidad de medida *</span>
+                <select id="ci-qp-unidad" name="Unidad">
+                    @foreach (var u in ReglasPresentaciones.UnidadesValidas)
+                    {
+                        <option value="@u" selected="@(u == "Unidad")">@u</option>
+                    }
+                </select>
+            </label>
+
+            <label>
+                <span>Categoría</span>
+                <select id="ci-qp-categoria" name="Categoria">
+                    <option value="">Sin categoría</option>
+                    @foreach (var c in Model.CategoriasActivas)
+                    {
+                        <option value="@c">@c</option>
+                    }
+                </select>
+            </label>
+
+            <label>
+                <span>Código interno <small>Opcional</small></span>
+                <input type="text" id="ci-qp-codigo" name="Codigo" maxlength="60" autocomplete="off" placeholder="Ej. BEB-015" />
+            </label>
+
+            <label>
+                <span>Código de barras / SKU <small>Opcional</small></span>
+                <input type="text" id="ci-qp-barras" name="CodigoBarras" maxlength="100" autocomplete="off" placeholder="Ej. 7501055300075" />
+            </label>
+
+            <label id="ci-qp-price-wrap">
+                <span>Precio de venta (Q) *</span>
+                <input type="number" id="ci-qp-precio" name="PrecioVenta" min="0" max="999999999" step="0.01" inputmode="decimal" placeholder="0.00" />
+            </label>
+
+            <label>
+                <span>Costo unitario (Q) <small>Opcional</small></span>
+                <input type="number" id="ci-qp-costo" name="CostoUnitario" min="0" max="999999999" step="0.01" inputmode="decimal" placeholder="0.00" />
+            </label>
+
+            <label>
+                <span>Cantidad para esta carga <small>Opcional</small></span>
+                <input type="number" id="ci-qp-cantidad" min="0" max="999999999" step="0.001" inputmode="decimal" placeholder="Ej. 24" />
+            </label>
+
+            <label class="ci-quick-check ci-quick-wide" id="ci-qp-vendible-wrap">
+                <input type="checkbox" id="ci-qp-vendible" checked />
+                <span>Mostrar disponible en caja (POS)</span>
+            </label>
+        </div>
+
+        <p class="ci-dialog-note">Se guardará inmediatamente en el catálogo y se agregará a tu tabla de <strong>Carga manual</strong> con saldo inicial 0 para registrar sus existencias al confirmar el lote.</p>
+
+        <footer class="ci-dialog-foot">
+            <button type="button" class="secondary-link catalog-action" data-quick-close>Cancelar</button>
+            <button type="submit" class="primary-link catalog-action" id="ci-quick-submit">Crear y agregar a la tabla</button>
+        </footer>
+    </form>
+</dialog>
+
+@if (analisis is not null && analisis.EsConfirmable)
+{
+    <dialog id="ci-import-confirm-dialog" class="admin-module-dialog ci-confirm-dialog" aria-labelledby="ci-import-confirm-title">
+        <div class="ci-dialog-inner">
+            <header class="ci-dialog-head">
+                <div>
+                    <span class="eyebrow">CONFIRMAR IMPORTACIÓN</span>
+                    <h2 id="ci-import-confirm-title">¿Registrar carga masiva desde Excel?</h2>
+                </div>
+                <button type="button" class="ci-dialog-close" data-ci-dialog-close aria-label="Cerrar">×</button>
+            </header>
+            <dl class="ci-dialog-summary">
+                <div><dt>Archivo</dt><dd>@analisis.NombreArchivo</dd></div>
+                <div><dt>Sucursal</dt><dd>@branchName</dd></div>
+                <div><dt>Modalidad</dt><dd>@(isInicial ? "Carga inicial" : "Reposición de inventario")</dd></div>
+                <div><dt>Registros a importar</dt><dd>@analisis.RegistrosValidos producto(s) · @conMovimientoCount en Kardex</dd></div>
+                <div><dt>Fila de ejemplo</dt><dd>@(analisis.FilaEjemploExcluida ? "Excluida automáticamente (fila 2)" : "No presente")</dd></div>
+            </dl>
+            <p class="ci-dialog-note">La importación se ejecutará en una sola transacción atómica (sin registros parciales) y quedará registrada en el historial de auditoría con usuario, fecha, hora y nombre del archivo.</p>
+            <footer class="ci-dialog-foot">
+                <button type="button" class="secondary-link catalog-action" data-ci-dialog-close>Cancelar</button>
+                <button type="button" class="primary-link catalog-action" id="ci-import-confirm-submit">Sí, confirmar importación</button>
+            </footer>
+        </div>
+    </dialog>
+}
+
+<script id="carga-catalogo-data" type="application/json">@Html.Raw(catalogJson)</script>
+<script id="carga-filas-iniciales" type="application/json">@Html.Raw(initialRowsJson)</script>
+@section Scripts {
+    <script src="~/inventario-cargas.js" asp-append-version="true" defer></script>
+}

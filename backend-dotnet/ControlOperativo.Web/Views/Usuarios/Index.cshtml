@@ -1,0 +1,1060 @@
+@model ControlOperativo.Web.Models.UsuariosIndexViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Usuarios";
+    var jsonOpts = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+    var userRowsData = Model.Usuarios.Select(u =>
+    {
+        var d = Model.DescuentosPorUsuario.GetValueOrDefault(u.Uid);
+        return new
+        {
+            uid = u.Uid,
+            usuario = u.Usuario,
+            rol = u.Rol,
+            sucursalId = u.SucursalId ?? "",
+            sucursalNombre = u.SucursalId is not null && Model.Sucursales.TryGetValue(u.SucursalId, out var bn) ? bn : "Todas las sucursales",
+            deshabilitado = u.Deshabilitado,
+            tieneDescuento = d?.TieneDescuento ?? false,
+            permiteCodigo = d?.PermiteCodigo ?? false,
+            descuentoId = d?.DescuentoId ?? "",
+            codigo = d?.Codigo ?? "",
+            nombre = d?.Nombre ?? "",
+            porcentaje = d?.Porcentaje ?? 0m,
+            esCortesia = d?.EsCortesia ?? false,
+            descuentoSucursalId = d?.SucursalId ?? ""
+        };
+    });
+    var userRowsJson = JsonSerializer.Serialize(userRowsData, jsonOpts);
+}
+
+<style>
+.usr-pos-cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 215px;
+}
+.usr-pos-summary {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+.usr-pos-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.usr-code-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.usr-code-pill::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.usr-code-pill.is-none {
+    background: #f1f5f9;
+    color: #64748b;
+    border: 1px solid #e2e8f0;
+}
+.usr-code-pill.is-code {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+.usr-code-pill.is-user-only {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+}
+.usr-code-tag {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+}
+.usr-pos-meta {
+    font-size: 11.5px;
+    color: #475569;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.usr-pos-meta.is-courtesy {
+    color: #0f766e;
+    font-weight: 700;
+}
+.usr-pos-na {
+    font-size: 12px;
+    color: #94a3b8;
+    font-weight: 500;
+}
+.usr-pos-btn {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #0f172a;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.usr-pos-btn:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+.usr-pos-btn.is-enable {
+    color: #0f766e;
+    border-color: #99f6e4;
+    background: #f0fdfa;
+}
+.usr-pos-btn.is-enable:hover {
+    background: #ccfbf1;
+}
+
+.usr-disc-modal {
+    border: none;
+    border-radius: 16px;
+    padding: 0;
+    width: min(520px, 94vw);
+    max-height: 92vh;
+    overflow: hidden;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.24);
+}
+.usr-disc-modal::backdrop {
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+}
+.usr-edit-modal {
+    width: min(660px, 94vw);
+    max-height: min(90vh, 850px);
+}
+.usr-edit-modal::backdrop { background: rgba(10, 31, 43, .58); backdrop-filter: blur(3px); }
+.usr-edit-content { max-height: min(90vh, 850px); overflow: auto; }
+.usr-edit-form { display: flex; flex-direction: column; min-height: 0; max-height: min(90vh, 850px); background: #fff; }
+.usr-edit-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:22px 24px 16px; border-bottom:1px solid #dce6e9; }
+.usr-edit-head h2 { margin:4px 0 5px; color:#102b3a; font-size:1.35rem; }
+.usr-edit-head p { margin:0; color:#647985; font-size:.9rem; }
+.usr-edit-eyebrow { color:#28787a; font-size:.69rem; letter-spacing:.12em; font-weight:800; }
+.usr-edit-close { width:36px; height:36px; flex:0 0 auto; border:1px solid #d5e1e5; border-radius:9px; background:#fff; color:#526873; font-size:21px; cursor:pointer; }
+.usr-edit-body { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px 17px; padding:20px 24px; overflow-y:auto; }
+.usr-edit-field { display:grid; gap:6px; min-width:0; }
+.usr-edit-field-wide,.usr-edit-summary { grid-column:1 / -1; }
+.usr-edit-field label { color:#273d49; font-size:.82rem; font-weight:700; }
+.usr-edit-field label span,.usr-edit-field small { color:#71848d; font-weight:500; }
+.usr-edit-field input,.usr-edit-field select { width:100%; min-height:42px; box-sizing:border-box; padding:9px 11px; border:1px solid #cbd9de; border-radius:9px; background:#fff; color:#173444; font:inherit; }
+.usr-edit-field input:focus,.usr-edit-field select:focus { outline:3px solid rgba(40,120,122,.16); border-color:#28787a; }
+.usr-edit-check { grid-column:1 / -1; display:flex; align-items:center; gap:9px; color:#334b57; font-size:.85rem; font-weight:600; }
+.usr-edit-check input { width:17px; height:17px; accent-color:#28787a; }
+.usr-edit-validation,.usr-edit-summary { color:#a32626; font-size:.8rem; font-weight:650; }
+.usr-edit-summary:empty { display:none; }
+.usr-edit-foot { display:flex; justify-content:flex-end; gap:9px; padding:14px 24px; border-top:1px solid #dce6e9; background:#f7fafb; }
+.usr-edit-foot button { min-height:40px; padding:8px 15px; border:1px solid #cbd9de; border-radius:9px; background:#fff; color:#334b57; font:inherit; font-weight:700; cursor:pointer; }
+.usr-edit-foot .usr-edit-save { border-color:#28787a; background:#28787a; color:#fff; }
+.usr-edit-foot button:disabled { opacity:.65; cursor:wait; }
+@@media(max-width:560px) {
+    .usr-edit-body { grid-template-columns:1fr; padding:17px; }
+    .usr-edit-field-wide,.usr-edit-summary { grid-column:auto; }
+    .usr-edit-head,.usr-edit-foot { padding-left:17px; padding-right:17px; }
+}
+.usr-disc-form {
+    display: flex;
+    flex-direction: column;
+    max-height: 92vh;
+    background: #fff;
+}
+.usr-disc-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid #e2e8f0;
+}
+.usr-disc-head h2 {
+    margin: 2px 0 0;
+    font-size: 17.5px;
+    font-weight: 700;
+    color: #0f172a;
+}
+.usr-disc-head small {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #0f766e;
+    font-weight: 700;
+}
+.usr-disc-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 18px;
+    cursor: pointer;
+}
+.usr-disc-body {
+    padding: 18px 22px;
+    overflow-y: auto;
+    display: grid;
+    gap: 14px;
+}
+.usr-disc-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+@@media (max-width: 520px) {
+    .usr-disc-mode-grid { grid-template-columns: 1fr; }
+}
+.usr-disc-mode-card {
+    text-align: left;
+    padding: 11px 12px;
+    border-radius: 10px;
+    border: 1.5px solid #cbd5e1;
+    background: #fff;
+    cursor: pointer;
+    display: grid;
+    gap: 3px;
+}
+.usr-disc-mode-card strong {
+    font-size: 13px;
+    color: #0f172a;
+}
+.usr-disc-mode-card small {
+    font-size: 11.5px;
+    color: #64748b;
+    line-height: 1.3;
+}
+.usr-disc-mode-card.is-selected {
+    border-color: #0f766e;
+    background: #f0fdfa;
+}
+.usr-disc-field {
+    display: grid;
+    gap: 5px;
+}
+.usr-disc-field label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #334155;
+}
+.usr-disc-field input,
+.usr-disc-field select {
+    width: 100%;
+    min-height: 38px;
+    padding: 7px 11px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    font-size: 13.5px;
+    box-sizing: border-box;
+}
+.usr-disc-code-row {
+    display: flex;
+    gap: 8px;
+}
+.usr-disc-code-row input {
+    flex: 1;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+}
+.usr-disc-gen-btn {
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.usr-disc-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+.usr-disc-preset {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.usr-disc-preset.is-courtesy {
+    background: #f0fdfa;
+    border-color: #5eead4;
+    color: #0f766e;
+}
+.usr-disc-courtesy-note {
+    padding: 9px 11px;
+    border-radius: 9px;
+    background: #f0fdfa;
+    border: 1px solid #5eead4;
+    color: #115e59;
+    font-size: 12px;
+    font-weight: 600;
+}
+.usr-disc-error {
+    padding: 9px 11px;
+    border-radius: 9px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+.usr-disc-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 13px 22px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+.usr-disc-disable-btn {
+    margin-right: auto;
+    padding: 8px 12px;
+    border-radius: 9px;
+    border: 1px solid #fecaca;
+    background: #fff;
+    color: #b91c1c;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.usr-disc-disable-btn:hover { background: #fef2f2; }
+.usr-disc-cancel-btn {
+    padding: 8px 14px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.usr-disc-save-btn {
+    padding: 8px 16px;
+    border-radius: 9px;
+    border: 1px solid #0f766e;
+    background: #0f766e;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.usr-disc-save-btn:hover { background: #115e59; }
+</style>
+
+<section class="branch-page admin-module">
+    @Html.AntiForgeryToken()
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <span class="eyebrow">SEGURIDAD · @(Model.EsSuperadmin ? "SUPERADMIN" : "ADMINISTRACIÓN DE SUCURSAL")</span>
+            <h1>Usuarios</h1>
+            <p>Consulta las cuentas, su acceso al sistema y habilita qué usuarios cuentan con descuento o código directo en el POS.</p>
+        </div>
+        <div class="heading-actions">
+            <span class="branch-count">@Model.Usuarios.Count cuentas</span>
+            <a class="secondary-link" href="/descuentos">Ver todos los descuentos</a>
+            <a class="primary-link" asp-action="Nuevo">+ Crear usuario</a>
+        </div>
+    </header>
+    @if (TempData["Success"] is string message) { <div class="success-banner">@message</div> }
+    <div id="usr-disc-toast" class="success-banner" hidden></div>
+
+    <form method="get" class="admin-module-filter lv-toolbar product-filters user-filters">
+        <input class="lv-search" type="search" name="q" value="@Model.Query" placeholder="Buscar usuario o identificador" aria-label="Buscar usuario" />
+        <select name="estado" aria-label="Estado">
+            <option value="active" selected="@(Model.Estado == "active")">Activos</option>
+            <option value="disabled" selected="@(Model.Estado == "disabled")">Deshabilitados</option>
+            <option value="all" selected="@(Model.Estado == "all")">Todos los estados</option>
+        </select>
+        <select name="rol" aria-label="Rol">
+            <option value="">Todos los roles</option>
+            <option value="superadmin" selected="@(Model.Rol == "superadmin")">Superadmin</option>
+            <option value="admin" selected="@(Model.Rol == "admin")">Administración</option>
+            <option value="encargado" selected="@(Model.Rol == "encargado")">Encargado de sucursal</option>
+            <option value="produccion" selected="@(Model.Rol == "produccion")">Producción</option>
+            <option value="viewer" selected="@(Model.Rol == "viewer")">Cajero</option>
+            <option value="cocina" selected="@(Model.Rol == "cocina")">Cocina</option>
+            <option value="inventario" selected="@(Model.Rol == "inventario")">Encargado de bodega central</option>
+            <option value="abastecimiento" selected="@(Model.Rol == "abastecimiento")">Encargado de abastecimiento</option>
+        </select>
+        <select name="codigoPos" aria-label="Código POS">
+            <option value="" selected="@(string.IsNullOrEmpty(Model.CodigoPos))">Código POS: Todos</option>
+            <option value="con_codigo" selected="@(Model.CodigoPos == "con_codigo")">Con código activo</option>
+            <option value="solo_usuario" selected="@(Model.CodigoPos == "solo_usuario")">Solo usuario y clave</option>
+            <option value="sin_codigo" selected="@(Model.CodigoPos == "sin_codigo")">Sin código</option>
+        </select>
+        <button class="filter-button" type="submit">Filtrar</button>
+    </form>
+
+    <div class="user-table-wrap lv-table-wrap">
+        <table class="lv-table admin-module-table user-table">
+            <thead>
+                <tr>
+                    <th>Usuario</th>
+                    <th>Rol</th>
+                    <th>Sucursal</th>
+                    <th>Estado</th>
+                    <th>Acceso</th>
+                    <th>PIN único</th>
+                    <th>Descuento / Código POS</th>
+                    <th>Última actividad</th>
+                    <th class="lv-actions"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var user in Model.Usuarios)
+            {
+                var posEligible = user.Rol is "superadmin" or "admin" or "viewer";
+                var canManagePos = posEligible && !user.Deshabilitado && (Model.EsSuperadmin || (user.SucursalId == Model.SucursalActor && (user.Rol == "viewer" || user.Uid == Model.ActorUid)));
+                var canManagePin = !user.Deshabilitado && (Model.EsSuperadmin || user.Uid == Model.ActorUid || (user.SucursalId == Model.SucursalActor && user.Rol is "viewer" or "cocina"));
+                var hasPin = Model.PinesPorUsuario.ContainsKey(user.Uid);
+                var disc = Model.DescuentosPorUsuario.GetValueOrDefault(user.Uid);
+                var assignedBranches = System.Text.Json.JsonSerializer.Deserialize<string[]>(user.SucursalesAccesoJson) ?? [];
+                var branchNames = assignedBranches.Select(id => Model.Sucursales.GetValueOrDefault(id, id)).ToArray();
+                <tr data-lv-row tabindex="0" class="@(user.Deshabilitado ? "is-inactive" : "")">
+                    <td><strong>@user.Usuario</strong><small>@user.Uid</small></td>
+                    <td><span class="role-pill">@(user.Rol == "inventario" ? "Encargado de bodega central" : user.Rol == "abastecimiento" ? "Encargado de abastecimiento" : user.Rol == "cocina" ? $"Cocina · {(string.IsNullOrWhiteSpace(user.AreaPreparacionNombre) ? "Todas las áreas" : user.AreaPreparacionNombre)}" : RolesUsuario.Etiqueta(user.Rol))</span></td>
+                    <td>
+                        @if (user.Rol == "superadmin") { <span>Todas las sucursales</span> }
+                        else if (user.Rol == "inventario") { <span>Bodega central</span> }
+                        else { <span>@(branchNames.Length > 0 ? string.Join(" · ", branchNames) : user.SucursalId is not null && Model.Sucursales.TryGetValue(user.SucursalId, out var branchName) ? branchName : "Sin sucursal")</span> }
+                    </td>
+                    <td>@if (user.Deshabilitado) { <span class="status-off">Deshabilitado</span> } else { <span class="status-on">Activo</span> }</td>
+                    <td>@if (user.BloqueadoHasta is not null && user.BloqueadoHasta > DateTime.UtcNow) { <span class="status-off">Bloqueado</span> } else if (user.DebeCambiarContrasena) { <span class="status-pending">Cambio requerido</span> } else { <span class="status-on">Habilitado</span> }</td>
+                    <td>
+                        <div class="usr-pos-cell">
+                            @if (hasPin)
+                            {
+                                <span class="usr-code-pill is-code">PIN activo</span>
+                                @if (canManagePin)
+                                {
+                                    <button type="button" class="usr-pos-btn btn-usr-pin-config" data-pin-uid="@user.Uid" data-pin-user="@user.Usuario" data-pin-has="true">Cambiar PIN</button>
+                                }
+                            }
+                            else
+                            {
+                                <span class="usr-code-pill is-none">Sin PIN</span>
+                                @if (canManagePin)
+                                {
+                                    <button type="button" class="usr-pos-btn is-enable btn-usr-pin-config" data-pin-uid="@user.Uid" data-pin-user="@user.Usuario" data-pin-has="false">Asignar PIN</button>
+                                }
+                            }
+                        </div>
+                    </td>
+                    <td>
+                        @if (!posEligible)
+                        {
+                            <span class="usr-pos-na">No aplica</span>
+                        }
+                        else if (disc is { TieneDescuento: true })
+                        {
+                            <div class="usr-pos-cell">
+                                <div class="usr-pos-summary">
+                                    <div class="usr-pos-badges">
+                                        @if (disc.PermiteCodigo)
+                                        {
+                                            <span class="usr-code-pill is-code">Código activo</span>
+                                            <span class="usr-code-tag">@disc.Codigo</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="usr-code-pill is-user-only">Solo usuario</span>
+                                        }
+                                    </div>
+                                    <span class="usr-pos-meta @(disc.EsCortesia ? "is-courtesy" : "")">
+                                        @disc.Porcentaje.ToString("0.##")%@(disc.EsCortesia ? " · Cortesía" : " descuento")@(disc.TotalAsignados > 1 ? $" (+{disc.TotalAsignados - 1})" : "")
+                                    </span>
+                                </div>
+                                @if (canManagePos)
+                                {
+                                    <button type="button" class="usr-pos-btn btn-usr-pos-config" data-uid="@user.Uid">Configurar</button>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="usr-pos-cell">
+                                <span class="usr-code-pill is-none">Sin código</span>
+                                @if (canManagePos)
+                                {
+                                    <button type="button" class="usr-pos-btn is-enable btn-usr-pos-config" data-uid="@user.Uid">Habilitar</button>
+                                }
+                            </div>
+                        }
+                    </td>
+                    <td class="user-last-login">@(user.UltimoAcceso?.HoraGuatemala().ToString("g") ?? "Sin ingresos")</td>
+                    <td class="user-actions lv-actions">
+                        <div class="user-action-group lv-actions-group">
+                            @if (Model.EsSuperadmin && user.Rol != "superadmin") { <a class="user-action-link lv-action" asp-controller="Permisos" asp-action="Index" asp-route-uid="@user.Uid">Permisos</a> }
+                            <a class="user-action-link lv-action" asp-action="Detalle" asp-route-uid="@user.Uid">Ver actividad</a>
+                            <a class="user-action-link user-action-edit lv-action is-primary" data-lv-open data-user-edit asp-action="Editar" asp-route-uid="@user.Uid">Editar</a>
+                            @if (user.BloqueadoHasta is not null && user.BloqueadoHasta > DateTime.UtcNow)
+                            {
+                                <form asp-action="Desbloquear" asp-route-uid="@user.Uid" method="post">@Html.AntiForgeryToken()<button class="user-action-link user-action-unlock lv-action" type="submit">Desbloquear</button></form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (Model.Usuarios.Count == 0) { <div class="branch-empty"><strong>No hay cuentas para mostrar</strong><span>Ajusta los filtros o crea una cuenta nueva.</span></div> }
+    </div>
+</section>
+
+<dialog id="usr-edit-modal" class="usr-disc-modal usr-edit-modal" aria-labelledby="usr-edit-title">
+    <div id="usr-edit-content" class="usr-edit-content">
+        <div class="usr-edit-head"><div><span class="usr-edit-eyebrow">SEGURIDAD · ADMINISTRACIÓN</span><h2 id="usr-edit-title">Editar usuario</h2><p>Cargando los datos de la cuenta…</p></div></div>
+    </div>
+</dialog>
+
+<dialog id="usr-discount-modal" class="usr-disc-modal" aria-labelledby="usr-disc-title">
+    <form id="usr-disc-form" class="usr-disc-form" method="dialog">
+        <div class="usr-disc-head">
+            <div>
+                <small>DESCUENTO Y CÓDIGO POS</small>
+                <h2 id="usr-disc-title">Configurar usuario</h2>
+            </div>
+            <button type="button" class="usr-disc-close" id="usr-disc-close" aria-label="Cerrar">×</button>
+        </div>
+
+        <div class="usr-disc-body">
+            <input type="hidden" id="usr-disc-uid" />
+            <input type="hidden" id="usr-disc-id" />
+
+            <div class="usr-disc-field">
+                <label>Modalidad de autorización en POS</label>
+                <div class="usr-disc-mode-grid">
+                    <button type="button" class="usr-disc-mode-card" id="usr-mode-user" data-permite="false">
+                        <strong>Solo usuario y contraseña</strong>
+                        <small>Autoriza en el POS ingresando usuario y contraseña. Sin código directo.</small>
+                    </button>
+                    <button type="button" class="usr-disc-mode-card" id="usr-mode-code" data-permite="true">
+                        <strong>Código POS habilitado</strong>
+                        <small>Permite aplicar escribiendo el código en el POS y también por usuario/contraseña.</small>
+                    </button>
+                </div>
+            </div>
+
+            <div class="usr-disc-field" id="usr-disc-code-wrap">
+                <label for="usr-disc-code">Código POS *</label>
+                <div class="usr-disc-code-row">
+                    <input type="text" id="usr-disc-code" maxlength="32" autocomplete="off" placeholder="Ej. JOSE100 o LUIS15" />
+                    <button type="button" class="usr-disc-gen-btn" id="usr-disc-gen-btn">Sugerir</button>
+                </div>
+            </div>
+
+            <div class="usr-disc-field">
+                <label for="usr-disc-pct">Porcentaje de descuento (%) *</label>
+                <input type="number" id="usr-disc-pct" min="0.01" max="100" step="0.01" required placeholder="Ej. 10 o 100" />
+                <div class="usr-disc-presets">
+                    <button type="button" class="usr-disc-preset" data-pct="1">1%</button>
+                    <button type="button" class="usr-disc-preset" data-pct="10">10%</button>
+                    <button type="button" class="usr-disc-preset" data-pct="15">15%</button>
+                    <button type="button" class="usr-disc-preset" data-pct="25">25%</button>
+                    <button type="button" class="usr-disc-preset" data-pct="50">50%</button>
+                    <button type="button" class="usr-disc-preset is-courtesy" data-pct="100">100% Cortesía</button>
+                </div>
+            </div>
+
+            <div id="usr-disc-courtesy-note" class="usr-disc-courtesy-note" hidden>
+                Con 100% el POS registrará automáticamente la orden como Cortesía (total Q 0.00, ticket interno).
+            </div>
+
+            <div class="usr-disc-field">
+                <label for="usr-disc-name">Nombre del descuento</label>
+                <input type="text" id="usr-disc-name" maxlength="100" placeholder="Se autocompleta si se deja vacío" />
+            </div>
+
+            @if (Model.EsSuperadmin)
+            {
+                <div class="usr-disc-field" id="usr-disc-branch-wrap">
+                    <label for="usr-disc-branch">Alcance de sucursal</label>
+                    <select id="usr-disc-branch">
+                        <option value="">Todas las sucursales (Global)</option>
+                        @foreach (var s in Model.Sucursales)
+                        {
+                            <option value="@s.Key">@s.Value</option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <div id="usr-disc-error" class="usr-disc-error" hidden></div>
+        </div>
+
+        <div class="usr-disc-foot">
+            <button type="button" class="usr-disc-disable-btn" id="usr-disc-disable" hidden>Deshabilitar</button>
+            <button type="button" class="usr-disc-cancel-btn" id="usr-disc-cancel">Cancelar</button>
+            <button type="submit" class="usr-disc-save-btn" id="usr-disc-save">Guardar</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="usr-pin-modal" class="usr-disc-modal" aria-labelledby="usr-pin-title">
+    <form id="usr-pin-form" class="usr-disc-form" method="dialog">
+        <div class="usr-disc-head">
+            <div>
+                <small>SEGURIDAD POS · PIN ÚNICO</small>
+                <h2 id="usr-pin-title">Configurar PIN único</h2>
+            </div>
+            <button type="button" class="usr-disc-close" id="usr-pin-close" aria-label="Cerrar">×</button>
+        </div>
+        <div class="usr-disc-body">
+            <input type="hidden" id="usr-pin-uid" />
+            <p id="usr-pin-subtitle" style="margin:0;font-size:13px;color:#475569;">Asigna un PIN numérico único (4 a 6 dígitos) para autorizaciones rápidas en el POS sin digitar usuario y contraseña.</p>
+            <div class="usr-disc-field">
+                <label for="usr-pin-input">PIN único (4 a 6 dígitos) *</label>
+                <div class="usr-disc-code-row">
+                    <input type="text" id="usr-pin-input" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="off" placeholder="Ej. 4827" />
+                    <button type="button" class="usr-disc-gen-btn" id="usr-pin-suggest">Sugerir único</button>
+                </div>
+                <small style="font-size:11.5px;color:#64748b;">Solo números, sin dígitos idénticos (ej. no 1111). Cada usuario debe tener un PIN distinto.</small>
+            </div>
+            <div class="usr-disc-field">
+                <label for="usr-pin-confirm">Confirmar PIN *</label>
+                <input type="text" id="usr-pin-confirm" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="off" placeholder="Repite el PIN" />
+            </div>
+            <div id="usr-pin-error" class="usr-disc-error" hidden></div>
+        </div>
+        <div class="usr-disc-foot">
+            <button type="button" class="usr-disc-disable-btn" id="usr-pin-remove" hidden>Quitar PIN</button>
+            <button type="button" class="usr-disc-cancel-btn" id="usr-pin-cancel">Cancelar</button>
+            <button type="submit" class="usr-disc-save-btn" id="usr-pin-save">Guardar PIN</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+(() => {
+    const dialog = document.getElementById('usr-edit-modal');
+    const content = document.getElementById('usr-edit-content');
+    if (!dialog || !content) return;
+
+    const loadingMarkup = '<div class="usr-edit-head"><div><span class="usr-edit-eyebrow">SEGURIDAD · ADMINISTRACIÓN</span><h2 id="usr-edit-title">Editar usuario</h2><p>Cargando los datos de la cuenta…</p></div></div>';
+    function showError(message) {
+        content.innerHTML = '<div class="usr-edit-head"><div><span class="usr-edit-eyebrow">SEGURIDAD · ADMINISTRACIÓN</span><h2 id="usr-edit-title">Editar usuario</h2><p role="alert"></p></div><button type="button" class="usr-edit-close" data-user-edit-cancel aria-label="Cerrar">×</button></div>';
+        content.querySelector('[role="alert"]').textContent = message;
+    }
+
+    function configureForm() {
+        const role = content.querySelector('#usr-edit-role');
+        const branchField = content.querySelector('#usr-edit-branch-field');
+        const branchSelect = branchField?.querySelector('select');
+        const areaField = content.querySelector('#usr-edit-area-field');
+        const areaSelect = content.querySelector('#usr-edit-area');
+        const syncFields = () => {
+            const selectedRole = role?.value;
+            const isGlobal = ['superadmin', 'inventario'].includes(selectedRole);
+            if (branchField) branchField.hidden = isGlobal;
+            if (branchSelect) {
+                branchSelect.required = !isGlobal;
+                if (isGlobal) branchSelect.value = '';
+            }
+            const isKitchen = selectedRole === 'cocina';
+            if (areaField) areaField.hidden = !isKitchen;
+            if (areaSelect) areaSelect.disabled = !isKitchen;
+        };
+        role?.addEventListener('change', syncFields);
+        syncFields();
+        content.querySelector('[autofocus], input:not([type="hidden"]):not([readonly]), select, textarea')?.focus();
+    }
+
+    async function showEditModal(opener) {
+        dialog._opener = opener;
+        content.innerHTML = loadingMarkup;
+        dialog.showModal();
+        try {
+            const response = await fetch(opener.href, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' }
+            });
+            if (!response.ok) throw new Error('No se pudo cargar el formulario. Revisa tus permisos e inténtalo de nuevo.');
+            content.innerHTML = await response.text();
+            configureForm();
+        } catch (error) {
+            showError(error.message || 'No se pudo cargar el formulario.');
+        }
+    }
+
+    document.addEventListener('click', event => {
+        const opener = event.target.closest('[data-user-edit]');
+        if (opener) {
+            event.preventDefault();
+            showEditModal(opener);
+            return;
+        }
+        if (event.target.closest('[data-user-edit-cancel]')) {
+            event.preventDefault();
+            dialog.close();
+        }
+    });
+
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+        content.innerHTML = loadingMarkup;
+        if (dialog._opener?.isConnected) dialog._opener.focus();
+    });
+
+    dialog.addEventListener('submit', async event => {
+        const form = event.target.closest('form.usr-edit-form');
+        if (!form) return;
+        event.preventDefault();
+        const save = form.querySelector('.usr-edit-save');
+        if (save) { save.disabled = true; save.textContent = 'Guardando…'; }
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html, application/json' }
+            });
+            const type = response.headers.get('content-type') || '';
+            if (type.includes('application/json')) {
+                const result = await response.json();
+                if (!response.ok || !result.ok) throw new Error(result.message || 'No se pudieron guardar los cambios.');
+                dialog.close();
+                window.location.reload();
+                return;
+            }
+            const markup = await response.text();
+            if (!response.ok) throw new Error('No se pudieron guardar los cambios. Revisa tus permisos o inténtalo de nuevo.');
+            content.innerHTML = markup;
+            configureForm();
+            content.querySelector('.input-validation-error, .usr-edit-summary:not(:empty)')?.focus();
+        } catch (error) {
+            const summary = content.querySelector('.usr-edit-summary');
+            if (summary) { summary.textContent = error.message || 'Ocurrió un error al guardar.'; summary.setAttribute('tabindex', '-1'); summary.focus(); }
+            else {
+                const errorSummary = document.createElement('div');
+                errorSummary.className = 'usr-edit-summary';
+                errorSummary.setAttribute('role', 'alert');
+                errorSummary.setAttribute('tabindex', '-1');
+                errorSummary.textContent = error.message || 'Ocurrió un error al guardar.';
+                content.querySelector('.usr-edit-body')?.prepend(errorSummary);
+                errorSummary.focus();
+            }
+        } finally {
+            const currentSave = content.querySelector('.usr-edit-save');
+            if (currentSave) { currentSave.disabled = false; currentSave.textContent = 'Guardar cambios'; }
+        }
+    });
+})();
+</script>
+
+<script>
+(() => {
+    const users = @Html.Raw(userRowsJson);
+    const isSuperadmin = @(Model.EsSuperadmin ? "true" : "false");
+    const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+    const modal = document.getElementById('usr-discount-modal');
+    const form = document.getElementById('usr-disc-form');
+    const titleEl = document.getElementById('usr-disc-title');
+    const uidEl = document.getElementById('usr-disc-uid');
+    const idEl = document.getElementById('usr-disc-id');
+    const codeWrap = document.getElementById('usr-disc-code-wrap');
+    const codeEl = document.getElementById('usr-disc-code');
+    const pctEl = document.getElementById('usr-disc-pct');
+    const nameEl = document.getElementById('usr-disc-name');
+    const branchWrap = document.getElementById('usr-disc-branch-wrap');
+    const branchEl = document.getElementById('usr-disc-branch');
+    const courtesyNote = document.getElementById('usr-disc-courtesy-note');
+    const errEl = document.getElementById('usr-disc-error');
+    const disableBtn = document.getElementById('usr-disc-disable');
+    const saveBtn = document.getElementById('usr-disc-save');
+    const modeUserBtn = document.getElementById('usr-mode-user');
+    const modeCodeBtn = document.getElementById('usr-mode-code');
+
+    let currentUser = null;
+    let permiteCodigo = true;
+
+    function setPermiteCodigo(val) {
+        permiteCodigo = Boolean(val);
+        modeCodeBtn.classList.toggle('is-selected', permiteCodigo);
+        modeUserBtn.classList.toggle('is-selected', !permiteCodigo);
+        codeWrap.hidden = !permiteCodigo;
+        codeEl.required = permiteCodigo;
+    }
+
+    function updateCourtesyNote() {
+        const pct = Number(pctEl.value);
+        courtesyNote.hidden = !(Number.isFinite(pct) && pct >= 100);
+    }
+
+    function suggestCode() {
+        if (!currentUser) return '';
+        const clean = (currentUser.usuario || 'USR').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14) || 'USR';
+        const pct = Math.round(Number(pctEl.value) || 100);
+        return `${clean}${pct}`;
+    }
+
+    function openUserModal(uid) {
+        currentUser = users.find(u => u.uid === uid);
+        if (!currentUser) return;
+        errEl.hidden = true;
+        uidEl.value = currentUser.uid;
+        idEl.value = currentUser.descuentoId || '';
+        titleEl.textContent = `${currentUser.usuario}`;
+        pctEl.value = currentUser.tieneDescuento ? currentUser.porcentaje : 100;
+        nameEl.value = currentUser.tieneDescuento ? currentUser.nombre : '';
+        codeEl.value = currentUser.tieneDescuento && currentUser.permiteCodigo ? currentUser.codigo : '';
+        disableBtn.hidden = !currentUser.tieneDescuento;
+
+        if (isSuperadmin && branchEl && branchWrap) {
+            if (currentUser.rol === 'superadmin') {
+                branchWrap.hidden = false;
+                branchEl.value = currentUser.tieneDescuento ? (currentUser.descuentoSucursalId || '') : '';
+            } else {
+                branchWrap.hidden = true;
+                branchEl.value = currentUser.sucursalId || '';
+            }
+        }
+
+        setPermiteCodigo(currentUser.tieneDescuento ? currentUser.permiteCodigo : true);
+        if (permiteCodigo && !codeEl.value) codeEl.value = suggestCode();
+        updateCourtesyNote();
+        modal.showModal();
+        (permiteCodigo ? codeEl : pctEl).focus();
+    }
+
+    document.querySelectorAll('.btn-usr-pos-config').forEach(btn => {
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            openUserModal(btn.dataset.uid);
+        });
+    });
+
+    modeUserBtn.addEventListener('click', () => setPermiteCodigo(false));
+    modeCodeBtn.addEventListener('click', () => {
+        setPermiteCodigo(true);
+        if (!codeEl.value.trim()) codeEl.value = suggestCode();
+        codeEl.focus();
+    });
+    document.getElementById('usr-disc-gen-btn')?.addEventListener('click', () => {
+        codeEl.value = suggestCode();
+        codeEl.focus();
+    });
+    codeEl.addEventListener('input', () => {
+        const pos = codeEl.selectionStart;
+        codeEl.value = codeEl.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        if (pos !== null) codeEl.setSelectionRange(pos, pos);
+    });
+    pctEl.addEventListener('input', updateCourtesyNote);
+    document.querySelectorAll('.usr-disc-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+            pctEl.value = btn.dataset.pct || '';
+            updateCourtesyNote();
+        });
+    });
+
+    document.getElementById('usr-disc-close')?.addEventListener('click', () => modal.close());
+    document.getElementById('usr-disc-cancel')?.addEventListener('click', () => modal.close());
+
+    async function sendUpdate(payload) {
+        errEl.hidden = true;
+        saveBtn.disabled = true;
+        disableBtn.disabled = true;
+        try {
+            const res = await fetch(`/usuarios/${encodeURIComponent(uidEl.value)}/descuento-pos`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': csrf },
+                body: JSON.stringify(payload)
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                errEl.textContent = body.message || 'No se pudo guardar la configuración.';
+                errEl.hidden = false;
+                return;
+            }
+            modal.close();
+            window.location.reload();
+        } catch {
+            errEl.textContent = 'Error de conexión al guardar.';
+            errEl.hidden = false;
+        } finally {
+            saveBtn.disabled = false;
+            disableBtn.disabled = false;
+        }
+    }
+
+    disableBtn.addEventListener('click', () => {
+        if (!currentUser) return;
+        sendUpdate({ habilitado: false, permiteCodigo: false, codigo: null, nombre: null, porcentaje: 0 });
+    });
+
+    form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const pct = Number(pctEl.value);
+        if (!Number.isFinite(pct) || pct <= 0 || pct > 100) {
+            errEl.textContent = 'Indica un porcentaje válido entre 0.01% y 100%.';
+            errEl.hidden = false;
+            return;
+        }
+        if (permiteCodigo && !codeEl.value.trim()) {
+            errEl.textContent = 'Ingresa un código POS o cambia a «Solo usuario y contraseña».';
+            errEl.hidden = false;
+            codeEl.focus();
+            return;
+        }
+        sendUpdate({
+            habilitado: true,
+            permiteCodigo,
+            codigo: permiteCodigo ? codeEl.value.trim() : null,
+            nombre: nameEl.value.trim() || null,
+            porcentaje: pct,
+            sucursalId: isSuperadmin && branchEl ? (branchEl.value || null) : null,
+            descuentoId: idEl.value || null
+        });
+    });
+
+    // Modal de configuración de PIN único por usuario
+    const pinModal = document.getElementById('usr-pin-modal');
+    const pinForm = document.getElementById('usr-pin-form');
+    const pinUidEl = document.getElementById('usr-pin-uid');
+    const pinTitleEl = document.getElementById('usr-pin-title');
+    const pinSubEl = document.getElementById('usr-pin-subtitle');
+    const pinInputEl = document.getElementById('usr-pin-input');
+    const pinConfirmEl = document.getElementById('usr-pin-confirm');
+    const pinSuggestBtn = document.getElementById('usr-pin-suggest');
+    const pinRemoveBtn = document.getElementById('usr-pin-remove');
+    const pinSaveBtn = document.getElementById('usr-pin-save');
+    const pinErrEl = document.getElementById('usr-pin-error');
+
+    if (pinModal && pinForm) {
+        document.querySelectorAll('.btn-usr-pin-config').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const uid = btn.dataset.pinUid || '';
+                const uname = btn.dataset.pinUser || '';
+                const hasPin = btn.dataset.pinHas === 'true';
+                pinUidEl.value = uid;
+                pinTitleEl.textContent = hasPin ? `Cambiar PIN · ${uname}` : `Asignar PIN · ${uname}`;
+                pinSubEl.textContent = hasPin
+                    ? `«${uname}» ya tiene un PIN único configurado. Al guardar uno nuevo, el anterior dejará de funcionar inmediatamente.`
+                    : `Asigna un PIN numérico único (4 a 6 dígitos) para «${uname}» para autorizaciones rápidas en el POS sin contraseña.`;
+                pinInputEl.value = '';
+                pinConfirmEl.value = '';
+                pinErrEl.hidden = true;
+                pinRemoveBtn.hidden = !hasPin;
+                pinModal.showModal();
+                pinInputEl.focus();
+            });
+        });
+
+        document.getElementById('usr-pin-close')?.addEventListener('click', () => pinModal.close());
+        document.getElementById('usr-pin-cancel')?.addEventListener('click', () => pinModal.close());
+
+        [pinInputEl, pinConfirmEl].forEach(inp => {
+            inp?.addEventListener('input', () => {
+                inp.value = inp.value.replace(/\D/g, '').slice(0, 6);
+                pinErrEl.hidden = true;
+            });
+        });
+
+        pinSuggestBtn?.addEventListener('click', async () => {
+            pinSuggestBtn.disabled = true;
+            pinErrEl.hidden = true;
+            try {
+                const res = await fetch('/usuarios/pin/sugerir', { cache: 'no-store' });
+                const body = await res.json().catch(() => ({}));
+                if (!res.ok || !body.pin) {
+                    pinErrEl.textContent = body.message || 'No se pudo sugerir un PIN único.';
+                    pinErrEl.hidden = false;
+                    return;
+                }
+                pinInputEl.value = body.pin;
+                pinConfirmEl.value = body.pin;
+            } catch {
+                pinErrEl.textContent = 'Error de conexión al sugerir PIN.';
+                pinErrEl.hidden = false;
+            } finally {
+                pinSuggestBtn.disabled = false;
+            }
+        });
+
+        async function submitPinPayload(payload) {
+            pinErrEl.hidden = true;
+            pinSaveBtn.disabled = true;
+            pinRemoveBtn.disabled = true;
+            try {
+                const res = await fetch(`/usuarios/${encodeURIComponent(pinUidEl.value)}/pin`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': csrf },
+                    body: JSON.stringify(payload)
+                });
+                const body = await res.json().catch(() => ({}));
+                if (!res.ok || !body.ok) {
+                    pinErrEl.textContent = body.message || 'No se pudo guardar el PIN.';
+                    pinErrEl.hidden = false;
+                    return;
+                }
+                pinModal.close();
+                window.location.reload();
+            } catch {
+                pinErrEl.textContent = 'Error de conexión al guardar el PIN.';
+                pinErrEl.hidden = false;
+            } finally {
+                pinSaveBtn.disabled = false;
+                pinRemoveBtn.disabled = false;
+            }
+        }
+
+        pinRemoveBtn?.addEventListener('click', () => {
+            submitPinPayload({ pin: null, quitar: true });
+        });
+
+        pinForm.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            const pin = (pinInputEl.value || '').trim();
+            const conf = (pinConfirmEl.value || '').trim();
+            if (!/^\d{4,6}$/.test(pin)) {
+                pinErrEl.textContent = 'El PIN debe tener entre 4 y 6 dígitos numéricos.';
+                pinErrEl.hidden = false;
+                pinInputEl.focus();
+                return;
+            }
+            if (new Set(pin.split('')).size <= 1) {
+                pinErrEl.textContent = 'El PIN no puede repetir el mismo dígito (por ejemplo 1111).';
+                pinErrEl.hidden = false;
+                pinInputEl.focus();
+                return;
+            }
+            if (pin !== conf) {
+                pinErrEl.textContent = 'Los dos campos de PIN no coinciden.';
+                pinErrEl.hidden = false;
+                pinConfirmEl.focus();
+                return;
+            }
+            submitPinPayload({ pin, quitar: false });
+        });
+    }
+})();
+</script>

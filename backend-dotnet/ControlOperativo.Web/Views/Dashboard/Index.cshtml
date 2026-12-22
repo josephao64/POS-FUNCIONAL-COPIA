@@ -1,0 +1,250 @@
+@model ControlOperativo.Web.Models.HomeDashboardViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Dashboard";
+    var d = Model.Data;
+    var period = d.Periodo;
+    var currency = CultureInfo.GetCultureInfo("es-GT");
+    var priorEnd = period.Desde.AddDays(-1);
+    var periodLength = period.Hasta.DayNumber - period.Desde.DayNumber + 1;
+    var priorStart = priorEnd.AddDays(-periodLength + 1);
+    var overdue = d.Seguimientos.Where(x => x.Tipo == "Proveedor" && (x.Estado == "Vencida" || x.DiasParaVencer < 0)).Take(4).ToArray();
+    var upcoming = d.Seguimientos.Where(x => x.Tipo == "Proveedor" && x.DiasParaVencer is >= 0 and <= 7).Take(4).ToArray();
+    var pendingIncidents = d.Incidencias.Where(x => x.Estado != "Resuelta").Take(4).ToArray();
+    var maxDaily = period.VentasYGastosDiarios.Count == 0 ? 0 : period.VentasYGastosDiarios.Max(x => Math.Max(x.Ventas, x.Egresos));
+    var activeBranchName = Model.Sucursales.FirstOrDefault(s => s.Id == Model.SucursalId)?.Nombre ?? "Todas las sucursales";
+    var updatedAt = DateTime.UtcNow.AddHours(-6).ToString("HH:mm:ss", currency);
+    var refreshUrl = $"/finanzas/dashboard?sucursalId={Uri.EscapeDataString(Model.SucursalId)}&estadoIncidencias={Uri.EscapeDataString(Model.EstadoIncidencias)}&completadas={Model.MostrarCompletados}&desde={Model.PeriodoDesde:yyyy-MM-dd}&hasta={Model.PeriodoHasta:yyyy-MM-dd}";
+}
+<section class="hp-page hp-dashboard admin-module" data-dashboard-page>
+    <header class="dashboard-toolbar" aria-label="Controles del panel operativo">
+        <div class="dashboard-toolbar-heading">
+            <span class="hp-eyebrow">PANEL OPERATIVO</span>
+            <h1 class="dashboard-toolbar-title">Estado actual del negocio</h1>
+            <div class="dashboard-toolbar-status">
+                <span class="dashboard-live-dot" aria-hidden="true"></span>
+                <span class="dashboard-updated-copy">
+                    <span class="dashboard-updated-label">Última actualización:</span>
+                    <time data-dashboard-updated-at datetime="@DateTime.UtcNow.AddHours(-6).ToString("yyyy-MM-ddTHH:mm:ss")">@updatedAt</time>
+                </span>
+            </div>
+        </div>
+
+        <div class="dashboard-toolbar-controls">
+            <div class="dashboard-toolbar-filters">
+                @if (Model.Sucursales.Count > 0 && User.IsInRole("superadmin"))
+                {
+                    <form method="get" class="dashboard-control-group dashboard-branch-filter" data-dashboard-branch-form>
+                        <input type="hidden" name="estadoIncidencias" value="@Model.EstadoIncidencias" />
+                        <input type="hidden" name="completadas" value="@Model.MostrarCompletados" />
+                        <input type="hidden" name="desde" value="@Model.PeriodoDesde.ToString("yyyy-MM-dd")" />
+                        <input type="hidden" name="hasta" value="@Model.PeriodoHasta.ToString("yyyy-MM-dd")" />
+                        <span class="dashboard-control-label" id="dashboard-branch-label">Sucursal</span>
+                        <details class="dashboard-branch-picker" data-dashboard-branch-picker>
+                            <summary aria-labelledby="dashboard-branch-label dashboard-branch-value">
+                                <span id="dashboard-branch-value" data-dashboard-branch-value>@activeBranchName</span>
+                                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </summary>
+                            <div class="dashboard-branch-options" role="group" aria-label="Seleccionar sucursal">
+                                <button type="submit" name="sucursalTrabajo" value="all" data-branch-id="all" data-branch-name="Todas las sucursales" aria-current="@(Model.SucursalId == "all" ? "true" : "false")">Todas las sucursales</button>
+                                @foreach (var branch in Model.Sucursales)
+                                {
+                                    <button type="submit" name="sucursalTrabajo" value="@branch.Id" data-branch-id="@branch.Id" data-branch-name="@branch.Nombre" aria-current="@(Model.SucursalId == branch.Id ? "true" : "false")">@branch.Nombre</button>
+                                }
+                            </div>
+                        </details>
+                    </form>
+                }
+                <label class="dashboard-control-group dashboard-visible-limit-control" for="dashboard-visible-limit-inline">
+                    <span class="dashboard-control-label">Tarjetas visibles</span>
+                    <select id="dashboard-visible-limit-inline" data-dashboard-visible-limit aria-label="Máximo de tarjetas visibles">
+                        <option value="4">4</option><option value="8">8</option><option value="12">12</option><option value="16">16</option>
+                    </select>
+                </label>
+            </div>
+
+            <span class="dashboard-toolbar-divider" aria-hidden="true"></span>
+
+            <div class="dashboard-toolbar-actions">
+                <a class="hp-button hp-button-secondary dashboard-refresh-button" data-dashboard-refresh href="@refreshUrl">
+                    <svg class="dashboard-btn-icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 10a7 7 0 1 1-2.05-4.95L17 7"/><path d="M17 3v4h-4"/></svg>
+                    <span>Actualizar</span>
+                </a>
+                <button class="hp-button hp-button-primary dashboard-customize-button" type="button" data-open-dashboard-settings>
+                    <svg class="dashboard-btn-icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9m3 0h2M3 14h2m3 0h9"/><circle cx="13.5" cy="6" r="1.5"/><circle cx="6.5" cy="14" r="1.5"/></svg>
+                    <span>Personalizar tarjetas</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-content-region" data-dashboard-content aria-live="polite">
+    @if (TempData["Success"] is string success) { <div class="hp-notice hp-notice-success" role="status">@success</div> }
+
+    <div class="dashboard-personalizer dashboard-alert-grid" data-dashboard-personalizer data-dashboard="operacion"
+         data-visible-limit="@Model.Preference.VisibleLimit"
+         data-visible-widgets="@System.Text.Json.JsonSerializer.Serialize(Model.Preference.VisibleWidgets)"
+         data-widget-order="@System.Text.Json.JsonSerializer.Serialize(Model.Preference.WidgetOrder)"
+         data-widget-sizes="@System.Text.Json.JsonSerializer.Serialize(Model.Preference.WidgetSizes)">
+
+        <details class="dashboard-alert-card dashboard-alert-danger" data-dashboard-widget="stock-empty" data-dashboard-label="Productos agotados" open>
+            <summary><span class="dashboard-alert-icon" aria-hidden="true">□</span><span class="dashboard-alert-title"><strong>Productos agotados</strong><small>Sin existencias para vender</small></span><span class="dashboard-alert-count">@d.StockAgotado</span></summary>
+            <div class="dashboard-alert-body">
+                @if (d.ResumenDia.ProductosAgotados.Count == 0) { <p class="dashboard-empty-state">No hay productos agotados.</p> }
+                else { <div class="dashboard-mini-list">@foreach (var product in d.ResumenDia.ProductosAgotados.Take(4)) { <div><strong>@(string.IsNullOrWhiteSpace(product.Codigo) ? "Sin código" : product.Codigo)</strong><span>@product.Nombre <small>@product.Sucursal</small></span><b>@product.Actual.ToString("0.##") @product.Unidad</b></div> }</div> }
+            </div>
+            <a class="dashboard-card-followup" href="/productos">Dar seguimiento <span aria-hidden="true">→</span></a>
+        </details>
+
+        <details class="dashboard-alert-card dashboard-alert-warning" data-dashboard-widget="stock-low" data-dashboard-label="Existencia baja" open>
+            <summary><span class="dashboard-alert-icon" aria-hidden="true">▥</span><span class="dashboard-alert-title"><strong>Existencia baja</strong><small>En su mínimo o por debajo</small></span><span class="dashboard-alert-count">@d.StockBajo</span></summary>
+            <div class="dashboard-alert-body">
+                @if (d.ResumenDia.ExistenciaBaja.Count == 0) { <p class="dashboard-empty-state">No hay productos por reabastecer.</p> }
+                else { <div class="dashboard-mini-list">@foreach (var product in d.ResumenDia.ExistenciaBaja.Take(4)) { <div><strong>@(string.IsNullOrWhiteSpace(product.Codigo) ? "Sin código" : product.Codigo)</strong><span>@product.Nombre <small>@product.Sucursal</small></span><b>@product.Actual.ToString("0.##") / @product.Minimo.ToString("0.##") @product.Unidad</b></div> }</div> }
+            </div>
+            <a class="dashboard-card-followup" href="/productos">Dar seguimiento <span aria-hidden="true">→</span></a>
+        </details>
+
+        <details class="dashboard-alert-card dashboard-alert-warning" data-dashboard-widget="supplier-overdue" data-dashboard-label="Cuentas vencidas" open>
+            <summary><span class="dashboard-alert-icon" aria-hidden="true">◷</span><span class="dashboard-alert-title"><strong>Cuentas vencidas</strong><small>Documentos de proveedores vencidos</small></span><span class="dashboard-alert-count">@d.ProveedoresVencidos</span></summary>
+            <div class="dashboard-alert-body">
+                @if (overdue.Length == 0) { <p class="dashboard-empty-state">No hay cuentas vencidas.</p> }
+                else { <div class="dashboard-mini-list">@foreach (var item in overdue) { <div><span><strong>@item.Descripcion</strong><small>Vencimiento: @item.Vencimiento.ToString("dd/MM/yyyy")</small></span><b>Q @((item.Monto ?? 0m).ToString("N2", currency))</b></div> }</div> }
+            </div>
+            <a class="dashboard-card-followup" href="/finanzas/cuentas-por-pagar">Dar seguimiento <span aria-hidden="true">→</span></a>
+        </details>
+
+        <details class="dashboard-alert-card dashboard-alert-info" data-dashboard-widget="supplier-upcoming" data-dashboard-label="Pagos próximos" open>
+            <summary><span class="dashboard-alert-icon" aria-hidden="true">▤</span><span class="dashboard-alert-title"><strong>Pagos próximos</strong><small>Documentos por pagar · @d.DiasProximos días</small></span><span class="dashboard-alert-count">@d.PagosProximos</span></summary>
+            <div class="dashboard-alert-body">
+                @if (upcoming.Length == 0) { <p class="dashboard-empty-state">No hay pagos próximos.</p> }
+                else { <div class="dashboard-mini-list">@foreach (var item in upcoming) { <div><span><strong>@item.Descripcion</strong><small>Vence: @item.Vencimiento.ToString("dd/MM/yyyy")</small></span><b>Q @((item.Monto ?? 0m).ToString("N2", currency))</b></div> }</div> }
+            </div>
+            <a class="dashboard-card-followup" href="/finanzas/cuentas-por-pagar">Dar seguimiento <span aria-hidden="true">→</span></a>
+        </details>
+
+        <details class="dashboard-alert-card dashboard-alert-info" data-dashboard-widget="sales-today" data-dashboard-label="Ventas de hoy" open>
+            <summary><span class="dashboard-alert-icon" aria-hidden="true">▤</span><span class="dashboard-alert-title"><strong>Ventas de hoy</strong><small>Operaciones completadas</small></span><span class="dashboard-alert-count">@d.ResumenDia.Tickets</span></summary>
+            <div class="dashboard-alert-body dashboard-sales-widget">
+                <strong class="dashboard-alert-total">Q @d.ResumenDia.Ventas.ToString("N2", currency)</strong>
+                @if (d.ResumenDia.ProductosMasVendidos.Count == 0) { <p class="dashboard-empty-state">No hay ventas completadas para mostrar.</p> }
+                else { <div class="dashboard-mini-list">@foreach (var product in d.ResumenDia.ProductosMasVendidos.Take(3)) { <div><span><strong>@product.Nombre</strong></span><b>@product.Cantidad.ToString("0.##") @product.Unidad</b></div> }</div> }
+            </div>
+            <a class="dashboard-card-followup" href="/ventas?sucursalId=@Uri.EscapeDataString(Model.SucursalId)">Dar seguimiento <span aria-hidden="true">→</span></a>
+        </details>
+
+        <details class="dashboard-alert-card dashboard-alert-success" data-dashboard-widget="cash-registers" data-dashboard-label="Cajas abiertas" open>
+            <summary><span class="dashboard-alert-icon" aria-hidden="true">▣</span><span class="dashboard-alert-title"><strong>Cajas abiertas</strong><small>Turnos actualmente en operación</small></span><span class="dashboard-alert-count">@d.ResumenDia.CajasAbiertas.Count</span></summary>
+            <div class="dashboard-alert-body">
+                @if (d.ResumenDia.CajasAbiertas.Count == 0) { <p class="dashboard-empty-state">No hay cajas abiertas en este alcance.</p> }
+                else { <div class="dashboard-mini-list">@foreach (var cash in d.ResumenDia.CajasAbiertas.Take(4)) { <div><span><strong>@cash.Sucursal</strong><small>@cash.Cajero · @cash.Turno</small></span><b>@cash.InicioAt.AddHours(-6).ToString("HH:mm")</b></div> }</div> }
+            </div>
+            <a class="dashboard-card-followup" href="/caja/turnos?sucursalId=@Uri.EscapeDataString(Model.SucursalId)">Dar seguimiento <span aria-hidden="true">→</span></a>
+        </details>
+
+        <details class="dashboard-alert-card dashboard-alert-danger" data-dashboard-widget="pos-incidents" data-dashboard-label="Incidencias de venta" open>
+            <summary><span class="dashboard-alert-icon" aria-hidden="true">!</span><span class="dashboard-alert-title"><strong>Incidencias de venta</strong><small>Requieren revisión</small></span><span class="dashboard-alert-count">@d.Incidencias.Count(x => x.Estado != "Resuelta")</span></summary>
+            <div class="dashboard-alert-body">
+                <form method="get" class="dashboard-incident-filter">
+                    <input type="hidden" name="sucursalId" value="@Model.SucursalId"/><input type="hidden" name="completadas" value="@Model.MostrarCompletados"/>
+                    <input type="hidden" name="desde" value="@period.Desde.ToString("yyyy-MM-dd")"/><input type="hidden" name="hasta" value="@period.Hasta.ToString("yyyy-MM-dd")"/>
+                    <label for="dashboard-incident-state">Estado</label><select id="dashboard-incident-state" name="estadoIncidencias" onchange="this.form.submit()"><option selected="@(Model.EstadoIncidencias == "Abiertas")">Abiertas</option><option selected="@(Model.EstadoIncidencias == "Pendiente")">Pendiente</option><option selected="@(Model.EstadoIncidencias == "En revisión")">En revisión</option><option selected="@(Model.EstadoIncidencias == "Resuelta")">Resuelta</option><option selected="@(Model.EstadoIncidencias == "Todas")">Todas</option></select>
+                </form>
+                @if (pendingIncidents.Length == 0) { <p class="dashboard-empty-state">No hay incidencias abiertas.</p> }
+                else { <div class="dashboard-mini-list">@foreach (var item in pendingIncidents) { <div><span><strong>Venta #@item.VentaNumero · @item.Sucursal</strong><small>@item.Estado · @item.CreatedAt.AddHours(-6).ToString("dd/MM HH:mm")</small></span>@if (item.Estado != "Resuelta") { <form action="/finanzas/dashboard/incidencias/@item.Id" method="post">@Html.AntiForgeryToken()<input type="hidden" name="sucursalId" value="@Model.SucursalId"/><input type="hidden" name="estadoIncidencias" value="@Model.EstadoIncidencias"/><input type="hidden" name="completadas" value="@Model.MostrarCompletados"/><input type="hidden" name="desde" value="@period.Desde.ToString("yyyy-MM-dd")"/><input type="hidden" name="hasta" value="@period.Hasta.ToString("yyyy-MM-dd")"/><input type="hidden" name="estado" value="@(item.Estado == "Pendiente" ? "En revisión" : "Resuelta")"/><button type="submit">@(item.Estado == "Pendiente" ? "Revisar" : "Resolver")</button></form> }</div> }</div> }
+            </div>
+            <a class="dashboard-card-followup" href="/ventas">Dar seguimiento <span aria-hidden="true">→</span></a>
+        </details>
+
+        <details class="dashboard-alert-card dashboard-alert-info" data-dashboard-widget="pending-liquidations" data-dashboard-label="Liquidaciones pendientes" open>
+            <summary><span class="dashboard-alert-icon" aria-hidden="true">↧</span><span class="dashboard-alert-title"><strong>Liquidaciones pendientes</strong><small>Efectivo por liquidar</small></span><span class="dashboard-alert-count">@(d.CierresPendientes + d.CierresParciales)</span></summary>
+            <div class="dashboard-alert-body">
+                @if (d.Liquidaciones.Count == 0) { <p class="dashboard-empty-state">No hay liquidaciones pendientes.</p> }
+                else { <div class="dashboard-mini-list">@foreach (var item in d.Liquidaciones.Take(4)) { <div><span><strong>@item.Sucursal · @item.Cajero</strong><small>@item.Fecha.ToString("dd/MM/yyyy") · @item.Estado</small></span><b>Q @item.Pendiente.ToString("N2", currency)</b></div> }</div> }
+            </div>
+            <a class="dashboard-card-followup" href="/finanzas/liquidaciones">Dar seguimiento <span aria-hidden="true">→</span></a>
+        </details>
+    </div>
+
+    <section class="dashboard-period-section" aria-labelledby="dashboard-period-title">
+        <header class="dashboard-period-header">
+            <div><span class="hp-eyebrow">INDICADORES</span><h2 id="dashboard-period-title">Resultados del período</h2><p>@period.Desde.ToString("dd/MM/yyyy") al @period.Hasta.ToString("dd/MM/yyyy") · comparado con @priorStart.ToString("dd/MM/yyyy") al @priorEnd.ToString("dd/MM/yyyy")</p></div>
+            <form method="get" class="dashboard-period-filter">
+                <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                <input type="hidden" name="estadoIncidencias" value="@Model.EstadoIncidencias" />
+                <input type="hidden" name="completadas" value="@Model.MostrarCompletados" />
+                <label>Desde<input type="date" name="desde" value="@period.Desde.ToString("yyyy-MM-dd")" max="@Model.Fecha.ToString("yyyy-MM-dd")" required /></label>
+                <label>Hasta<input type="date" name="hasta" value="@period.Hasta.ToString("yyyy-MM-dd")" max="@Model.Fecha.ToString("yyyy-MM-dd")" required /></label>
+                <button class="hp-button hp-button-primary" type="submit">Aplicar</button>
+            </form>
+        </header>
+
+        <div class="dashboard-period-alerts">
+            @if (period.StockAgotado > 0) { <a class="dashboard-period-alert dashboard-period-alert-danger" href="/productos"><strong>@period.StockAgotado</strong><span>@period.StockAgotado producto(s) sin existencia o con existencia negativa.</span></a> }
+            @if (period.StockBajo > 0) { <a class="dashboard-period-alert dashboard-period-alert-warning" href="/productos"><strong>@period.StockBajo</strong><span>@period.StockBajo producto(s) en su mínimo o por debajo; requieren reposición.</span></a> }
+        </div>
+
+        <div class="dashboard-period-kpis">
+            <article><span>Ventas</span><strong>Q @period.Ventas.ToString("N2", currency)</strong><small>@(period.VentasAnterior == 0 ? "Sin datos del período anterior" : $"Anterior: Q {period.VentasAnterior.ToString("N2", currency)}")</small></article>
+            <article><span>Compras</span><strong>Q @period.Compras.ToString("N2", currency)</strong><small>@(period.ComprasAnterior == 0 ? "Sin datos del período anterior" : $"Anterior: Q {period.ComprasAnterior.ToString("N2", currency)}")</small></article>
+            <article><span>Gastos operativos</span><strong>Q @period.Gastos.ToString("N2", currency)</strong><small>@(period.GastosAnterior == 0 ? "Sin datos del período anterior" : $"Anterior: Q {period.GastosAnterior.ToString("N2", currency)}")</small></article>
+            <article><span>Pagos a proveedores</span><strong>Q @period.PagosProveedores.ToString("N2", currency)</strong><small>@(period.PagosProveedoresAnterior == 0 ? "Sin datos del período anterior" : $"Anterior: Q {period.PagosProveedoresAnterior.ToString("N2", currency)}")</small></article>
+            <article><span>Saldo a proveedores</span><strong>Q @period.SaldoProveedores.ToString("N2", currency)</strong><small>@period.ProveedoresConSaldo proveedor(es) con saldo</small></article>
+            <article><span>Bajo mínimo</span><strong>@period.StockBajo</strong><small><a href="/productos">Ver productos</a> · Agotados: @period.StockAgotado</small></article>
+        </div>
+
+        <section class="hp-panel dashboard-period-chart" aria-labelledby="dashboard-period-chart-title">
+            <div class="hp-panel-header"><div><h3 id="dashboard-period-chart-title">Ventas y gastos por día</h3><div class="dashboard-flow-legend"><span><i class="dashboard-legend-sales"></i>Ventas</span><span><i class="dashboard-legend-expenses"></i>Gastos</span></div></div></div>
+            @if (period.VentasYGastosDiarios.All(x => x.Ventas == 0 && x.Egresos == 0)) { <p class="hp-empty">No hay movimientos en el período seleccionado.</p> }
+            else
+            {
+                <div class="dashboard-period-bars" role="list" aria-label="Ventas y gastos por día durante el período">
+                    @foreach (var day in period.VentasYGastosDiarios)
+                    {
+                        var salesHeight = maxDaily > 0 ? (double)(day.Ventas / maxDaily * 100) : 0;
+                        var expenseHeight = maxDaily > 0 ? (double)(day.Egresos / maxDaily * 100) : 0;
+                        <div role="listitem" class="dashboard-period-bar-day" aria-label="@day.Fecha.ToString("dd/MM/yyyy"): ventas Q @day.Ventas.ToString("N2", currency), gastos Q @day.Egresos.ToString("N2", currency)">
+                            <div class="dashboard-period-bar-pair" aria-hidden="true"><i class="dashboard-flow-sales" style="height:@(salesHeight.ToString("0.#", CultureInfo.InvariantCulture))%"></i><i class="dashboard-flow-expenses" style="height:@(expenseHeight.ToString("0.#", CultureInfo.InvariantCulture))%"></i></div>
+                            <time datetime="@day.Fecha.ToString("yyyy-MM-dd")">@day.Fecha.ToString("dd/MM", currency)</time>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+
+        <div class="dashboard-period-detail-grid">
+            <section class="hp-panel dashboard-period-detail" aria-labelledby="dashboard-expense-categories-title">
+                <h3 id="dashboard-expense-categories-title">Gastos por categoría</h3>
+                @if (period.GastosPorCategoria.Count == 0) { <p class="dashboard-empty-state">No hay gastos en este período.</p> }
+                else
+                {
+                    var highestExpense = period.GastosPorCategoria.Max(x => x.Monto);
+                    <ul class="dashboard-expense-categories">@foreach (var category in period.GastosPorCategoria) { var width = highestExpense > 0 ? (double)(category.Monto / highestExpense * 100) : 0; <li><div><span>@category.Nombre</span><strong>Q @category.Monto.ToString("N2", currency)</strong></div><i><b style="width:@(width.ToString("0.#", CultureInfo.InvariantCulture))%"></b></i></li> }</ul>
+                }
+                <a href="/gastos">Ver reporte de gastos <span aria-hidden="true">→</span></a>
+            </section>
+
+            <section class="hp-panel dashboard-period-detail" aria-labelledby="dashboard-payables-title">
+                <h3 id="dashboard-payables-title">Cuentas por pagar</h3>
+                <p>Saldo actual: Q @period.SaldoProveedores.ToString("N2", currency)</p>
+                @if (period.SaldosProveedores.Count == 0) { <p class="dashboard-empty-state">No hay cuentas con saldo.</p> }
+                else
+                {
+                    <div class="dashboard-supplier-balances"><div class="dashboard-supplier-balance-head"><span>Proveedor</span><span>Saldo</span><span>Vencido</span></div>
+                    @foreach (var supplier in period.SaldosProveedores.Take(5)) { <div><strong>@supplier.Nombre</strong><span>Q @supplier.Saldo.ToString("N2", currency)</span><span>Q @(supplier.Estado == "Vencida" ? supplier.Saldo : 0m).ToString("N2", currency)</span></div> }</div>
+                }
+                <a href="/finanzas/cuentas-por-pagar">Ver cuentas por pagar <span aria-hidden="true">→</span></a>
+            </section>
+        </div>
+    </section>
+
+    <section class="hp-panel dashboard-followups-panel" data-dashboard-label="Próximas acciones">
+        <div class="hp-panel-header"><div><span class="hp-eyebrow">SEGUIMIENTO</span><h2>Próximas acciones</h2></div><a class="hp-text-link" href="/finanzas/agenda">Ver agenda</a></div>
+        <form method="get" class="hp-toggle-form"><input type="hidden" name="sucursalId" value="@Model.SucursalId"/><input type="hidden" name="estadoIncidencias" value="@Model.EstadoIncidencias"/><input type="hidden" name="desde" value="@Model.PeriodoDesde.ToString("yyyy-MM-dd")"/><input type="hidden" name="hasta" value="@Model.PeriodoHasta.ToString("yyyy-MM-dd")"/><label><input type="checkbox" name="completadas" value="true" checked="@Model.MostrarCompletados" onchange="this.form.submit()"/> Mostrar completados</label></form>
+        @{ var followups = d.Seguimientos.Where(x => Model.MostrarCompletados || x.Estado != "Completado").ToArray(); }
+        @if (followups.Length == 0) { <p class="hp-empty">No hay seguimientos para mostrar.</p> }
+        else { <div class="hp-table-wrap" tabindex="0" role="region" aria-label="Próximas acciones"><table class="admin-module-table hp-table"><thead><tr><th>Acción</th><th>Tipo</th><th>Fecha límite</th><th>Estado</th><th>Monto</th><th></th></tr></thead><tbody>@foreach (var item in followups) { var href = item.Tipo switch { "Proveedor" => "/finanzas/cuentas-por-pagar", "Depósito" => "/finanzas/depositos", "Liquidación" when item.CierreId is not null => "/caja/cierres/" + Uri.EscapeDataString(item.CierreId), "Liquidación" => "/finanzas/liquidaciones", "Cierre" when item.CierreId is not null => "/caja/cierres/" + Uri.EscapeDataString(item.CierreId), "Cierre" => "/caja/cierres", "Tarea" when item.TareaId is not null => "/finanzas/agenda/tareas/" + Uri.EscapeDataString(item.TareaId) + "/editar?sucursalId=" + Uri.EscapeDataString(Model.SucursalId), "Tarea" => "/finanzas/agenda", _ => "/finanzas/agenda" }; <tr><td><strong>@item.Descripcion</strong></td><td>@item.Tipo</td><td>@item.Vencimiento.ToString("dd/MM/yyyy")</td><td><span class="hp-status">@item.Estado</span></td><td>@(item.Monto is decimal amount ? $"Q {amount.ToString("N2", currency)}" : "—")</td><td><a class="hp-button hp-button-secondary" href="@href">@(item.Accion == "registrar" ? "Registrar" : item.Accion == "liquidar" ? "Liquidar" : "Abrir")</a></td></tr> }</tbody></table></div> }
+    </section>
+    </div>
+</section>
+<partial name="_DashboardPreferences" model="Model.Preference" />

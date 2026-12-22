@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es-GT">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="~/theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
+    <style>
+        body { margin:0; padding:clamp(8px,2vw,22px); background:#f4f7f8; }
+        .supply-nav { display:flex; flex-wrap:wrap; gap:10px; align-items:center; max-width:960px; margin:0 auto 12px; }
+        .supply-nav a { padding:10px 13px; color:#235052; font-size:.88rem; font-weight:600; text-decoration:none; border-radius:9px; background:white; border:1px solid #cbdedb; }
+        .supply-nav a[aria-current] { background:#006b62; border-color:#006b62; color:white; }
+        .supply-nav a:hover { box-shadow:0 0 0 2px #8ac7bd; }
+        @@media(max-width:640px) {
+            .supply-nav { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+            .supply-nav a { text-align:center; padding:10px 4px; font-size:.8rem; }
+            #supply-state { grid-column:1/-1; }
+        }
+        #supply-state { font-size:.82rem; color:#06645c; }
+        #supply-state[data-error] { color:#ad301e; }
+        @@media print { .supply-nav { display:none } }
+    </style>
+</head>
+<body>
+    <nav class="supply-nav" aria-label="Pedidos a bodega">
+        @foreach (var (key, label) in new[] { ("pedido", "Mi pedido"), ("recepciones", "Pedidos enviados"), ("recibir", "Por recibir"), ("historial", "Historial de recepciones") })
+        {
+            <a href="/pos/bodega?tab=@key" aria-current="@(ViewData["TabPos"] as string == key ? "page" : null)">@label</a>
+        }
+        <span id="supply-state" role="status"></span>
+    </nav>
+    @if (Context.Request.Query["guardado"] == "1") {
+        <div class="success-banner ti-no-print" role="status">Pedido guardado en Bodega central.</div>
+    }
+    @RenderBody()
+</body>
+</html>

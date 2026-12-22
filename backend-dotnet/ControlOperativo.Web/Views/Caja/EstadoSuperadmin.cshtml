@@ -1,0 +1,27 @@
+@model ControlOperativo.Web.Models.CajaEstadoSuperadminViewModel
+@{ ViewData["Title"] = "Estado de caja"; }
+<section class="branch-page cash-page cash-superadmin-page admin-module">
+    <header class="branch-heading admin-module-heading">
+        <div><span class="eyebrow">SUPERVISIÓN · CAJA</span><h1>Estado de caja</h1><p>Consulta las aperturas y el efectivo registrado en cada sucursal.</p></div>
+        <a class="secondary-button" href="/caja/turnos">Ver turnos abiertos</a>
+    </header>
+    <div class="cash-branch-grid">
+        @foreach (var branch in Model.Sucursales)
+        {
+            var open = branch.Aperturas.Count > 0;
+            <article class="cash-branch-card">
+                <header><div><span class="eyebrow">SUCURSAL</span><h2>@branch.SucursalNombre</h2></div><span class="cash-state-pill @(open ? "is-open" : "is-closed")">@(open ? "Turno activo" : "Caja cerrada")</span></header>
+                @if (open)
+                {
+                    <p class="cash-branch-shift">@branch.Aperturas.Count caja(s) abierta(s)</p>
+                    <dl>@foreach(var caja in branch.Aperturas){<div><dt>@caja.Username · @caja.TurnoNombre</dt><dd>Q @caja.EfectivoInicial.ToString("N2") · @caja.Movimientos movimientos</dd></div>}</dl>
+                }
+                else
+                {
+                    <p class="cash-branch-shift">No hay una apertura activa en esta sucursal.</p>
+                }
+                <a class="secondary-button" href="/caja?sucursalId=@Uri.EscapeDataString(branch.SucursalId)">Ver detalle de caja</a>
+            </article>
+        }
+    </div>
+</section>

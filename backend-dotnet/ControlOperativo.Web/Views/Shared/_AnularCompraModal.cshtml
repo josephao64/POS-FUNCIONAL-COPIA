@@ -1,0 +1,35 @@
+<dialog class="cg-vendor-dialog void-purchase-dialog" data-void-purchase-dialog aria-labelledby="void-purchase-title">
+    <div class="cg-vendor-dialog-panel">
+        <header>
+            <div>
+                <span class="eyebrow void-eyebrow">ACCIÓN IRREVERSIBLE · AUDITORÍA</span>
+                <h2 id="void-purchase-title">Anular compra</h2>
+                <p>La compra cambiará a estado <strong>Anulada</strong> sin eliminarse físicamente. Se revertirán las existencias, la cuenta por pagar o el movimiento de caja abierta asociados.</p>
+            </div>
+            <button type="button" class="cg-vendor-dialog-close" data-void-purchase-close aria-label="Cerrar modal">×</button>
+        </header>
+        <form method="post" action="" class="void-purchase-form" data-void-purchase-form>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnUrl" value="" data-void-return-url />
+            <div class="void-purchase-summary">
+                <div><small>Proveedor</small><strong data-void-provider>—</strong></div>
+                <div><small>Documento</small><strong data-void-doc>—</strong></div>
+                <div><small>Fecha</small><strong data-void-date>—</strong></div>
+                <div><small>Monto</small><strong data-void-total>Q 0.00</strong></div>
+            </div>
+            <div class="error-banner" data-void-error role="alert" hidden></div>
+            <label class="void-field">
+                <span class="void-field-head"><span>Motivo de anulación *</span><small data-void-count>0 / 300</small></span>
+                <textarea name="motivo" rows="3" minlength="3" maxlength="300" required placeholder="Ej. Compra registrada por duplicado (se ingresó 3 veces el mismo documento)." data-void-reason></textarea>
+            </label>
+            <label class="void-confirm-check">
+                <input type="checkbox" required data-void-confirm />
+                <span>Confirmo que revisé esta compra y deseo anularla, revirtiendo sus movimientos de inventario, cuenta por pagar o caja asociados.</span>
+            </label>
+            <div class="purchase-footer void-purchase-actions">
+                <button type="button" class="secondary-button" data-void-purchase-close>Cancelar</button>
+                <button type="submit" class="void-submit-button" data-void-submit>Confirmar anulación</button>
+            </div>
+        </form>
+    </div>
+</dialog>

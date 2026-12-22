@@ -1,0 +1,371 @@
+/* ===== Componente global de listas desplegables (estilo Turnos abiertos) ===== */
+.sistemi-select-native {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  pointer-events: none !important;
+}
+
+.sistemi-select {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.sistemi-select.is-full {
+  display: flex;
+  width: 100%;
+}
+
+.sistemi-select-trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: var(--sistemi-select-h, 40px);
+  min-height: var(--sistemi-select-h, 40px);
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  box-shadow: none;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+
+.sistemi-select-trigger:hover:not(:disabled) {
+  border-color: var(--brand-border);
+  background: var(--surface);
+}
+
+.sistemi-select-trigger:focus-visible,
+.sistemi-select.is-open .sistemi-select-trigger {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(var(--brand-rgb), .15);
+  outline: none;
+}
+
+.sistemi-select-trigger:disabled {
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  border-color: var(--line);
+  cursor: not-allowed;
+  opacity: .78;
+}
+
+.sistemi-select-value-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sistemi-select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.sistemi-select-value.is-placeholder {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.sistemi-select-count {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.sistemi-select-count.is-empty {
+  border-color: var(--line);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+}
+
+.sistemi-select.is-compact .sistemi-select-count {
+  min-width: 19px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+
+.sistemi-select-chevron {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  transition: transform .18s ease, color .15s ease;
+}
+
+.sistemi-select.is-open .sistemi-select-chevron {
+  transform: rotate(180deg);
+  color: var(--brand-text);
+}
+
+/* Compacto para controles pequeños (ej. selector de tarjetas visibles o tablas) */
+.sistemi-select.is-compact {
+  --sistemi-select-h: 32px;
+}
+
+.sistemi-select.is-compact .sistemi-select-trigger {
+  padding: 0 9px;
+  font-size: 12px;
+  border-radius: 8px;
+  gap: 6px;
+}
+
+/* Panel flotante (se adjunta a body o al <dialog> activo para evitar recortes por overflow) */
+.sistemi-select-panel {
+  position: fixed;
+  z-index: 2100;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 14px 34px rgba(31, 45, 51, .14), 0 2px 8px rgba(31, 45, 51, .06);
+  overflow: hidden;
+  font-family: 'Poppins', system-ui, sans-serif;
+  animation: sistemi-select-in .13s ease-out;
+}
+
+.sistemi-select-panel[data-placement="top"] {
+  animation-name: sistemi-select-in-top;
+}
+
+.sistemi-select-panel[hidden] {
+  display: none !important;
+}
+
+@keyframes sistemi-select-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes sistemi-select-in-top {
+  from { opacity: 0; transform: translateY(4px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.sistemi-select-search-wrap {
+  position: relative;
+  padding: 8px 8px 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.sistemi-select-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  transform: translateY(-46%);
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.sistemi-select-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 10px 0 32px !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 8px !important;
+  background: var(--surface-soft) !important;
+  color: var(--ink) !important;
+  font: inherit !important;
+  font-size: 12.5px !important;
+  outline: none !important;
+  box-shadow: none !important;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+
+.sistemi-select-search:focus {
+  border-color: var(--brand-border) !important;
+  background: var(--surface) !important;
+  box-shadow: 0 0 0 2px rgba(var(--brand-rgb), .12) !important;
+}
+
+.sistemi-select-list {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: min(290px, 48vh);
+  overflow-y: auto;
+  display: grid;
+  gap: 2px;
+}
+
+.sistemi-select-group-label {
+  padding: 7px 10px 3px;
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.sistemi-select-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .12s ease, color .12s ease;
+}
+
+.sistemi-select-option:hover,
+.sistemi-select-option.is-active {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.sistemi-select-option[aria-selected="true"] {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-weight: 600;
+}
+
+.sistemi-select-option[aria-selected="true"]:hover,
+.sistemi-select-option[aria-selected="true"].is-active {
+  background: var(--brand-soft-2);
+}
+
+.sistemi-select-option[aria-disabled="true"] {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
+.sistemi-select-option[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.sistemi-select-option[hidden],
+.sistemi-select-group-label[hidden] {
+  display: none !important;
+}
+
+.sistemi-select-check {
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  color: var(--brand);
+  opacity: 0;
+}
+
+.sistemi-select-option[aria-selected="true"] .sistemi-select-check {
+  opacity: 1;
+}
+
+.sistemi-select-option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sistemi-select-empty {
+  margin: 0;
+  padding: 14px 12px;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.sistemi-select-empty[hidden] {
+  display: none !important;
+}
+
+/* Integración con la barra de controles del Dashboard */
+.hp-dashboard .dashboard-visible-limit-control .sistemi-select {
+  min-width: 72px;
+  width: 72px;
+}
+
+.hp-dashboard .dashboard-incident-filter .sistemi-select {
+  min-width: 118px;
+}
+
+/* Integración con formularios de filtro y modales */
+.admin-panel .content-card > .admin-module .admin-module-filter > .sistemi-select {
+  flex: 0 1 190px;
+}
+
+.admin-panel .content-card > .admin-module .admin-module-filter > label > .sistemi-select,
+.admin-panel .admin-module-dialog label > .sistemi-select,
+.admin-panel .admin-module-form label > .sistemi-select {
+  width: 100%;
+}
+
+/* Evitar que reglas genéricas de botones de admin-density.css o responsive.css deformen el trigger */
+body .content-card .sistemi-select-trigger,
+.admin-panel .content-card > .admin-module .sistemi-select-trigger {
+  height: var(--sistemi-select-h, 40px) !important;
+  min-height: var(--sistemi-select-h, 40px) !important;
+  padding: 0 12px !important;
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+body .content-card .sistemi-select.is-compact .sistemi-select-trigger,
+.admin-panel .content-card > .admin-module .sistemi-select.is-compact .sistemi-select-trigger {
+  padding: 0 9px !important;
+  font-size: 12px;
+}
+
+body .content-card .sistemi-select.is-open .sistemi-select-trigger,
+body .content-card .sistemi-select-trigger:focus-visible {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(var(--brand-rgb), .15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sistemi-select-panel,
+  .sistemi-select-chevron {
+    animation: none !important;
+    transition: none !important;
+  }
+}

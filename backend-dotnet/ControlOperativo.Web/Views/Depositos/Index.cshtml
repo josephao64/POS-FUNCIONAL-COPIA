@@ -1,0 +1,44 @@
+@model DepositosIndexViewModel
+@{
+    ViewData["Title"] = "Depósitos";
+    var depositosVigentes = Model.Depositos.Where(x => x.Estado == "Registrado").ToList();
+}
+<section class="bank-page admin-module">
+    <header class="bank-heading admin-module-heading"><div><h1>Depósitos</h1><p>Registro manual de depósitos recibidos por sucursal.</p></div><div class="bank-actions"><a href="/bancos">Cuentas bancarias</a></div></header>
+    @if (TempData["DepositSuccess"] is string success) { <div class="bank-alert success" role="status">@success</div> }
+    @if (TempData["DepositError"] is string error) { <div class="bank-alert error" role="alert">@error</div> }
+    <section class="bank-section">
+        <header class="bank-section-heading"><div><h2>Historial de depósitos</h2><p>Los depósitos de una liquidación se gestionan desde el cierre correspondiente.</p></div><span>Registrado Q @depositosVigentes.Sum(x => x.Monto).ToString("N2")</span></header>
+        <form method="get" asp-action="Index" class="admin-module-filter bank-filters">
+            @if(Model.EsSuperadmin){<label>Sucursal<select asp-for="SucursalId"><option value="all">Todas las sucursales</option>@foreach(var s in Model.Sucursales){<option value="@s.Id">@s.Nombre</option>}</select></label>}
+            <label>Desde<input asp-for="Desde" /></label><label>Hasta<input asp-for="Hasta" /></label><button class="primary-button" type="submit">Filtrar</button>
+        </form>
+        <div class="bank-table-wrap"><table class="admin-module-table bank-table"><thead><tr><th>Fecha</th><th>Sucursal</th><th>Registrado por</th><th>Cuenta</th><th>Referencia</th><th>Motivo</th><th>Estado</th><th>Monto</th><th></th></tr></thead><tbody>
+            @foreach(var deposito in Model.Depositos)
+            {
+                <tr><td>@deposito.FechaAt.HoraGuatemala().ToString("dd/MM/yyyy HH:mm")</td><td>@deposito.Sucursal</td><td>@deposito.Usuario</td>
+                    <td>@(deposito.CuentaBancaria ?? "Sin cuenta bancaria")</td><td>@(string.IsNullOrWhiteSpace(deposito.Referencia) ? "—" : deposito.Referencia)</td>
+                    <td>@deposito.Observacion</td><td><span class="bank-state @(deposito.Estado == "Registrado" ? "active" : "inactive")">@deposito.Estado</span>
+                        @if(deposito.DeLiquidacion){<small>Vinculado a liquidación</small>}@if(deposito.AnuladoAt is not null){<small>Anulado @deposito.AnuladoAt.Value.HoraGuatemala().ToString("dd/MM/yyyy HH:mm")</small>}</td>
+                    <td class="bank-positive">Q @deposito.Monto.ToString("N2")</td><td>
+                        @if(deposito.Estado == "Registrado" && !deposito.DeLiquidacion){<form asp-action="Anular" asp-route-id="@deposito.Id" method="post" class="deposit-action-form">@Html.AntiForgeryToken()<input type="hidden" name="sucursalId" value="@Model.SucursalId" /><button class="secondary-button" type="submit" onclick="return confirm('¿Anular este depósito? También se anulará su movimiento bancario asociado.')">Anular</button></form>}
+                    </td></tr>
+            }
+        </tbody></table>
+        @if(Model.Depositos.Count == 0){<div class="branch-empty"><strong>No hay depósitos en este periodo</strong><span>Registra un depósito manual o cambia el rango de fechas.</span></div>}
+        </div>
+    </section>
+    <section class="bank-section">
+        <header class="bank-section-heading"><div><h2>Registrar depósito manual</h2><p>Especifica la sucursal y el motivo. Asociar una cuenta bancaria crea la entrada en Bancos automáticamente.</p></div></header>
+        <form asp-action="Nuevo" method="post" class="bank-form deposit-form">
+            @Html.AntiForgeryToken()
+            @if(Model.EsSuperadmin){<label>Sucursal<select name="SucursalId" required><option value="">Selecciona sucursal</option>@foreach(var s in Model.Sucursales){<option value="@s.Id" selected="@(Model.SucursalId==s.Id)">@s.Nombre</option>}</select></label>}
+            else{<input type="hidden" name="SucursalId" value="@Model.SucursalId" /><label>Sucursal<input value="@Model.Sucursales.FirstOrDefault()?.Nombre" disabled /></label>}
+            <label>Monto (Q)<input name="Monto" type="number" min="0.01" step="0.01" required /></label>
+            <label>Referencia<input name="Referencia" maxlength="120" /></label>
+            <label>Cuenta bancaria<select name="CuentaBancariaId"><option value="">Sin asociar a cuenta</option>@foreach(var cuenta in Model.Cuentas){<option value="@cuenta.Id">@cuenta.Banco · @cuenta.Numero</option>}</select></label>
+            <label class="deposit-motive">Motivo / observación<input name="Observacion" maxlength="500" required /></label>
+            <button type="submit" class="primary-button">Registrar depósito</button>
+        </form>
+    </section>
+</section>

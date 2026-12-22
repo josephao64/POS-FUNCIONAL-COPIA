@@ -1,0 +1,49 @@
+@model ControlOperativo.Web.Models.CajaEstadoViewModel
+@{ ViewData["Title"] = "Caja"; }
+<section class="branch-page cash-page admin-module">
+    @if (TempData["Success"] is string success) { <div class="success-banner">@success</div> } @if (TempData["Error"] is string error) { <div class="error-banner">@error</div> }
+    <div class="branch-heading admin-module-heading"><div><span class="eyebrow">OPERACIÓN · TURNO</span><h1>Control de caja</h1><p>@Model.SucursalNombre · estado operativo de tu sucursal</p></div>@if (Model.EsAdmin) { <div class="heading-actions"><a class="secondary-button" href="/caja/cierres">Ver cuadres</a><a class="primary-link" href="/caja/turnos">Ver turnos abiertos</a></div> } else if(User.IsInRole("viewer")){<a class="secondary-button" href="/caja/mis-cierres">Mis cierres</a>}</div>
+    @if (Model.EsAdmin) {
+        <section class="cash-history"><div class="purchase-lines-heading"><div><h2>Cajas abiertas</h2><p>Cada cajero opera y cierra su propia caja.</p></div><span class="branch-count">@Model.AperturasAbiertas.Count cajas</span></div>
+        <div class="user-table-wrap"><table class="admin-module-table user-table"><thead><tr><th>Cajero</th><th>Turno</th><th>Inicio</th><th>Fondo inicial</th><th>Movimientos</th></tr></thead><tbody>
+        @if(Model.AperturasAbiertas.Count==0){<tr><td colspan="5">No hay cajas abiertas en esta sucursal.</td></tr>}
+        @foreach(var apertura in Model.AperturasAbiertas){<tr><td>@apertura.Username</td><td>@apertura.TurnoNombre</td><td>@ControlOperativo.Domain.Entities.FechaOperativa.AHoraGuatemala(apertura.InicioAt).ToString("dd/MM/yyyy HH:mm")</td><td>Q @apertura.EfectivoInicial.ToString("N2")</td><td>@apertura.Movimientos</td></tr>}
+        </tbody></table></div></section>
+    } else if (Model.Estado.AperturaId is null) {
+        <div class="cash-state-card cash-closed"><div class="cash-state-icon">＋</div><div><span class="cash-state-badge">CAJA CERRADA</span><h2>No hay una apertura activa</h2><p>Para registrar movimientos de caja, primero abre el turno.</p></div>@if (Model.PuedeAbrir) { <a class="primary-link" href="/caja/abrir">Abrir caja</a> }</div>
+    } else {
+        <div class="cash-state-card cash-open"><div class="cash-state-icon">✓</div><div><span class="cash-state-badge">TURNO ACTIVO</span><h2>@Model.Estado.Turno · @Model.Estado.Fecha?.ToString("dd/MM/yyyy")</h2><p>Desde @(Model.Estado.InicioAt is DateTime inicio ? ControlOperativo.Domain.Entities.FechaOperativa.AHoraGuatemala(inicio).ToString("HH:mm") : "—") · @Model.SucursalNombre</p></div></div>
+        @if (Model.EsAdmin) { <div class="finance-summary cash-summary"><article><span>Efectivo inicial</span><strong>Q @Model.Estado.EfectivoInicial.ToString("N2")</strong></article><article><span>Salidas en efectivo</span><strong>Q @Model.Estado.Salidas.ToString("N2")</strong></article><article><span>Efectivo disponible estimado</span><strong>Q @((Model.Estado.EfectivoInicial-Model.Estado.Salidas).ToString("N2"))</strong></article><article><span>Movimientos registrados</span><strong>@Model.Estado.Movimientos</strong></article></div> }
+        @if (User.IsInRole("viewer")) {
+            <div class="cash-action-row"><span>Registra compras (suman inventario), gastos y facturas del turno. Solo lo pagado en efectivo desde caja se descuenta del efectivo esperado.</span><div><a class="secondary-button" href="/caja/compras/nueva">Registrar compra</a><a class="primary-link" href="/pos">Abrir POS</a><a class="secondary-button" href="/caja/cerrar">Cerrar turno</a></div></div>
+            <div class="cash-movement-grid">
+                <section class="cash-movement-card"><span class="eyebrow">SALIDA DE CAJA</span><h2>Registrar pago</h2><p>Registra un uso de efectivo del turno. La caja chica se controla por separado.</p>
+                    <form method="post" action="/caja/pagos?posPanel=true">@Html.AntiForgeryToken()<label for="pago-categoria">Categoría</label><input id="pago-categoria" name="Categoria" maxlength="100" required placeholder="Ej. Transporte"/><label for="pago-descripcion">Descripción</label><input id="pago-descripcion" name="Descripcion" maxlength="300" required placeholder="¿En qué se utilizó?"/><div class="cash-inline-fields"><div><label for="pago-monto">Monto (Q)</label><input id="pago-monto" name="Monto" type="number" min="0.01" step="0.01" required/></div><div><label for="pago-ref">Referencia</label><input id="pago-ref" name="Referencia" maxlength="60"/></div></div><button class="primary-button" type="submit">Guardar salida</button></form>
+                </section>
+                <section class="cash-movement-card"><span class="eyebrow">GASTO O FACTURA DEL TURNO</span><h2>Registrar gasto</h2><p>Gastos operativos (servicios, transporte, reparaciones). No mueven inventario; para productos usa Registrar compra.</p>
+                    <form method="post" action="/caja/gastos?posPanel=true">@Html.AntiForgeryToken()
+                        <label for="gasto-tipo">Tipo de gasto</label><select id="gasto-tipo" name="TipoId" required><option value="">Seleccionar tipo</option>@foreach (var t in Model.TiposGasto) { <option value="@t.Id">@t.Nombre</option> }</select>
+                        <label for="gasto-forma">Forma de pago</label><select id="gasto-forma" name="FormaPago" data-medio-pago>@foreach (var medio in ControlOperativo.Domain.Entities.MedioPagoTurno.Turno) { <option value="@medio">@ControlOperativo.Domain.Entities.MedioPagoTurno.Etiqueta(medio)</option> }</select><small class="medio-pago-ayuda" data-medio-ayuda role="status"></small>
+                        <div data-medio-when="Crédito"><label for="gasto-proveedor">Proveedor al que se le debe</label><select id="gasto-proveedor" name="ProveedorId" data-medio-required><option value="">Seleccionar proveedor</option>@foreach (var p in Model.Proveedores) { <option value="@p.Id">@p.Nombre</option> }</select></div>
+                        <div data-medio-when="Otro"><label for="gasto-forma-detalle">¿Cómo se pagó?</label><input id="gasto-forma-detalle" name="FormaPagoDetalle" maxlength="120" data-medio-required placeholder="Ej. tarjeta de la propietaria"/></div>
+                        <div data-medio-hide-when="Crédito"><label for="gasto-beneficiario">Beneficiario</label><input id="gasto-beneficiario" name="Beneficiario" maxlength="160" list="cash-payees" required placeholder="Nombre del beneficiario"/><datalist id="cash-payees">@foreach (var b in Model.Beneficiarios) { <option value="@b.Nombre"></option> }</datalist></div>
+                        <div class="cash-inline-fields"><div><label for="gasto-monto">Monto (Q)</label><input id="gasto-monto" name="Monto" type="number" min="0.01" step="0.01" required/></div><div><label for="gasto-ref">Factura o referencia</label><input id="gasto-ref" name="Referencia" maxlength="60" placeholder="No. de factura o recibo"/></div></div>
+                        <label for="gasto-descripcion">Descripción</label><input id="gasto-descripcion" name="Descripcion" maxlength="300" placeholder="Detalle opcional"/>
+                        <div class="comprobante-field"><label for="gasto-foto">Foto de la factura o recibo <small>(opcional)</small></label><input id="gasto-foto" type="file" accept="image/*,application/pdf" capture="environment" data-comprobante-target="ArchivoUrl"/><input type="hidden" name="ArchivoUrl"/><p class="comprobante-preview" data-comprobante-preview hidden><a href="#" target="_blank" rel="noopener">Ver foto adjunta</a> <button type="button" class="link-button" data-comprobante-clear>Quitar</button></p><p class="comprobante-status" data-comprobante-status role="status"></p></div>
+                        <button class="primary-button" type="submit">Guardar gasto</button>
+                    </form>
+                </section>
+            </div>
+            <section class="cash-history"><div class="purchase-lines-heading"><div><h2>Movimientos del turno</h2><p>Compras, gastos, facturas y salidas confirmados en este turno.</p></div><span class="branch-count">@Model.Movimientos.Count movimientos</span></div>
+                <div class="user-table-wrap lv-table-wrap"><table class="lv-table admin-module-table user-table cash-turns-table"><thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th>Forma de pago</th><th>Comprobante</th><th class="lv-num">Monto</th></tr></thead><tbody>
+                    @if (Model.Movimientos.Count==0) { <tr><td colspan="6" class="expense-empty">Todavía no se registran movimientos.</td></tr> }
+                    @foreach (var m in Model.Movimientos) { <tr><td>@m.Fecha</td><td><span class="role-pill">@m.Clase</span></td><td><strong>@m.Titulo</strong><small>@m.Detalle</small></td><td>@m.FormaPago</td><td>@if (!string.IsNullOrWhiteSpace(m.ArchivoUrl)) { <a href="@m.ArchivoUrl" target="_blank" rel="noopener">Ver foto</a> } else { <span class="lv-muted">—</span> }</td><td class="money-cell lv-num">Q @m.Monto.ToString("N2")</td></tr> }
+                </tbody></table></div>
+            </section>
+            <div class="cash-next-step"><div><strong>Turno abierto correctamente</strong><p>Las ventas del POS y los movimientos quedarán asociados a esta apertura.</p></div><span>En curso</span></div>
+        }
+    }
+</section>
+
+<script src="~/turn-documents.js" asp-append-version="true" defer></script>
+<script src="~/turno-medios-pago.js" asp-append-version="true" defer></script>

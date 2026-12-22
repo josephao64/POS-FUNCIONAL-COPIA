@@ -1,0 +1,53 @@
+@model ControlOperativo.Web.Models.SucursalesIndexViewModel
+@{
+    ViewData["Title"] = "Sucursales";
+}
+<section class="branch-page admin-module">
+    <header class="branch-heading admin-module-heading">
+        <div><span class="eyebrow">ADMINISTRACIÓN · @(User.IsInRole("superadmin") ? "SUPERADMIN" : "ADMIN")</span><h1>Sucursales</h1><p>Gestiona sedes, servicios y configuración operativa.</p></div>
+        <div class="branch-heading-actions"><span class="branch-count">@Model.Sucursales.Count sedes</span>@if (User.IsInRole("superadmin")) { <a class="primary-link" href="/sucursales/nueva">Nueva sucursal</a> }</div>
+    </header>
+    @if (TempData["Success"] is string success) { <div class="success-banner">@success</div> }
+    @if (TempData["Error"] is string error) { <div class="error-banner">@error</div> }
+    @if (Model.Sucursales.Count == 0)
+    {
+        <div class="branch-empty"><strong>Aún no hay sucursales</strong><span>Cuando existan, aparecerán en este directorio.</span></div>
+    }
+    else
+    {
+        var activas = Model.Sucursales.Count(b => b.Activa);
+        <div class="lv" id="branch-list" data-lv>
+            <partial name="_ListaHerramientas" model="@(new ListaHerramientas { Buscador = "Buscar por nombre, empresa o ubicación…", Etiqueta = "Buscar sucursales", Total = Model.Sucursales.Count, Unidad = "sedes", Filtros = [new("Todas", "all", Model.Sucursales.Count, true), new("Activas", "active:true", activas), new("Inactivas", "active:false", Model.Sucursales.Count - activas)] })" />
+            <div class="lv-table-wrap">
+                <table class="lv-table admin-module-table branch-table">
+                    <thead><tr><th>Sucursal</th><th>Ubicación</th><th>Modalidad de caja</th><th class="lv-num">Comisión tarjeta</th><th class="lv-num">Comisión PedidosYa</th><th>Estado</th><th class="lv-actions"><span class="visually-hidden">Acciones</span></th></tr></thead>
+                    <tbody>
+                    @foreach (var branch in Model.Sucursales)
+                    {
+                        <tr data-lv-row tabindex="0" class="@(branch.Activa ? "" : "is-inactive")" data-active="@(branch.Activa ? "true" : "false")" data-search="@branch.Nombre @branch.Empresa @branch.Ubicacion @branch.ModalidadCaja">
+                            <td>
+                                <div class="lv-cell-main">
+                                    <span class="lv-thumb">@if (!string.IsNullOrWhiteSpace(branch.LogoUrl)) { <img src="@branch.LogoUrl" alt="" /> } else { <span aria-hidden="true">@branch.Nombre.Trim().FirstOrDefault()</span> }</span>
+                                    <div><strong>@branch.Nombre</strong>@if (!string.IsNullOrWhiteSpace(branch.Empresa)) { <small>@branch.Empresa</small> }</div>
+                                </div>
+                            </td>
+                            <td class="lv-muted">@(string.IsNullOrWhiteSpace(branch.Ubicacion) ? "—" : branch.Ubicacion)</td>
+                            <td>@branch.ModalidadCaja</td>
+                            <td class="lv-num">@branch.ComisionTarjeta.ToString("0.##")%</td>
+                            <td class="lv-num">@branch.ComisionPedidosYa.ToString("0.##")%</td>
+                            <td><span class="lv-status @(branch.Activa ? "" : "is-off")">@(branch.Activa ? "Activa" : "Inactiva")</span></td>
+                            <td class="lv-actions">
+                                <div class="lv-actions-group">
+                                    <form method="post" action="/sucursales/@branch.Id/eliminar" onsubmit="return confirm('¿Eliminar @branch.Nombre? Si ya tiene operaciones relacionadas, podrás desactivarla para conservar el historial.')">@Html.AntiForgeryToken()<button class="lv-action is-danger" type="submit">Eliminar</button></form>
+                                    <a class="lv-action is-primary" data-lv-open href="/sucursales/@branch.Id/editar">Editar</a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                <partial name="_ListaVacia" model="@(new ListaVacia("No hay sedes que coincidan", "Cambia la búsqueda o el filtro seleccionado.", true))" />
+            </div>
+        </div>
+    }
+</section>

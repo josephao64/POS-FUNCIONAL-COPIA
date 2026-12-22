@@ -1,0 +1,103 @@
+.closure-count-card{display:inline-flex;align-items:center;gap:13px;min-width:220px;margin:16px 0;padding:12px 18px;border:1px solid #cfe7d1;border-radius:12px;background:#eff8ef;color:#173d35}
+.closure-count-icon,.closure-section-icon,.report-empty-icon{display:grid;place-items:center;flex:none}
+.closure-count-icon{width:40px;height:40px;border-radius:10px;background:#dff0dc;color:#39833c}
+.closure-count-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.closure-count-copy{display:grid;gap:1px}.closure-count-copy>span{color:#526d63;font-size:12px}.closure-count-copy strong{font-size:23px;line-height:1.1;font-variant-numeric:tabular-nums}
+.liquidation-report-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:16px;margin:0 0 20px}
+.liquidation-report-summary>.closure-card{min-width:0;padding:18px 20px;border:1px solid #d9e2e3;border-radius:12px;background:#fff}
+.liquidation-report-summary h2{display:flex;align-items:center;gap:10px;min-height:34px;margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid #e8edef;font-size:16px;line-height:1.3}
+.closure-section-icon{width:30px;height:30px;border-radius:8px;background:#edf6e9;color:#4a922f}
+.closure-section-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.liquidation-report-summary dl{display:grid;gap:0;margin:0}
+.liquidation-report-summary dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #edf1f2;font-size:12px}
+.liquidation-report-summary dt{color:#647783}
+.liquidation-report-summary dd{margin:0;font-weight:750;font-variant-numeric:tabular-nums}
+.liquidation-report-summary .report-total{margin:8px -8px 0;padding:11px 10px;border:0;border-radius:8px;background:#e7f4e2;color:#173d35;font-size:14px;font-weight:800}
+.liquidation-report-summary .report-total dt{color:inherit;font-weight:800}.liquidation-report-summary .report-total dd{font-size:15px}
+.report-note,.report-empty p{color:#647783;font-size:11px}
+.report-day{margin-top:22px}
+.report-day>h2{font-size:16px;color:#526874}
+.report-close{margin-bottom:14px;padding:16px}
+.report-close>header{display:flex;justify-content:space-between;gap:12px;margin-bottom:14px}
+.report-close h3{margin:0;font-size:15px}
+.report-close>header p{margin:5px 0 0;color:#647783;font-size:11px}
+.report-close-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.report-close-kpis>div{display:grid;gap:5px;padding:10px;border:1px solid #e8edef;border-radius:8px;background:#f8fafa}
+.report-close-kpis span{color:#647783;font-size:10px}
+.report-close-kpis strong{font-size:12px;font-variant-numeric:tabular-nums}
+.report-close-total{margin:12px 0 0;text-align:right;color:#526874;font-size:12px}
+.report-branch-summary{margin:18px 0;padding:16px}
+.report-branch-summary h2{margin:0 0 12px;font-size:16px}
+.report-branch-summary .user-table-wrap{overflow-x:auto}
+.report-branch-summary table{width:100%;min-width:1400px;table-layout:auto}
+.report-branch-summary :is(th,td){word-break:normal;overflow-wrap:normal;hyphens:none;vertical-align:middle}
+.report-branch-summary thead th:not(:first-child),.report-branch-summary tbody td:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.report-branch-summary tbody td:nth-child(n+3){white-space:nowrap}
+.report-close .user-table :is(th,td){word-break:normal;overflow-wrap:break-word;hyphens:none}
+.report-close .user-table td:nth-child(4){white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.report-empty{display:flex;align-items:center;gap:16px;margin:18px 0 24px;padding:20px 24px;border:1px solid #d6e7ed;border-radius:12px;background:#f0f7fa}
+.report-empty-icon{width:46px;height:46px;border-radius:10px;background:#e1eff4;color:#27687a}
+.report-empty-icon svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.report-empty h2{margin:0 0 4px;color:var(--ink,#1f2933);font-size:16px}.report-empty p{margin:0;font-size:13px}
+@media(max-width:760px){.liquidation-report-summary{grid-template-columns:1fr 1fr}.report-close-kpis{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.liquidation-report-summary,.report-close-kpis{grid-template-columns:1fr}.report-heading{align-items:flex-start;flex-direction:column}.closure-count-card{width:100%;margin:12px 0}.liquidation-report-summary>.closure-card{padding:16px}.report-empty{align-items:flex-start;padding:16px}.report-empty-icon{width:40px;height:40px}.report-empty h2{font-size:15px}}
+@media print{body{background:#fff!important;color:#172733!important}.app-header,.no-print,.back-link{display:none!important}.branch-page{max-width:none;padding:0;margin:0}.closure-card,.liquidation-report-summary>article{box-shadow:none!important;break-inside:avoid}.report-close{break-inside:avoid;margin-bottom:8px;padding:10px}.report-close-kpis{grid-template-columns:repeat(4,1fr)}.liquidation-report-summary{grid-template-columns:repeat(3,1fr)}.user-table th,.user-table td{padding:6px 8px;font-size:9px}.report-day>h2{break-after:avoid}}
+.report-print-meta{display:none}
+.liquidation-print-document{display:none}
+@media print{
+ @page liquidaciones{size:landscape;margin:10mm}
+ body:has(.closure-report-page){page:liquidaciones;background:#fff!important;color:#172733!important;font-size:9pt}
+ body:has(.closure-report-page) .admin-container{display:block!important;height:auto!important;min-height:0!important;padding:0!important}
+ body:has(.closure-report-page) .admin-content{display:block!important;width:100%!important;height:auto!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important}
+ body:has(.closure-report-page) .content-card{display:block!important;width:100%!important;min-height:0!important;height:auto!important;margin:0!important;padding:0!important;overflow:visible!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+ .closure-report-page{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;color:#172733!important}
+ .report-print-meta{display:block;margin:0 0 12px;font-size:9pt;font-weight:600}
+ .report-heading{margin:0 0 10px!important;padding:0!important}
+ .report-branch-summary .user-table-wrap,.report-close .user-table-wrap{overflow:visible!important}
+ .report-branch-summary table{width:100%!important;min-width:0!important;table-layout:auto;font-size:7pt}
+ .report-branch-summary th,.report-branch-summary td,.report-close th,.report-close td{padding:4px!important;font-size:7pt!important;white-space:normal!important;overflow-wrap:anywhere}
+ .liquidation-report-summary{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+ .report-close-kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ .report-day,.report-branch-summary,.report-close,.liquidation-report-summary,.closure-count-card{break-inside:avoid}
+ .report-day>h2{break-after:avoid}
+}
+
+/* Dedicated document layout for paper and PDF; screen controls never enter the printout. */
+@media print{
+ @page liquidaciones{size:landscape;margin:11mm}
+ body:has(.closure-report-page) .closure-report-page> :not(.liquidation-print-document){display:none!important}
+ body:has(.closure-report-page) .closure-report-page .liquidation-print-document{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;color:#172733!important;font:9pt/1.35 Arial,Helvetica,sans-serif!important}
+ body:has(.closure-report-page) .liquidation-print-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:0 0 9px;border-bottom:2px solid #28777a}
+ body:has(.closure-report-page) .liquidation-print-kicker{margin:0 0 4px;color:#28777a;font-size:7pt;font-weight:700;letter-spacing:.12em}
+ body:has(.closure-report-page) .liquidation-print-header h1{margin:0;font-size:19pt;line-height:1.15;color:#172d3b}
+ body:has(.closure-report-page) .liquidation-print-header p:not(.liquidation-print-kicker){margin:4px 0 0;color:#526874;font-size:8pt}
+ body:has(.closure-report-page) .liquidation-print-period{display:grid;gap:3px;text-align:right;white-space:nowrap}
+ body:has(.closure-report-page) .liquidation-print-period span{color:#647783;font-size:7pt;text-transform:uppercase;letter-spacing:.08em}
+ body:has(.closure-report-page) .liquidation-print-period strong{font-size:10pt}
+ body:has(.closure-report-page) .liquidation-print-filters{display:flex;flex-wrap:wrap;gap:5px 20px;padding:8px 0;border-bottom:1px solid #d9e2e3;font-size:8pt}
+ body:has(.closure-report-page) .liquidation-print-highlights{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:9px 0 12px}
+ body:has(.closure-report-page) .liquidation-print-highlights article{display:grid;gap:4px;min-width:0;padding:7px 9px;border:1px solid #d9e2e3;border-top:2px solid #28777a;border-radius:5px;break-inside:avoid}
+ body:has(.closure-report-page) .liquidation-print-highlights span{color:#647783;font-size:7pt}
+ body:has(.closure-report-page) .liquidation-print-highlights strong{font-size:10pt;font-variant-numeric:tabular-nums}
+ body:has(.closure-report-page) .liquidation-print-section{margin:10px 0 0}
+ body:has(.closure-report-page) .liquidation-print-section>h2{margin:0 0 6px;padding-bottom:4px;border-bottom:1px solid #ccd8dc;color:#172d3b;font-size:11pt;break-after:avoid}
+ body:has(.closure-report-page) .liquidation-print-table{width:100%;border-collapse:collapse;table-layout:auto;font-size:7pt}
+ body:has(.closure-report-page) .liquidation-print-table thead{display:table-header-group}
+ body:has(.closure-report-page) .liquidation-print-table tr{break-inside:avoid}
+ body:has(.closure-report-page) .liquidation-print-table th,body:has(.closure-report-page) .liquidation-print-table td{padding:4px 5px;border-bottom:1px solid #dce4e7;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}
+ body:has(.closure-report-page) .liquidation-print-table thead th{background:#edf3f4!important;color:#334d59;font-size:6.3pt;text-transform:uppercase;letter-spacing:.025em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body:has(.closure-report-page) .liquidation-print-table tbody th{font-weight:700}
+ body:has(.closure-report-page) .liquidation-print-table .print-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+ body:has(.closure-report-page) .liquidation-print-note{margin:5px 0 0;color:#526874;font-size:7pt}
+ body:has(.closure-report-page) .liquidation-print-day{margin:9px 0 4px;color:#28777a;font-size:9pt;break-after:avoid}
+ body:has(.closure-report-page) .liquidation-print-close{margin:0 0 8px;border:1px solid #d9e2e3;border-radius:5px;break-inside:avoid}
+ body:has(.closure-report-page) .liquidation-print-close>header{display:flex;justify-content:space-between;gap:10px;padding:5px 7px;background:#f1f6f6!important;border-bottom:1px solid #d9e2e3;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body:has(.closure-report-page) .liquidation-print-close>header strong{font-size:8pt}
+ body:has(.closure-report-page) .liquidation-print-close>header span{color:#526874;font-size:7pt}
+ body:has(.closure-report-page) .liquidation-print-close-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 8px;padding:6px 7px}
+ body:has(.closure-report-page) .liquidation-print-close-stats span{display:flex;justify-content:space-between;gap:5px;border-bottom:1px dotted #dce4e7;padding:2px 0;font-size:7pt}
+ body:has(.closure-report-page) .liquidation-print-close-stats b{white-space:nowrap;font-variant-numeric:tabular-nums}
+ body:has(.closure-report-page) .liquidation-print-movements{font-size:6.7pt}
+ body:has(.closure-report-page) .liquidation-print-empty{padding:12px;border:1px solid #d9e2e3;color:#526874}
+ body:has(.closure-report-page) .liquidation-print-footer{margin-top:10px;padding-top:5px;border-top:1px solid #ccd8dc;color:#647783;font-size:7pt}
+}

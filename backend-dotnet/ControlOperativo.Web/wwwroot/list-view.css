@@ -1,0 +1,372 @@
+/* Vista de listas compartida (lv-*): barra de búsqueda y filtros, tabla compacta,
+   filas que abren el detalle y diálogo de edición con Guardar / Cancelar.
+   Usa solo los tokens de theme.css; los módulos conservan sus columnas propias. */
+@media screen {
+  .lv {
+    --lv-radius: 14px;
+    --lv-control-radius: 9px;
+    --lv-control-height: 40px;
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  /* Barra superior: búsqueda, filtros rápidos y conteo en una sola franja. */
+  .admin-panel .lv-toolbar,
+  .lv-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--lv-radius, 14px);
+    background: var(--surface-soft);
+  }
+
+  .lv-toolbar label { display: grid; gap: 4px; color: var(--ink); font-size: .75rem; font-weight: 600; }
+  .lv-toolbar .lv-search { flex: 1 1 260px; min-width: 0; }
+  .lv-toolbar :is(.lv-search input, input[type="search"].lv-search) { width: 100%; }
+
+  .admin-panel .lv-toolbar :is(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="submit"]), select),
+  .lv-toolbar :is(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="submit"]), select) {
+    box-sizing: border-box;
+    min-height: var(--lv-control-height, 40px);
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--lv-control-radius, 9px);
+    background-color: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: .8125rem;
+  }
+
+  .lv-toolbar :is(button[type="submit"], .lv-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--lv-control-height, 40px);
+    padding: 8px 16px;
+    border: 1px solid var(--brand);
+    border-radius: var(--lv-control-radius, 9px);
+    background: var(--brand);
+    color: var(--surface);
+    font: inherit;
+    font-size: .8125rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .lv-toolbar :is(button[type="submit"], .lv-button):hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+
+  .lv-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .lv-pill {
+    min-height: 32px;
+    padding: 5px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: .75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .lv-pill:hover { border-color: var(--brand); color: var(--brand-text); }
+  .lv-pill.is-active,
+  .lv-pill[aria-pressed="true"] { border-color: var(--brand); background: var(--brand); color: var(--surface); }
+
+  .lv-count {
+    margin-left: auto;
+    color: var(--ink-muted);
+    font-size: .75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Tabla: una sola cabecera, filas compactas y cifras alineadas a la derecha. */
+  .admin-panel .lv-table-wrap,
+  .lv-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--lv-radius, 14px);
+    background: var(--surface);
+    box-shadow: none;
+  }
+
+  .admin-panel .admin-module .lv-table,
+  .lv-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: var(--ink);
+    font-size: .8125rem;
+    text-align: left;
+  }
+
+  .admin-panel .admin-module .lv-table thead th,
+  .lv-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-soft);
+    color: var(--ink-muted);
+    font-size: .6875rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .admin-panel .admin-module .lv-table td,
+  .lv-table td {
+    padding: 9px 10px;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+    font-size: .8125rem;
+    line-height: 1.4;
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+  }
+  .admin-panel .admin-module .lv-table td:first-child,
+  .lv-table td:first-child { display: table-cell; }
+  .lv-table tbody tr:last-child td { border-bottom: 0; }
+  .lv-table td > strong { display: block; color: var(--ink); font-weight: 600; }
+  .lv-table td small { display: block; margin-top: 2px; color: var(--ink-muted); font-size: .6875rem; line-height: 1.4; }
+  .lv-table :is(th, td).lv-num { text-align: right; white-space: nowrap; }
+  .lv-table :is(th, td).lv-nowrap { white-space: nowrap; }
+  .lv-table td.lv-muted { color: var(--ink-muted); }
+
+  .lv-table tbody tr[data-lv-row] { cursor: pointer; }
+  .lv-table tbody tr[data-lv-row]:hover td { background: var(--brand-soft); }
+  .lv-table tbody tr[data-lv-row]:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+  .lv-table tbody tr[hidden] { display: none; }
+  .lv-table tbody tr.is-inactive td:not(.lv-actions) { color: var(--ink-muted); }
+
+  .lv-cell-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .lv-thumb {
+    display: grid;
+    flex: 0 0 34px;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--brand-soft);
+    color: var(--brand-text);
+    font-size: .875rem;
+    font-weight: 700;
+  }
+  .lv-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+  .lv-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand-text);
+    font-size: .6875rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    white-space: nowrap;
+  }
+  .lv-chip.is-alt { background: var(--info-bg); color: var(--info); }
+
+  .lv-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--ok-bg);
+    color: var(--ok);
+    font-size: .6875rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .lv-status.is-warn { background: var(--warn-bg); color: var(--warn-text); }
+  .lv-status.is-off { background: var(--danger-bg); color: var(--danger); }
+  .lv-status.is-neutral { background: var(--surface-soft); color: var(--ink-muted); }
+
+  .lv-table td.lv-actions { width: 1%; text-align: right; white-space: nowrap; }
+  .lv-actions-group { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 6px; }
+  .lv-actions-group form { display: inline; margin: 0; }
+  .lv-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 4px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--brand-text);
+    font: inherit;
+    font-size: .75rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .lv-action:hover { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-text); }
+  .lv-action.is-primary { border-color: var(--brand); background: var(--brand); color: var(--surface); }
+  .lv-action.is-primary:hover { background: var(--brand-hover); }
+  .lv-action.is-danger { border-color: var(--danger-border); color: var(--danger); }
+  .lv-action.is-danger:hover { background: var(--danger-bg); }
+
+  .lv-empty {
+    display: grid;
+    gap: 4px;
+    padding: 28px 16px;
+    color: var(--ink-muted);
+    font-size: .8125rem;
+    text-align: center;
+  }
+  .lv-empty strong { color: var(--ink); font-size: .9375rem; }
+  .lv-empty[hidden] { display: none; }
+
+  /* Diálogo de detalle / edición con pie Guardar / Cancelar. */
+  .lv-dialog {
+    width: min(640px, calc(100vw - 28px));
+    max-height: calc(100dvh - 28px);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--lv-radius, 14px);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 22px 70px rgba(16, 44, 58, .26);
+  }
+  .lv-dialog[open] { display: flex; flex-direction: column; }
+  .lv-dialog::backdrop { background: var(--backdrop, rgba(16, 30, 38, .55)); }
+  .lv-dialog > form { display: flex; flex-direction: column; min-height: 0; margin: 0; }
+  .lv-dialog-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .lv-dialog-head h2 { margin: 2px 0 0; font-size: 1.125rem; line-height: 1.3; }
+  .lv-dialog-head p { margin: 4px 0 0; color: var(--ink-muted); font-size: .8125rem; }
+  .lv-dialog-head .eyebrow { display: block; color: var(--brand-text); font-size: .6875rem; font-weight: 700; letter-spacing: .09em; }
+  .lv-dialog-close {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink-muted);
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .lv-dialog-close:hover { border-color: var(--brand); color: var(--brand-text); }
+  .lv-dialog-body { display: grid; gap: 12px; padding: 16px 20px; overflow-y: auto; }
+  .lv-dialog-body label { display: grid; gap: 5px; color: var(--ink); font-size: .8125rem; font-weight: 600; }
+  .lv-dialog-body :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--lv-control-height, 40px);
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--lv-control-radius, 9px);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: .875rem;
+  }
+  .lv-dialog-body :is(input, select, textarea)[readonly] { background: var(--surface-soft); color: var(--ink-muted); }
+  .lv-dialog-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .lv-dialog-foot .lv-dialog-note { margin-right: auto; color: var(--ink-muted); font-size: .75rem; }
+  .lv-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--lv-control-height, 40px);
+    padding: 8px 18px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--lv-control-radius, 9px);
+    background: var(--surface);
+    color: var(--brand-text);
+    font: inherit;
+    font-size: .8125rem;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .lv-btn:hover { border-color: var(--brand); background: var(--brand-soft); }
+  .lv-btn.is-primary { border-color: var(--brand); background: var(--brand); color: var(--surface); }
+  .lv-btn.is-primary:hover { border-color: var(--brand-hover); background: var(--brand-hover); }
+  .lv-btn:disabled { opacity: .6; cursor: not-allowed; }
+
+  .lv :is(a, button, input, select, textarea):focus-visible,
+  .lv-dialog :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .lv-toolbar { padding: 10px; }
+  .lv-toolbar > * { flex: 1 1 100%; }
+  .lv-count { margin-left: 0; }
+  .lv-dialog-foot .lv-btn { flex: 1 1 auto; }
+}
+
+@media print {
+  .lv-toolbar, .lv-actions, .lv-dialog { display: none !important; }
+  .lv-table-wrap { overflow: visible; border: 0; }
+}
+
+/* Pestañas de sección compartidas por las vistas de listas. */
+@media screen {
+  .lv-tabs { display: flex; gap: 6px; margin: 0 0 12px; padding: 2px 1px; overflow-x: auto; }
+  .lv-tabs a {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-muted);
+    font-size: .8125rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .lv-tabs a:hover { border-color: var(--brand); color: var(--brand-text); }
+  .lv-tabs a span { padding: 1px 7px; border-radius: 999px; background: var(--surface-soft); color: var(--ink-muted); font-size: .6875rem; font-weight: 700; }
+  .lv-tabs a.is-active,
+  .lv-tabs a[aria-current="page"] { border-color: var(--brand); background: var(--brand); color: var(--surface); }
+  .lv-tabs a.is-active span,
+  .lv-tabs a[aria-current="page"] span { background: rgba(255, 255, 255, .18); color: var(--surface); }
+  .lv-toolbar .visually-hidden,
+  .lv-table .visually-hidden { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [aria-busy="true"] { cursor: progress; opacity: .7; }
+}
+@media screen {
+  .lv-table td.lv-empty-cell { padding: 28px 16px; color: var(--ink-muted); text-align: center; }
+  .lv-tabs a.selected { border-color: var(--brand); background: var(--brand); color: var(--surface); }
+}
+/* admin-density.css compacta los botones del módulo; las acciones de fila y los filtros
+   rápidos conservan su tamaño propio (misma especificidad, este archivo carga después). */
+@media screen {
+  .admin-panel .content-card > .admin-module :is(button, a).lv-action { min-height: 30px; padding: 4px 10px; font-size: .75rem; }
+  .admin-panel .content-card > .admin-module button.lv-pill { min-height: 32px; padding: 5px 12px; font-size: .75rem; }
+}

@@ -1,0 +1,963 @@
+@model RecetasIndexViewModel
+@using System.Globalization
+@using System.Text.Json
+@using ControlOperativo.Domain.Entities
+@{
+    ViewData["Title"] = "Recetas y subrecetas";
+    var form = Model.Form;
+    var seccion = Model.Seccion is "subrecetas" or "asignar" ? Model.Seccion : "recetas";
+    var interna = seccion == "subrecetas";
+    var esEditorSubreceta = form.EsSubreceta;
+    var tipoEditor = esEditorSubreceta ? "receta de insumo" : "receta";
+    var editando = form.Id != null;
+
+    var recetasProductos = Model.Recetas.Where(r => !r.EsSubreceta).ToArray();
+    var recetasInsumos = Model.Recetas.Where(r => r.EsSubreceta).ToArray();
+    var fichas = interna ? recetasInsumos : recetasProductos;
+    var todasRecetas = Model.TodasRecetas.Count > 0 ? Model.TodasRecetas : Model.Recetas;
+    var todosProductos = Model.TodosProductos.Count > 0 ? Model.TodosProductos : Model.Productos;
+    var esSucursalConcreta = !string.IsNullOrWhiteSpace(Model.SucursalId) && !string.Equals(Model.SucursalId, "all", StringComparison.OrdinalIgnoreCase);
+    var defaultVisibilidad = esSucursalConcreta ? "habilitados" : "todos";
+    var routeVisibilidad = Model.Visibilidad == defaultVisibilidad ? null : Model.Visibilidad;
+
+    var productosById = todosProductos.ToDictionary(p => p.Id, StringComparer.Ordinal);
+    var recetaPorProducto = todasRecetas
+        .Where(r => !string.IsNullOrWhiteSpace(r.ProductoId))
+        .GroupBy(r => r.ProductoId)
+        .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+    var subrecetasByProdId = todasRecetas
+        .Where(r => r.EsSubreceta && !string.IsNullOrWhiteSpace(r.ProductoId))
+        .GroupBy(r => r.ProductoId)
+        .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+    var productosVenta = Model.Productos.Where(p => p.Tipo != "Insumo").OrderBy(p => p.Nombre).ToArray();
+    var productosVentaAsignables = todosProductos
+        .Where(p => p.Activo && p.Tipo != "Insumo")
+        .OrderBy(p => p.Nombre)
+        .ToArray();
+    var productosConRecetaCount = productosVenta.Count(p => recetaPorProducto.ContainsKey(p.Id));
+    var productosSinRecetaCount = productosVenta.Length - productosConRecetaCount;
+    var recetasAsignadasCount = recetasProductos.Count(r => !string.IsNullOrWhiteSpace(r.ProductoId));
+    var recetasSinAsignarCount = recetasProductos.Length - recetasAsignadasCount;
+
+    var nodosExpansion = todasRecetas
+        .Where(r => !string.IsNullOrWhiteSpace(r.ProductoId))
+        .GroupBy(r => r.ProductoId, StringComparer.Ordinal)
+        .ToDictionary(
+            g => g.Key,
+            g =>
+            {
+                var r = g.First();
+                return new RecetaReglas.RecetaExpansionNodo(
+                    r.ProductoId,
+                    string.IsNullOrWhiteSpace(r.Nombre) ? r.Producto : r.Nombre,
+                    r.Rendimiento <= 0 ? 1m : r.Rendimiento,
+                    r.Activa,
+                    r.Ingredientes.Select(i => new RecetaReglas.RecetaExpansionLinea(
+                        i.ProductoId,
+                        i.Nombre,
+                        i.Unidad,
+                        i.Cantidad,
+                        productosById.TryGetValue(i.ProductoId, out var ip) ? ip.CostoUnitario : 0m,
+                        i.ModalidadConsumo,
+                        i.EsOpcional)).ToArray());
+            },
+            StringComparer.Ordinal);
+
+    // Costo estimado respetando modalidad (insumo elaborado usa costo unitario propio o calculado; subreceta al momento usa sus ingredientes) y rendimiento.
+    RecetaReglas.CostoRecetaResultado costoResultadoDe(ControlOperativo.Application.Abstractions.RecetaItem receta)
+    {
+        var nodo = new RecetaReglas.RecetaExpansionNodo(
+            receta.ProductoId,
+            string.IsNullOrWhiteSpace(receta.Nombre) ? receta.Producto : receta.Nombre,
+            receta.Rendimiento <= 0 ? 1m : receta.Rendimiento,
+            receta.Activa,
+            receta.Ingredientes.Select(i => new RecetaReglas.RecetaExpansionLinea(
+                i.ProductoId,
+                i.Nombre,
+                i.Unidad,
+                i.Cantidad,
+                productosById.TryGetValue(i.ProductoId, out var ip) ? ip.CostoUnitario : 0m,
+                i.ModalidadConsumo,
+                i.EsOpcional)).ToArray());
+        return RecetaReglas.CalcularCostoReceta(nodo, nodosExpansion);
+    }
+    decimal costoDe(ControlOperativo.Application.Abstractions.RecetaItem receta) => costoResultadoDe(receta).CostoUnitario;
+    decimal costoLoteDe(ControlOperativo.Application.Abstractions.RecetaItem receta) => costoResultadoDe(receta).CostoLote;
+
+    var insumosDisponibles = todosProductos
+        .Where(p => p.Activo && p.Id != form.ProductoId && (
+            (p.Tipo is ("Insumo" or "NoTransformado") && !recetaPorProducto.ContainsKey(p.Id)) ||
+            (recetaPorProducto.TryGetValue(p.Id, out var recProd) && recProd.Activa)
+        ))
+        .OrderBy(p => p.Nombre)
+        .ToArray();
+    var subrecetasActivas = todasRecetas
+        .Where(r => r.EsSubreceta && r.Activa && !string.IsNullOrWhiteSpace(r.ProductoId) && productosById.TryGetValue(r.ProductoId, out var prod) && prod.Activo)
+        .OrderBy(r => string.IsNullOrWhiteSpace(r.Nombre) ? r.Producto : r.Nombre)
+        .ToArray();
+
+    string MotivoOcultoProducto(ControlOperativo.Application.Abstractions.ProductoResumen? prod)
+    {
+        if (prod is null) return "";
+        if (!prod.Activo) return "Inactivo";
+        if (prod.CategoriaOcultaPos) return "Categoría oculta en POS";
+        if (!prod.DisponibleMenu) return "No disponible en sucursal";
+        if (!prod.Vendible) return "Oculto en caja";
+        return "Oculto en sucursal";
+    }
+
+    var productoActual = !string.IsNullOrWhiteSpace(form.ProductoId) && productosById.TryGetValue(form.ProductoId, out var pa) ? pa : null;
+
+    var usosSubreceta = recetasProductos
+        .SelectMany(r => r.Ingredientes.Select(i => (IngProdId: i.ProductoId, Receta: r, Cantidad: i.Cantidad, Unidad: i.Unidad)))
+        .ToLookup(x => x.IngProdId);
+
+    var usadasCount = fichas.Count(r => usosSubreceta.Contains(r.ProductoId));
+    var herramientasRecetas = new ListaHerramientas
+    {
+        Buscador = $"Buscar por nombre, código (ej. {(interna ? "SUB-001" : "REC-001")}), producto o ingrediente…",
+        Etiqueta = interna ? "Buscar recetas de insumos" : "Buscar recetas",
+        Total = fichas.Length,
+        Unidad = interna ? "recetas de insumos" : "recetas",
+        Filtros = interna
+            ? [new("Todas", "all", fichas.Length, true), new("En uso", "used:true", usadasCount), new("Sin usar", "used:false", fichas.Length - usadasCount),
+               new("Activas", "active:true", fichas.Count(r => r.Activa)), new("Borradores", "active:false", fichas.Count(r => !r.Activa))]
+            : [new("Todas", "all", fichas.Length, true), new("Asignadas", "assigned:true", recetasAsignadasCount), new("Sin asignar", "assigned:false", recetasSinAsignarCount),
+               new("Activas", "active:true", fichas.Count(r => r.Activa)), new("Borradores", "active:false", fichas.Count(r => !r.Activa))]
+    };
+    var herramientasAsignar = new ListaHerramientas
+    {
+        Buscador = "Buscar producto por nombre, código, categoría o receta…",
+        Etiqueta = "Buscar productos de venta",
+        Total = productosVenta.Length,
+        Unidad = "productos",
+        Filtros = [new("Todos", "all", productosVenta.Length, true), new("Sin receta", "assigned:false", productosSinRecetaCount), new("Con receta", "assigned:true", productosConRecetaCount)]
+    };
+
+    var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+    var workspacePayload = new
+    {
+        seccion,
+        recetas = Model.Recetas.Select(r =>
+        {
+            var prod = !string.IsNullOrWhiteSpace(r.ProductoId) && productosById.TryGetValue(r.ProductoId, out var pObj) ? pObj : null;
+            var displayName = string.IsNullOrWhiteSpace(r.Nombre) ? r.Producto : r.Nombre;
+            var costoTotal = costoDe(r);
+            return new
+            {
+                id = r.Id,
+                codigo = string.IsNullOrWhiteSpace(r.Codigo) ? (r.EsSubreceta ? "SUB" : "REC") : r.Codigo,
+                nombre = displayName,
+                esSubreceta = r.EsSubreceta,
+                activa = r.Activa,
+                version = r.Version,
+                rendimiento = r.Rendimiento,
+                unidad = r.Unidad,
+                modoConsumo = r.ModoConsumo,
+                preparacion = r.Preparacion,
+                productoId = r.ProductoId,
+                productoNombre = prod?.Nombre ?? r.Producto,
+                productoCategoria = prod?.Categoria ?? "",
+                productoPrecio = prod?.PrecioVenta ?? 0m,
+                productoFoto = prod?.FotoActualizadaAt is DateTime ft ? $"/producto-fotos/{Uri.EscapeDataString(prod.Id)}?v={ft.Ticks}" : "",
+                costoEstimado = Math.Round(costoTotal, 2),
+                ingredientes = r.Ingredientes.Select(i =>
+                {
+                    var isSub = subrecetasByProdId.TryGetValue(i.ProductoId, out var subRec);
+                    var ingProd = productosById.TryGetValue(i.ProductoId, out var ip) ? ip : null;
+                    return new
+                    {
+                        productoId = i.ProductoId,
+                        nombre = i.Nombre,
+                        unidad = i.Unidad,
+                        cantidad = i.Cantidad,
+                        esOpcional = i.EsOpcional,
+                        costoUnitario = ingProd?.CostoUnitario ?? 0m,
+                        esSubreceta = isSub,
+                        subrecetaId = isSub ? subRec!.Id : "",
+                        subrecetaCodigo = isSub ? subRec!.Codigo : "",
+                        subrecetaRendimiento = isSub ? subRec!.Rendimiento : 0m,
+                        subrecetaUnidad = isSub ? subRec!.Unidad : "",
+                        subrecetaPreparacion = isSub ? subRec!.Preparacion : "",
+                        subrecetaIngredientes = isSub
+                            ? subRec!.Ingredientes.Select(si => new { nombre = si.Nombre, unidad = si.Unidad, cantidad = si.Cantidad }).ToArray()
+                            : Array.Empty<object>()
+                    };
+                }).ToArray(),
+                usadoEn = r.EsSubreceta && !string.IsNullOrWhiteSpace(r.ProductoId)
+                    ? usosSubreceta[r.ProductoId].Select(u => new
+                    {
+                        recetaId = u.Receta.Id,
+                        codigo = u.Receta.Codigo,
+                        nombre = string.IsNullOrWhiteSpace(u.Receta.Nombre) ? u.Receta.Producto : u.Receta.Nombre,
+                        producto = u.Receta.Producto,
+                        cantidad = u.Cantidad,
+                        unidad = u.Unidad
+                    }).ToArray()
+                    : Array.Empty<object>()
+            };
+        }).ToArray(),
+        productosVenta = productosVentaAsignables.Select(p =>
+        {
+            var hasRec = recetaPorProducto.TryGetValue(p.Id, out var rec);
+            return new
+            {
+                id = p.Id,
+                nombre = string.Join(" · ", new[] { p.GrupoNombre, p.Nombre, p.PresentacionNombre }.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct()),
+                tipo = p.Tipo,
+                codigo = p.Codigo,
+                categoria = p.Categoria,
+                unidad = p.Unidad,
+                precio = p.PrecioVenta,
+                foto = p.FotoActualizadaAt is DateTime ft ? $"/producto-fotos/{Uri.EscapeDataString(p.Id)}?v={ft.Ticks}" : "",
+                tieneReceta = hasRec,
+                recetaId = hasRec ? rec!.Id : "",
+                recetaCodigo = hasRec ? rec!.Codigo : "",
+                recetaNombre = hasRec ? (string.IsNullOrWhiteSpace(rec!.Nombre) ? rec.Producto : rec.Nombre) : ""
+            };
+        }).ToArray(),
+        insumosBase = insumosDisponibles.Select(p =>
+        {
+            var tieneReceta = recetaPorProducto.TryGetValue(p.Id, out var recElab) && recElab.Activa;
+            var costoEfectivo = p.CostoUnitario > 0
+                ? p.CostoUnitario
+                : (tieneReceta ? Math.Round(costoDe(recElab!), 4) : 0m);
+            return new
+            {
+                id = p.Id,
+                nombre = p.Nombre,
+                codigo = tieneReceta && !string.IsNullOrWhiteSpace(recElab!.Codigo) ? recElab.Codigo : p.Codigo,
+                unidad = p.Unidad,
+                costo = costoEfectivo,
+                esElaborado = tieneReceta,
+                recetaCodigo = tieneReceta ? recElab!.Codigo : ""
+            };
+        }).ToArray(),
+        subrecetasActivas = subrecetasActivas.Select(s => new
+        {
+            id = s.Id,
+            productoId = s.ProductoId,
+            codigo = s.Codigo,
+            nombre = string.IsNullOrWhiteSpace(s.Nombre) ? s.Producto : s.Nombre,
+            unidad = s.Unidad,
+            rendimiento = s.Rendimiento,
+            ingredientes = s.Ingredientes.Select(i => new { nombre = i.Nombre, unidad = i.Unidad, cantidad = i.Cantidad }).ToArray()
+        }).ToArray()
+    };
+    var workspaceJson = JsonSerializer.Serialize(workspacePayload, jsonOptions).Replace("<", "\\u003c");
+}
+
+<section class="recipe-page recipe-workspace admin-module" id="recipes-app">
+    <header class="recipe-head admin-module-heading">
+        <div>
+            <span class="eyebrow">OPERACIÓN · COMPOSICIÓN Y PREPARACIÓN</span>
+            <h1>Recetas y subrecetas</h1>
+            <p class="recipe-subtitle">
+                @(esSucursalConcreta
+                    ? $"Recetas, subrecetas y productos sincronizados con la disponibilidad de {Model.SucursalNombre}."
+                    : "Crea recetas con nombre y código, construye preparaciones de insumos reutilizables y asígnalas a tus productos de venta.")
+            </p>
+        </div>
+        <div class="rc-head-actions">
+            <a class="recipe-secondary js-edit-recipe" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="@routeVisibilidad" asp-route-seccion="subrecetas" asp-route-crear="true"><span aria-hidden="true">＋</span> Nueva receta de insumo</a>
+            <a class="recipe-action js-edit-recipe" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="@routeVisibilidad" asp-route-seccion="recetas" asp-route-crear="true"><span aria-hidden="true">＋</span> Nueva receta</a>
+        </div>
+    </header>
+
+    <form method="get" class="admin-module-filter product-filters" aria-label="Filtrar recetas por sucursal y visibilidad" style="margin-bottom:14px;">
+        <input type="hidden" name="seccion" value="@seccion" />
+        @if (Model.EsSuperadmin)
+        {
+            <select name="sucursalId" aria-label="Sucursal" onchange="var v=this.form.elements.namedItem('visibilidad');if(v){v.disabled=true;}this.form.requestSubmit();">
+                <option value="all" selected="@(!esSucursalConcreta)">Todas las sucursales</option>
+                @foreach (var branch in Model.Sucursales)
+                {
+                    <option value="@branch.Id" selected="@(Model.SucursalId == branch.Id)">@branch.Nombre</option>
+                }
+            </select>
+        }
+        else
+        {
+            <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+        }
+        <select name="visibilidad" aria-label="Visibilidad en sucursal" onchange="this.form.requestSubmit()">
+            <option value="habilitados" selected="@(Model.Visibilidad == "habilitados")">@(esSucursalConcreta ? $"Disponibles en {Model.SucursalNombre}" : "Activos y habilitados")</option>
+            <option value="ocultos" selected="@(Model.Visibilidad == "ocultos")">Ocultos e inactivos (@Model.TotalRecetasOcultas)</option>
+            <option value="todos" selected="@(Model.Visibilidad == "todos")">Todas las recetas (@todasRecetas.Count)</option>
+        </select>
+        <noscript><button type="submit" class="filter-button">Aplicar</button></noscript>
+    </form>
+
+    <nav class="lv-tabs" aria-label="Secciones de recetas">
+        <a class="@(seccion == "recetas" ? "is-active" : "")" aria-current="@(seccion == "recetas" ? "page" : null)" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="@routeVisibilidad" asp-route-seccion="recetas">
+            Recetas de productos <span>@recetasProductos.Length</span>
+        </a>
+        <a class="@(seccion == "subrecetas" ? "is-active" : "")" aria-current="@(seccion == "subrecetas" ? "page" : null)" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="@routeVisibilidad" asp-route-seccion="subrecetas">
+            Recetas de insumos (subrecetas) <span>@recetasInsumos.Length</span>
+        </a>
+        <a class="@(seccion == "asignar" ? "is-active" : "")" aria-current="@(seccion == "asignar" ? "page" : null)" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="@routeVisibilidad" asp-route-seccion="asignar">
+            Asignar a productos de venta <span>@productosSinRecetaCount sin receta</span>
+        </a>
+        <a asp-action="Produccion" asp-route-sucursalId="@Model.SucursalId">Producción</a>
+    </nav>
+
+    @if (TempData["Success"] is string mensaje)
+    { <p class="recipe-message recipe-success" role="status">@mensaje</p> }
+    @if (TempData["Error"] is string error)
+    { <p class="recipe-message recipe-error" role="alert">@error</p> }
+
+    @if (seccion == "asignar")
+    {
+        <div class="lv" id="assign-list" data-lv>
+            <partial name="_ListaHerramientas" model="herramientasAsignar" />
+            <div class="lv-table-wrap">
+                <table class="lv-table admin-module-table rc-assign-table">
+                    <thead>
+                        <tr>
+                            <th>Producto de venta</th>
+                            <th>Categoría</th>
+                            <th class="lv-num">Precio</th>
+                            <th>Receta asignada</th>
+                            <th>Estado</th>
+                            <th class="lv-actions"><span class="visually-hidden">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in productosVenta)
+                        {
+                            var hasRec = recetaPorProducto.TryGetValue(p.Id, out var rec);
+                            var recNombre = hasRec ? (string.IsNullOrWhiteSpace(rec!.Nombre) ? rec.Producto : rec.Nombre) : "";
+                            var habilitado = Model.ProductosVentaHabilitadosIds.Contains(p.Id);
+                            var searchKey = $"{p.Nombre} {p.Codigo} {p.Categoria} {(hasRec ? $"{rec!.Codigo} {recNombre}" : "")}";
+                            <tr data-lv-row tabindex="0" class="@(!habilitado ? "is-inactive" : "")" data-search="@searchKey" data-assigned="@(hasRec ? "true" : "false")">
+                                <td>
+                                    <div class="lv-cell-main">
+                                        <span class="lv-thumb">
+                                            @if (p.FotoActualizadaAt is DateTime ft)
+                                            { <img src="/producto-fotos/@Uri.EscapeDataString(p.Id)?v=@ft.Ticks" alt="" loading="lazy" /> }
+                                            else
+                                            { <span aria-hidden="true">@(p.Nombre.Trim().FirstOrDefault())</span> }
+                                        </span>
+                                        <div>
+                                            <strong>@p.Nombre</strong>
+                                            @if (!string.IsNullOrWhiteSpace(p.Codigo)) { <small>@p.Codigo</small> }
+                                            @if (!habilitado) { <small class="lv-status is-warn">@MotivoOcultoProducto(p)</small> }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="lv-muted">@(string.IsNullOrWhiteSpace(p.Categoria) ? "Sin categoría" : p.Categoria)</td>
+                                <td class="lv-num">Q @p.PrecioVenta.ToString("N2")</td>
+                                @if (hasRec)
+                                {
+                                    var directCount = rec!.Ingredientes.Count(i => i.ModalidadConsumo != RecetaReglas.ModalidadSubrecetaMomento);
+                                    var elaboratedCount = rec.Ingredientes.Count(i => i.ModalidadConsumo != RecetaReglas.ModalidadSubrecetaMomento && recetaPorProducto.ContainsKey(i.ProductoId));
+                                    var subCount = rec.Ingredientes.Count(i => i.ModalidadConsumo == RecetaReglas.ModalidadSubrecetaMomento);
+                                    <td><span class="lv-chip">@rec.Codigo</span> <strong class="rc-inline-name">@recNombre</strong><small>@directCount insumo(s)@(elaboratedCount > 0 ? $" ({elaboratedCount} elaborado(s))" : "")@(subCount > 0 ? $" · {subCount} subreceta(s) al momento" : "")</small></td>
+                                    <td><span class="lv-status @(rec.Activa ? "" : "is-warn")">@(rec.Activa ? "Activa" : "Borrador")</span></td>
+                                    <td class="lv-actions">
+                                        <div class="lv-actions-group">
+                                            <form asp-action="Asignar" method="post">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                                                <input type="hidden" name="Visibilidad" value="@Model.Visibilidad" />
+                                                <input type="hidden" name="RecetaId" value="@rec.Id" />
+                                                <input type="hidden" name="ProductoId" value="" />
+                                                <input type="hidden" name="Seccion" value="asignar" />
+                                                <button type="submit" class="lv-action is-danger">Quitar</button>
+                                            </form>
+                                            <button type="button" class="lv-action js-open-assign-recipe" data-product-id="@p.Id" data-product-name="@p.Nombre" data-recipe-id="@rec.Id" data-recipe-name="@recNombre">Cambiar receta</button>
+                                            <a class="lv-action is-primary js-edit-recipe" data-lv-open asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="@routeVisibilidad" asp-route-editar="@rec.Id" asp-route-seccion="recetas">Editar receta</a>
+                                        </div>
+                                    </td>
+                                }
+                                else
+                                {
+                                    <td><span class="lv-status is-neutral">Sin receta</span></td>
+                                    <td class="lv-muted">—</td>
+                                    <td class="lv-actions">
+                                        <div class="lv-actions-group">
+                                            @if (p.Activo)
+                                            {
+                                                <a class="lv-action js-edit-recipe" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="@routeVisibilidad" asp-route-seccion="recetas" asp-route-crear="true" asp-route-productoId="@p.Id">＋ Nueva</a>
+                                                <button type="button" class="lv-action is-primary js-open-assign-recipe" data-lv-open data-product-id="@p.Id" data-product-name="@p.Nombre">Asignar receta</button>
+                                            }
+                                            else
+                                            {
+                                                <span class="lv-muted">Reactivar en Productos</span>
+                                            }
+                                        </div>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (productosVenta.Length == 0)
+                {
+                    if (Model.Visibilidad == "habilitados" && Model.TotalProductosVentaOcultos > 0)
+                    {
+                        <div class="lv-empty">
+                            <strong>No hay productos habilitados en @(esSucursalConcreta ? Model.SucursalNombre : "esta vista")</strong>
+                            <span>Hay @Model.TotalProductosVentaOcultos producto(s) oculto(s) o inactivo(s). Cambia el filtro de visibilidad para administrarlos.</span>
+                            <span><a class="recipe-secondary" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="todos" asp-route-seccion="asignar">Ver todos los productos</a></span>
+                        </div>
+                    }
+                    else
+                    {
+                        <partial name="_ListaVacia" model="@(new ListaVacia("Aún no hay productos de venta en este filtro", "Cambia el filtro de visibilidad o crea productos en Productos e inventario para asignarles una receta."))" />
+                    }
+                }
+                <partial name="_ListaVacia" model="@(new ListaVacia("No encontramos productos", "Cambia la búsqueda o el filtro seleccionado.", true))" />
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="lv" id="recipe-list-@seccion" data-lv>
+            <partial name="_ListaHerramientas" model="herramientasRecetas" />
+            @if (fichas.Length == 0)
+            {
+                <div class="lv-table-wrap">
+                    <div class="lv-empty">
+                        @if (Model.Visibilidad == "habilitados" && Model.TotalRecetasOcultas > 0)
+                        {
+                            <strong>No hay @(interna ? "subrecetas" : "recetas") habilitadas en @(esSucursalConcreta ? Model.SucursalNombre : "esta vista")</strong>
+                            <span>Hay @Model.TotalRecetasOcultas receta(s) asociada(s) a productos ocultos o inactivos. Cambia el filtro de visibilidad para consultarlas o crea una nueva.</span>
+                            <span style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                                <a class="recipe-secondary" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="todos" asp-route-seccion="@seccion">Ver todas las recetas</a>
+                                <a class="recipe-action js-edit-recipe" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="@Model.Visibilidad" asp-route-seccion="@seccion" asp-route-crear="true">＋ Nueva @(interna ? "receta de insumo" : "receta")</a>
+                            </span>
+                        }
+                        else if (Model.Visibilidad == "ocultos")
+                        {
+                            <strong>No hay @(interna ? "subrecetas" : "recetas") ocultas o inactivas</strong>
+                            <span>Todas las @(interna ? "subrecetas" : "recetas") de esta sección están disponibles en @(esSucursalConcreta ? Model.SucursalNombre : "el catálogo").</span>
+                            <span><a class="recipe-secondary" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="habilitados" asp-route-seccion="@seccion">Volver a disponibles</a></span>
+                        }
+                        else
+                        {
+                            <strong>Aún no hay @(interna ? "recetas de insumos" : "recetas de productos")</strong>
+                            <span>@(interna ? "Crea tus preparaciones internas (salsas, carnes, aderezos) para reutilizarlas en varios platillos." : "Crea tu primera receta con nombre y código, agrega sus ingredientes y luego asígnala a tus productos.")</span>
+                            <span><a class="recipe-action js-edit-recipe" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="@Model.Visibilidad" asp-route-seccion="@seccion" asp-route-crear="true">＋ Crear primera @(interna ? "receta de insumo" : "receta")</a></span>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="lv-table-wrap">
+                    <table class="lv-table admin-module-table rc-table" aria-label="Listado de @(interna ? "recetas de insumos" : "recetas de productos")">
+                        <thead>
+                            <tr>
+                                <th>@(interna ? "Receta de insumo" : "Receta")</th>
+                                @if (interna)
+                                {
+                                    <th class="lv-num">Rinde</th>
+                                    <th>Usada en</th>
+                                }
+                                else
+                                {
+                                    <th>Producto asignado</th>
+                                }
+                                <th>Composición</th>
+                                <th class="lv-num">Costo est.</th>
+                                <th>Estado</th>
+                                <th class="lv-actions"><span class="visually-hidden">Acciones</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in fichas)
+                            {
+                                var displayName = string.IsNullOrWhiteSpace(r.Nombre) ? r.Producto : r.Nombre;
+                                var isAssigned = !string.IsNullOrWhiteSpace(r.ProductoId);
+                                var prodVinculado = isAssigned && productosById.TryGetValue(r.ProductoId, out var pv) ? pv : null;
+                                var recetaHabilitada = Model.RecetasHabilitadasIds.Contains(r.Id);
+                                var usosCount = interna && isAssigned ? usosSubreceta[r.ProductoId].Count() : 0;
+                                var directIngs = r.Ingredientes.Where(i => i.ModalidadConsumo != RecetaReglas.ModalidadSubrecetaMomento).ToArray();
+                                var elaboratedIngs = directIngs.Where(i => recetaPorProducto.ContainsKey(i.ProductoId)).ToArray();
+                                var subIngs = r.Ingredientes.Where(i => i.ModalidadConsumo == RecetaReglas.ModalidadSubrecetaMomento).ToArray();
+                                var nombresComponentes = r.Ingredientes.Select(i => i.Nombre).ToArray();
+                                var resumenComponentes = string.Join(", ", nombresComponentes.Take(3)) + (nombresComponentes.Length > 3 ? $" y {nombresComponentes.Length - 3} más" : "");
+                                var searchHaystack = $"{r.Codigo} {displayName} {r.Producto} {string.Join(" ", nombresComponentes)}";
+                                <tr data-lv-row tabindex="0" class="@(!r.Activa || !recetaHabilitada ? "is-inactive" : "")"
+                                    data-recipe-id="@r.Id"
+                                    data-search="@searchHaystack"
+                                    data-active="@(r.Activa ? "true" : "false")"
+                                    data-assigned="@(isAssigned ? "true" : "false")"
+                                    data-used="@(usosCount > 0 ? "true" : "false")">
+                                    <td><span class="lv-chip @(interna ? "is-alt" : "")">@(string.IsNullOrWhiteSpace(r.Codigo) ? (interna ? "SUB" : "REC") : r.Codigo)</span> <strong class="rc-inline-name">@displayName</strong>@if (!string.IsNullOrWhiteSpace(r.Preparacion)) { <small class="rc-prep-line">@r.Preparacion</small> }</td>
+                                    @if (interna)
+                                    {
+                                        <td class="lv-num">@r.Rendimiento.ToString("0.###") <small>@r.Unidad</small></td>
+                                        <td>
+                                            @(usosCount == 0 ? "Sin usar" : $"{usosCount} receta(s)")
+                                            @if (!recetaHabilitada) { <small class="lv-status is-warn">@(prodVinculado is not null && !prodVinculado.Activo ? "Insumo inactivo" : "Solo en productos ocultos")</small> }
+                                        </td>
+                                    }
+                                    else if (isAssigned)
+                                    {
+                                        <td>
+                                            <strong>@r.Producto</strong>
+                                            @if (!recetaHabilitada && prodVinculado is not null) { <small class="lv-status is-warn">@MotivoOcultoProducto(prodVinculado)</small> }
+                                        </td>
+                                    }
+                                    else
+                                    {
+                                        <td><span class="lv-status is-neutral">Sin asignar</span></td>
+                                    }
+                                    @{ var optCount = r.Ingredientes.Count(i => i.EsOpcional); }
+                                    <td class="rc-comp-cell">
+                                        @($"{directIngs.Length} insumo(s)")@(!interna && elaboratedIngs.Length > 0 ? $" ({elaboratedIngs.Length} elaborado(s))" : "")@(!interna && subIngs.Length > 0 ? $" · {subIngs.Length} al momento" : "")@(!interna && optCount > 0 ? $" · {optCount} opcional(es)" : "")
+                                        @if (!interna)
+                                        {
+                                            <span class="rc-mode-chip @(r.ModoConsumo == "produccion" ? "is-batch" : "")">@(r.ModoConsumo == "produccion" ? "Preparación anticipada" : "Al momento")</span>
+                                        }
+                                        <small>@(r.Ingredientes.Count == 0 ? "Sin ingredientes registrados" : resumenComponentes)</small>
+                                    </td>
+                                    <td class="lv-num">Q @((interna ? costoLoteDe(r) : costoDe(r)).ToString("N2"))</td>
+                                    <td><span class="lv-status @(r.Activa ? "" : "is-warn")">@(r.Activa ? "Activa" : "Borrador")</span></td>
+                                    <td class="lv-actions">
+                                        <div class="lv-actions-group">
+                                            @if (r.Activa && isAssigned && (interna || r.ModoConsumo == "produccion"))
+                                            {
+                                                <a class="lv-action" asp-action="Produccion" asp-route-sucursalId="@Model.SucursalId" asp-route-nueva="true" asp-route-recetaId="@r.Id" title="Abrir una nueva orden de producción">Preparar</a>
+                                            }
+                                            @if (!interna)
+                                            {
+                                                <button type="button" class="lv-action js-open-assign-product" data-recipe-id="@r.Id" data-duplicate="false" title="@(isAssigned ? "Cambiar el producto de venta" : "Asignar a un producto de venta")">@(isAssigned ? "Cambiar" : "Asignar")</button>
+                                                @if (isAssigned)
+                                                {
+                                                    <button type="button" class="lv-action js-open-assign-product" data-recipe-id="@r.Id" data-duplicate="true" title="Crear una copia de esta receta para otro producto">Duplicar</button>
+                                                }
+                                            }
+                                            <a class="lv-action is-primary js-edit-recipe" data-lv-open asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-route-visibilidad="@routeVisibilidad" asp-route-editar="@r.Id" asp-route-seccion="@seccion">Abrir</a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <partial name="_ListaVacia" model="@(new ListaVacia("No hay coincidencias", "Cambia la búsqueda o el filtro seleccionado.", true))" />
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<!-- Modal: Asignar producto a una receta -->
+<dialog class="rc-dialog" id="assign-product-modal" aria-labelledby="assign-product-title">
+    <section class="rc-dialog-card">
+        <header class="rc-dialog-head">
+            <div>
+                <p class="recipe-eyebrow">ASIGNACIÓN DE RECETA</p>
+                <h2 id="assign-product-title">Asignar receta a producto</h2>
+                <p id="assign-product-subtitle">Busca el producto de venta al que deseas vincular esta receta.</p>
+            </div>
+            <button type="button" class="recipe-icon-button js-close-assign-product" aria-label="Cerrar">×</button>
+        </header>
+        <div id="assign-product-mode-note" class="rc-info-banner" hidden></div>
+        <label class="product-picker-search">
+            Buscar producto de venta
+            <input type="search" id="assign-modal-product-search" placeholder="Nombre, código o categoría…" autocomplete="off" />
+        </label>
+        <div class="rc-picker-list" id="assign-modal-product-list"></div>
+        <p id="assign-modal-product-empty" class="rc-empty-state" hidden>No hay productos disponibles que coincidan.</p>
+        <form asp-action="Asignar" method="post" id="assign-product-submit-form" hidden>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+            <input type="hidden" name="Visibilidad" value="@Model.Visibilidad" />
+            <input type="hidden" name="RecetaId" id="assign-form-recipe-id" />
+            <input type="hidden" name="ProductoId" id="assign-form-product-id" />
+            <input type="hidden" name="DuplicarSiAsignada" id="assign-form-duplicate" value="false" />
+            <input type="hidden" name="RecetaAnteriorId" id="assign-form-previous" value="" />
+            <input type="hidden" name="Seccion" value="@seccion" />
+        </form>
+    </section>
+</dialog>
+
+<!-- Modal: Asignar una receta existente a un producto (desde la pestaña Asignar) -->
+<dialog class="rc-dialog" id="assign-recipe-modal" aria-labelledby="assign-recipe-title">
+    <section class="rc-dialog-card">
+        <header class="rc-dialog-head">
+            <div>
+                <p class="recipe-eyebrow">SELECCIONAR RECETA</p>
+                <h2 id="assign-recipe-title">Asignar receta al producto</h2>
+                <p id="assign-recipe-subtitle">Busca una receta por nombre o código para vincularla.</p>
+            </div>
+            <button type="button" class="recipe-icon-button js-close-assign-recipe" aria-label="Cerrar">×</button>
+        </header>
+        <label class="product-picker-search">
+            Buscar receta por nombre o código
+            <input type="search" id="assign-modal-recipe-search" placeholder="Ej. REC-001, Hamburguesa…" autocomplete="off" />
+        </label>
+        <div class="rc-picker-list" id="assign-modal-recipe-list"></div>
+        <p id="assign-modal-recipe-empty" class="rc-empty-state" hidden>No hay recetas que coincidan con tu búsqueda.</p>
+    </section>
+</dialog>
+
+@if (Model.MostrarEditor)
+{
+    <dialog class="recipe-modal rc-editor-dialog" id="recipe-modal">
+        <section class="recipe-card recipe-editor">
+            <div class="recipe-editor-heading">
+                <div>
+                    <p class="recipe-eyebrow">@(esEditorSubreceta ? "RECETA DE INSUMO · PREPARACIÓN INTERNA" : "RECETA DE PRODUCTO · COMPOSICIÓN")</p>
+                    <h2 id="recipe-modal-title">@(editando ? (string.IsNullOrWhiteSpace(form.NombreReceta) ? $"Receta {form.CodigoReceta}" : form.NombreReceta) : $"Nueva {tipoEditor}")</h2>
+                    <p>@(editando ? "Revisa y modifica la información. Los cambios se aplican solo al pulsar Guardar." : esEditorSubreceta ? "Define nombre, código, unidad y los ingredientes base (materia prima) de esta preparación reutilizable." : "Identifica la receta con nombre y código, arma sus insumos y subrecetas, y opcionalmente asígnala ahora o después a un producto.")</p>
+                </div>
+                <button type="button" class="recipe-icon-button js-close-modal" aria-label="Cerrar sin guardar">×</button>
+            </div>
+
+            <form asp-action="Guardar" method="post" id="recipe-form">
+                <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                <input type="hidden" name="visibilidad" value="@Model.Visibilidad" />
+                <input type="hidden" name="Id" value="@form.Id" />
+                <input type="hidden" name="EsSubreceta" value="@(esEditorSubreceta ? "true" : "false")" />
+                <div asp-validation-summary="All" class="recipe-validation" role="alert"></div>
+
+                @if (editando && todasRecetas.FirstOrDefault(x => x.Id == form.Id) is { } recetaActual)
+                {
+                    var usosActual = esEditorSubreceta && !string.IsNullOrWhiteSpace(recetaActual.ProductoId) ? usosSubreceta[recetaActual.ProductoId].ToArray() : [];
+                    <dl class="rc-editor-facts" aria-label="Resumen de la receta">
+                        <div><dt>Código</dt><dd><span class="lv-chip @(esEditorSubreceta ? "is-alt" : "")">@(string.IsNullOrWhiteSpace(recetaActual.Codigo) ? "—" : recetaActual.Codigo)</span></dd></div>
+                        <div><dt>Estado</dt><dd><span class="lv-status @(recetaActual.Activa ? "" : "is-warn")">@(recetaActual.Activa ? "Activa" : "Borrador")</span> <small>v@(recetaActual.Version)</small></dd></div>
+                        <div><dt>Costo estimado</dt><dd>Q @((esEditorSubreceta ? costoLoteDe(recetaActual) : costoDe(recetaActual)).ToString("N2"))@if (esEditorSubreceta) { <small> por @recetaActual.Rendimiento.ToString("0.###") @recetaActual.Unidad (Q @costoDe(recetaActual).ToString("N2") / @recetaActual.Unidad)</small> }</dd></div>
+                        @if (esEditorSubreceta)
+                        {
+                            <div><dt>Usada en</dt><dd>@(usosActual.Length == 0 ? "Ninguna receta" : string.Join(", ", usosActual.Select(u => string.IsNullOrWhiteSpace(u.Receta.Nombre) ? u.Receta.Producto : u.Receta.Nombre)))</dd></div>
+                        }
+                        else
+                        {
+                            <div><dt>Producto de venta</dt><dd>@(productoActual is null ? "Sin asignar" : $"{productoActual.Nombre} · Q {productoActual.PrecioVenta:N2}")</dd></div>
+                        }
+                    </dl>
+                }
+
+                <div class="rc-editor-block">
+                    <h3>1. Identificación</h3>
+                    <div class="rc-editor-grid">
+                        @if (esEditorSubreceta)
+                        {
+                            @if (editando) { <input type="hidden" name="ProductoId" value="@form.ProductoId" /> }
+                            <label class="rc-span-2">
+                                <span>Nombre de la receta de insumo *</span>
+                                <input type="text" name="NombreSubreceta" value="@form.NombreSubreceta" maxlength="160" required placeholder="Ej. CARNE DE HAMBURGUESA, SALSA ESPECIAL" />
+                            </label>
+                            <label>
+                                <span>Código <small>Opcional</small></span>
+                                <input type="text" name="CodigoReceta" value="@form.CodigoReceta" maxlength="40" placeholder="Automático (SUB-001)" />
+                            </label>
+                            <label>
+                                <span>Unidad de medida *</span>
+                                @if (editando)
+                                {
+                                    <input value="@productoActual?.Unidad" readonly title="Las recetas que usan esta preparación comparten esta unidad." />
+                                }
+                                else
+                                {
+                                    <input name="UnidadSubreceta" value="@form.UnidadSubreceta" maxlength="40" placeholder="Ej. porción, g, ml, litro" required />
+                                }
+                            </label>
+                            <label>
+                                <span>Rendimiento *</span>
+                                <input name="Rendimiento" type="number" min="0.001" step="0.001" required value="@form.Rendimiento.ToString(CultureInfo.InvariantCulture)" />
+                            </label>
+                            <label class="rc-span-2">
+                                <span>Modo de preparación *</span>
+                                <select name="ModoConsumo">
+                                    <option value="venta" selected="@(form.ModoConsumo != "produccion")">Preparación al momento · Calcula disponibilidad y descuenta ingredientes/subrecetas al vender</option>
+                                    <option value="produccion" selected="@(form.ModoConsumo == "produccion")">Preparación anticipada · Se prepara por lotes en Producción y el POS descuenta existencias producidas</option>
+                                </select>
+                            </label>
+                        }
+                        else
+                        {
+                            <label class="rc-span-2">
+                                <span>Nombre de la receta <small>Opcional si ingresas código</small></span>
+                                <input type="text" id="editor-recipe-name" name="NombreReceta" value="@form.NombreReceta" maxlength="160" placeholder="Ej. HAMBURGUESA CLÁSICA, TACOS AL PASTOR" />
+                            </label>
+                            <label>
+                                <span>Código <small>Opcional · automático</small></span>
+                                <input type="text" name="CodigoReceta" value="@form.CodigoReceta" maxlength="40" placeholder="Automático (REC-001)" />
+                            </label>
+                            <label>
+                                <span>Rendimiento *</span>
+                                <input name="Rendimiento" type="number" min="0.001" step="0.001" required value="@form.Rendimiento.ToString(CultureInfo.InvariantCulture)" />
+                            </label>
+                            <label class="rc-span-2">
+                                <span>Modo de preparación *</span>
+                                <select name="ModoConsumo">
+                                    <option value="venta" selected="@(form.ModoConsumo != "produccion")">Preparación al momento · Calcula disponibilidad y descuenta ingredientes/subrecetas al vender</option>
+                                    <option value="produccion" selected="@(form.ModoConsumo == "produccion")">Preparación anticipada · Se prepara por lotes en Producción y el POS descuenta existencias producidas</option>
+                                </select>
+                            </label>
+                            <div class="rc-span-2 rc-product-assign-field">
+                                <label><span>Asignar a producto de venta <small>Opcional · puedes asignarlo después</small></span></label>
+                                <div class="rc-assigned-picker-row">
+                                    <input id="recipe-product-display" value="@(productoActual is null ? "" : $"{productoActual.Nombre} · {productoActual.Unidad}")" placeholder="Sin producto asignado todavía (se puede asignar después)" readonly />
+                                    <input id="recipe-product-id" name="ProductoId" type="hidden" value="@form.ProductoId" />
+                                    <button class="recipe-secondary" type="button" id="open-product-picker">Buscar producto</button>
+                                    <button class="rc-btn-ghost" type="button" id="clear-product-picker" @(productoActual is null ? "hidden" : "")>Quitar</button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="rc-editor-block">
+                    <div class="rc-block-head">
+                        <div>
+                            <h3>@(esEditorSubreceta ? "2. Insumos base (Materia prima)" : "2. Insumos (Materia prima e insumos elaborados)")</h3>
+                            <p>@(esEditorSubreceta ? "Agrega los insumos y productos directos que lleva esta preparación interna. Sus fichas de inventario se conservan." : "Agrega materia prima o insumos previamente elaborados con receta propia (ej. tortita de carne). Al vender, descuenta directamente su existencia del inventario sin volver a descontar sus ingredientes.")</p>
+                        </div>
+                        <button type="button" class="rc-btn-ghost" id="toggle-quick-insumo">＋ Nuevo insumo rápido</button>
+                    </div>
+
+                    @if (!esEditorSubreceta)
+                    {
+                        <div class="rc-live-combobox">
+                            <label for="combo-search"><strong>Productos del combo</strong></label>
+                            <small>Usa un producto existente sin cobrarlo aparte. Elige Preparación al momento y vincula la receta al combo.</small>
+                            <input type="search" id="combo-search" placeholder="Buscar producto, presentación o código…" autocomplete="off" />
+                            <select id="combo-product" data-native-select aria-label="Producto del catálogo" style="width:100%">
+                                <option value="">Selecciona un producto</option>
+                                @foreach (var p in productosVentaAsignables.Where(p => p.Id != form.ProductoId))
+                                {
+                                    var bloqueado = p.Tipo == "Transformado" && recetaPorProducto.GetValueOrDefault(p.Id)?.Activa != true;
+                                    <option value="@p.Id" disabled="@bloqueado">@p.GrupoNombre @p.Nombre @p.PresentacionNombre · @p.Unidad @p.Codigo @(bloqueado ? "· Requiere activar receta" : "")</option>
+                                }
+                            </select>
+                            <button type="button" class="recipe-secondary" id="combo-add">+ Agregar producto al combo</button>
+                            <small id="combo-message" role="status"></small>
+                            <template id="combo-route">
+                                <label>Destino del combo
+                                    <select data-native-select data-combo-route class="rc-opt-select">
+                                        <option value="auto">Según producto</option>
+                                        <option value="directo">Entrega directa</option>
+                                        @foreach (var area in Model.AreasCombo)
+                                        {
+                                            <option value="@area.Key">@area.Value</option>
+                                        }
+                                    </select>
+                                </label>
+                            </template>
+                        </div>
+                    }
+                    <div class="rc-quick-inline" id="quick-insumo-panel" hidden>
+                        <input type="text" id="quick-insumo-name" maxlength="160" placeholder="Nombre del insumo (ej. PAN DE HAMBURGUESA)" />
+                        <select id="quick-insumo-unit">
+                            <option>Unidad</option><option>g</option><option>ml</option><option>Libra</option><option>Kilogramo</option><option>Litro</option><option>oz</option><option>porción</option><option>cucharada</option><option>pizca</option>
+                        </select>
+                        <button type="button" class="recipe-secondary" id="quick-insumo-save">Crear y añadir</button>
+                        <span id="quick-insumo-msg" role="status"></span>
+                    </div>
+
+                    <div class="rc-live-combobox">
+                        <input type="search" id="ingredient-live-search" placeholder="@(esEditorSubreceta ? "Buscar insumo base por nombre o código para añadir…" : "Buscar insumo base o insumo elaborado por nombre o código…")" autocomplete="off" />
+                        <div class="rc-combobox-dropdown" id="ingredient-live-results" hidden></div>
+                    </div>
+
+                    <div class="rc-selected-rows" id="ingredient-list">
+                        @for (var i = 0; i < form.Ingredientes.Count; i++)
+                        {
+                            var fila = form.Ingredientes[i];
+                            var pObj = productosById.TryGetValue(fila.ProductoId, out var po) ? po : null;
+                            var recPropia = !esEditorSubreceta && recetaPorProducto.TryGetValue(fila.ProductoId, out var rp) ? rp : null;
+                            <div class="rc-selected-row @(esEditorSubreceta ? "" : "has-opt")" data-component-id="@fila.ProductoId" data-destino="@fila.DestinoCombo" data-elaborado="@(recPropia is not null ? "true" : "false")">
+                                <input type="hidden" name="Ingredientes[@i].ProductoId" value="@fila.ProductoId" />
+                                <div class="rc-selected-meta">
+                                    @if (recPropia is not null)
+                                    {
+                                        <span class="rc-code-chip">@(string.IsNullOrWhiteSpace(recPropia.Codigo) ? "ELAB" : recPropia.Codigo)</span>
+                                    }
+                                    <strong>@(pObj?.Nombre ?? fila.ProductoId)</strong>
+                                    @if (!string.IsNullOrEmpty(fila.DestinoCombo))
+                                    {
+                                        <small>Producto del combo · @pObj?.PresentacionNombre @pObj?.Unidad</small>
+                                    }
+                                    else
+                                    {
+                                    <small>@(recPropia is not null ? $"Insumo elaborado · Descuenta existencia propia · {pObj?.Unidad ?? "UNIDAD"}" : $"Insumo base · {pObj?.Unidad ?? "UNIDAD"}")</small>
+                                    }
+                                </div>
+                                <label class="rc-qty-label">
+                                    <span>Cantidad</span>
+                                    <input name="Ingredientes[@i].Cantidad" type="number" min="0.001" step="0.001" required value="@fila.Cantidad.ToString(CultureInfo.InvariantCulture)" />
+                                </label>
+                                @if (!esEditorSubreceta)
+                                {
+                                    <label class="rc-opt-label">
+                                        <span>En POS</span>
+                                        <select name="Ingredientes[@i].EsOpcional" data-field="opcional" class="rc-opt-select @(fila.EsOpcional ? "is-optional" : "is-required")" aria-label="Personalización en POS">
+                                            <option value="false" selected="@(!fila.EsOpcional)">Obligatorio</option>
+                                            <option value="true" selected="@fila.EsOpcional">Opcional</option>
+                                        </select>
+                                    </label>
+                                }
+                                <button type="button" class="recipe-remove" aria-label="Quitar ingrediente">×</button>
+                            </div>
+                        }
+                    </div>
+                    <p class="rc-list-empty-hint" id="ingredient-empty-hint" @(form.Ingredientes.Count > 0 ? "hidden" : "")>@(esEditorSubreceta ? "Aún no has agregado insumos base. Búscalos arriba para añadirlos." : "Aún no has agregado insumos base ni insumos elaborados. Búscalos arriba para añadirlos.")</p>
+                </div>
+
+                @if (!esEditorSubreceta)
+                {
+                    <div class="rc-editor-block rc-editor-sub-block">
+                        <div class="rc-block-head">
+                            <div>
+                                <h3>3. Subrecetas de preparación al momento</h3>
+                                <p>Agrega subrecetas que se preparan al instante. Al vender, el sistema descuenta automáticamente las cantidades de sus ingredientes base según el rendimiento (sin descontar existencia de la subreceta).</p>
+                            </div>
+                        </div>
+
+                        <div class="rc-live-combobox">
+                            <input type="search" id="subrecipe-live-search" placeholder="Buscar subreceta para descontar ingredientes al momento (ej. SUB-001)…" autocomplete="off" />
+                            <div class="rc-combobox-dropdown" id="subrecipe-live-results" hidden></div>
+                        </div>
+
+                        <div class="rc-selected-rows" id="subrecipe-list">
+                            @for (var i = 0; i < form.Subrecetas.Count; i++)
+                            {
+                                var fila = form.Subrecetas[i];
+                                var subObj = subrecetasByProdId.TryGetValue(fila.ProductoId, out var so) ? so : null;
+                                var pObj = productosById.TryGetValue(fila.ProductoId, out var po) ? po : null;
+                                var subPreview = subObj is not null
+                                    ? string.Join(" · ", subObj.Ingredientes.Select(si => $"{si.Cantidad:0.###} {si.Unidad} {si.Nombre}"))
+                                    : "";
+                                <div class="rc-selected-row is-sub has-opt" data-component-id="@fila.ProductoId">
+                                    <input type="hidden" name="Subrecetas[@i].ProductoId" value="@fila.ProductoId" />
+                                    <div class="rc-selected-meta">
+                                        <span class="rc-code-chip is-sub">@(subObj?.Codigo ?? "SUB")</span>
+                                        <strong>@(subObj is not null && !string.IsNullOrWhiteSpace(subObj.Nombre) ? subObj.Nombre : (pObj?.Nombre ?? fila.ProductoId))</strong>
+                                        <small>Subreceta al momento · Descuenta ingredientes · @(pObj?.Unidad ?? subObj?.Unidad ?? "UNIDAD")</small>
+                                        @if (!string.IsNullOrWhiteSpace(subPreview))
+                                        { <small class="rc-sub-preview">Ingredientes a descontar: @subPreview</small> }
+                                    </div>
+                                    <label class="rc-qty-label">
+                                        <span>Cantidad</span>
+                                        <input name="Subrecetas[@i].Cantidad" type="number" min="0.001" step="0.001" required value="@fila.Cantidad.ToString(CultureInfo.InvariantCulture)" />
+                                    </label>
+                                    <label class="rc-opt-label">
+                                        <span>En POS</span>
+                                        <select name="Subrecetas[@i].EsOpcional" data-field="opcional" class="rc-opt-select @(fila.EsOpcional ? "is-optional" : "is-required")" aria-label="Personalización en POS">
+                                            <option value="false" selected="@(!fila.EsOpcional)">Obligatorio</option>
+                                            <option value="true" selected="@fila.EsOpcional">Opcional</option>
+                                        </select>
+                                    </label>
+                                    <button type="button" class="recipe-remove" aria-label="Quitar receta de insumo">×</button>
+                                </div>
+                            }
+                        </div>
+                        <p class="rc-list-empty-hint" id="subrecipe-empty-hint" @(form.Subrecetas.Count > 0 ? "hidden" : "")>Opcional: agrega preparaciones internas que formen parte de este platillo.</p>
+                    </div>
+                }
+
+                <div class="rc-editor-block">
+                    <h3>@(esEditorSubreceta ? "3" : "4"). Instrucciones de preparación</h3>
+                    <textarea name="Preparacion" rows="3" maxlength="4000" placeholder="Pasos de preparación para cocina…">@form.Preparacion</textarea>
+                </div>
+
+                @if (!esEditorSubreceta && User.IsInRole("superadmin"))
+                {
+                    <div class="rc-editor-block">
+                        <h3>5. Complemento elegido en caja</h3>
+                        @if (productoActual is null)
+                        {
+                            <p>Asigna la receta a un producto, guárdala y vuelve a abrirla para seleccionar las opciones en caja.</p>
+                        }
+                        else
+                        {
+                            <p>Marca los snacks del inventario. La cajera escogerá uno por unidad vendida. El POS descontará la receta base y el snack elegido.</p>
+                            <p>Deja los snacks elegibles fuera de los ingredientes fijos de esta receta.</p>
+                            <p id="recipe-complement-reassign" hidden>Guarda y vuelve a abrir la receta para configurar las opciones del nuevo producto.</p>
+                            <fieldset id="recipe-complement-options" aria-label="Productos que podrá elegir la cajera">
+                                <input type="hidden" name="ProductoOpcionesId" value="@form.ProductoId" />
+                                <label for="recipe-complement-search">Buscar producto directo</label>
+                                <input id="recipe-complement-search" type="search" placeholder="Ej. Doritos, Takis o Fritos" />
+                                <div class="rc-form-grid">
+                                    @foreach (var opcion in Model.Complementos)
+                                    {
+                                        <label class="rc-active-toggle" data-recipe-complement>
+                                            <input type="checkbox" name="ComplementosIds" value="@opcion.Id" checked="@form.ComplementosIds.Contains(opcion.Id)" />
+                                            <span>@opcion.Nombre · @opcion.Unidad @(!opcion.Disponible ? " · No disponible. Desmarca esta opción." : "")</span>
+                                        </label>
+                                    }
+                                </div>
+                                <p id="recipe-complement-empty" hidden="@(Model.Complementos.Count > 0)">No hay productos directos que coincidan.</p>
+                            </fieldset>
+                        }
+                    </div>
+                }
+
+                <div class="rc-editor-footer lv-dialog-foot">
+                    <div class="rc-editor-footer-info">
+                        <label class="rc-active-toggle">
+                            <input type="checkbox" name="Activa" value="true" @(form.Activa ? "checked" : "") />
+                            <span>Receta activa <small>Sin marcar se guarda como borrador y no descuenta inventario.</small></span>
+                        </label>
+                        <span class="rc-editor-summary" id="editor-live-summary"></span>
+                    </div>
+                    <div class="recipe-form-actions">
+                        <button class="lv-btn js-cancel-recipe" type="button">Cancelar</button>
+                        <button class="lv-btn is-primary" type="submit">Guardar</button>
+                    </div>
+                </div>
+                <input type="hidden" name="Activa" value="false" />
+            </form>
+        </section>
+    </dialog>
+
+    @if (!esEditorSubreceta)
+    {
+        <dialog class="product-picker-modal" id="product-picker-modal">
+            <section class="product-picker-card">
+                <header>
+                    <div>
+                        <p class="recipe-eyebrow">PRODUCTO DE VENTA</p>
+                        <h2>Seleccionar producto para asignar</h2>
+                        <p>Busca un producto sin receta o crea uno rápido para completar precio e inventario después.</p>
+                    </div>
+                    <button type="button" class="recipe-icon-button" id="close-product-picker" aria-label="Cerrar">×</button>
+                </header>
+                <label class="product-picker-search">
+                    Buscar productos
+                    <input type="search" id="product-picker-search" placeholder="Nombre, código o categoría…" autocomplete="off" />
+                </label>
+                <div class="product-picker-list" id="product-picker-list">
+                    @foreach (var p in productosVentaAsignables.Where(p => !recetaPorProducto.ContainsKey(p.Id) || p.Id == form.ProductoId))
+                    {
+                        <button type="button" class="product-picker-item" data-product-id="@p.Id" data-product-name="@p.Nombre" data-product-unit="@p.Unidad">
+                            <strong>@p.Nombre</strong>
+                            <span>@p.Unidad @(string.IsNullOrWhiteSpace(p.Categoria) ? "" : $"· {p.Categoria}") · Q @p.PrecioVenta.ToString("N2")</span>
+                        </button>
+                    }
+                </div>
+                <p id="product-picker-empty" hidden>No hay productos disponibles que coincidan.</p>
+                <form class="quick-product-form" id="quick-product-form" action="@Url.Action("CrearProductoRapido")" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Tipo" value="NoTransformado" />
+                    <div><h3>Agregar producto de venta rápido</h3><p>Se crea sin precio ni inventario para que lo completes en Productos e inventario.</p></div>
+                    <label>Nombre<input name="Nombre" maxlength="160" required placeholder="Ej. HAMBURGUESA CLÁSICA" /></label>
+                    <label>Unidad<select name="Unidad"><option>Unidad</option><option>porción</option><option>Litro</option><option>g</option><option>ml</option></select></label>
+                    <button class="recipe-secondary" type="submit">＋ Agregar y seleccionar</button>
+                    <p class="quick-product-feedback" id="quick-product-feedback" role="status"></p>
+                </form>
+            </section>
+        </dialog>
+    }
+}
+
+<form id="recipes-quick-token" hidden>@Html.AntiForgeryToken()</form>
+<script id="recipes-workspace-data" type="application/json">@Html.Raw(workspaceJson)</script>
+
+<link rel="preload" as="script" id="recipes-editor-src" href="~/recetas-editor.js" asp-append-version="true" />
+
+@section Scripts {
+    <script src="~/recetas-lista.js" asp-append-version="true" defer></script>
+    @if (Model.MostrarEditor)
+    {
+        <script src="~/recetas-editor.js" asp-append-version="true" defer></script>
+    }
+}

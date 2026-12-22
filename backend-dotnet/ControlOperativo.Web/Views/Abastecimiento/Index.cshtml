@@ -1,0 +1,924 @@
+@using System.Globalization
+@using System.Text.Json
+@model ControlOperativo.Web.Models.AbastecimientoSucursalViewModel
+@{
+    var posBodega = ViewData["BodegaPos"] is true;
+    if (posBodega) { Layout = "_PedidosPos"; }
+    var pedidosBase = posBodega ? "/pos/bodega" : "/inventario/abastecimiento";
+    var esEdicionPedido = Model.PedidoAEditar is not null;
+    ViewData["Title"] = esEdicionPedido ? $"Editar pedido {Model.PedidoAEditar!.Pedido.Folio}" : "Abastecimiento de sucursal";
+    ViewData["TopbarEyebrow"] = esEdicionPedido ? "BODEGA CENTRAL · EDITAR ORDEN DE PEDIDO" : "BODEGA CENTRAL · ABASTECIMIENTO";
+    ViewData["TopbarTitle"] = esEdicionPedido ? $"Editar pedido {Model.PedidoAEditar!.Pedido.Folio} · {Model.SucursalNombre}" : $"Abastecimiento · {Model.SucursalNombre}";
+    ViewData["CompactContentCard"] = true;
+    var gt = CultureInfo.GetCultureInfo("es-GT");
+    DateTime Guatemala(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).AddHours(-6);
+
+    var esSucursalConcreta = !string.IsNullOrWhiteSpace(Model.SucursalId) && Model.SucursalId != "all";
+    var alertasPorProducto = Model.AlertasStock
+        .GroupBy(a => a.ProductoId, StringComparer.Ordinal)
+        .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+    var productosActivosCatalogo = Model.CatalogoProductos.Where(p => p.Activo).ToArray();
+    var catalogItems = productosActivosCatalogo.Select(p =>
+    {
+        var alerta = alertasPorProducto.GetValueOrDefault(p.Id);
+        var stockMin = esSucursalConcreta
+            ? (alerta?.Minimo ?? (p.Tipo == "Transformado" ? 0m : p.StockMinimo))
+            : 0m;
+        var bajoStock = esSucursalConcreta && p.Tipo != "Transformado" && stockMin > 0m && p.Existencia <= stockMin;
+        var sugerido = bajoStock ? Math.Max(1m, Math.Ceiling(stockMin - p.Existencia)) : 1m;
+        var presentacion = !string.IsNullOrWhiteSpace(p.PresentacionNombre)
+            ? p.PresentacionNombre.Trim().ToUpperInvariant()
+            : (string.IsNullOrWhiteSpace(p.Unidad) ? "UNIDAD" : p.Unidad.Trim()).ToUpperInvariant();
+        return new
+        {
+            id = p.Id,
+            nombre = p.Nombre,
+            codigo = p.Codigo ?? "",
+            codigoBarras = p.CodigoBarras ?? "",
+            unidad = p.Unidad,
+            presentacion,
+            categoria = p.Categoria ?? "",
+            tipo = p.Tipo,
+            existencia = p.Existencia,
+            stockMinimo = stockMin,
+            bajoStock,
+            sugerido,
+            costoUnitario = p.CostoUnitario
+        };
+    }).ToArray();
+    var catalogJson = JsonSerializer.Serialize(catalogItems);
+    var bajoStockCount = catalogItems.Count(x => x.bajoStock);
+    var categoriasPedido = catalogItems
+        .Select(x => x.categoria.Trim())
+        .Where(c => c.Length > 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(c => c, StringComparer.CurrentCultureIgnoreCase)
+        .ToArray();
+    var pedidoFuente = Model.PedidoAEditar ?? Model.PedidoARepetir;
+    var preloadJson = pedidoFuente is null
+        ? "[]"
+        : JsonSerializer.Serialize(pedidoFuente.Items.Select(i => new
+        {
+            id = i.ProductoId,
+            nombre = i.Producto,
+            codigo = i.Codigo ?? "",
+            unidad = i.Unidad,
+            presentacion = !string.IsNullOrWhiteSpace(i.PresentacionNombre)
+                ? i.PresentacionNombre.Trim().ToUpperInvariant()
+                : (string.IsNullOrWhiteSpace(i.Unidad) ? "UNIDAD" : i.Unidad.Trim()).ToUpperInvariant(),
+            qty = i.CantidadSolicitada,
+            packQty = i.CantidadPresentacion,
+            packFactor = i.FactorConversion,
+            packName = i.PresentacionNombre,
+            costoUnitario = i.CostoUnitario
+        }));
+    var puedeCrearPedido = posBodega ? User.PuedeAcceder("pedidos-pos", esEdicionPedido ? "editar" : "crear") : User.IsInRole("superadmin") || User.IsInRole("admin") || User.IsInRole("abastecimiento");
+
+    var pendientesRecibir = Model.TrasladosEntrantes.Count(t => t.TienePendienteRecepcion && t.Estado != "RecibidoConDiferencia");
+    var pedidosActivos = Model.Pedidos.Count(p => p.Estado is "Solicitado" or "EnRevision" or "Aprobado" or "Preparando" or "AtendidoParcial" or "PendienteConciliacion");
+    var enviosEnTransito = Model.TrasladosSalientes.Count(t => t.TienePendienteRecepcion);
+    var esOperadorSucursal = User.IsInRole("admin") || User.IsInRole("abastecimiento");
+    var vistaQuery = (Context.Request.Query["vista"].ToString() ?? "").Trim().ToLowerInvariant();
+    var historialPos = posBodega && ViewData["TabPos"] as string == "historial";
+    var recepcionesVista = posBodega
+        ? (historialPos || ViewData["TabPos"] as string == "recibir" ? "entregas" : "pedidos")
+        : vistaQuery == "pedidos" ? "pedidos" : "entregas";
+    var enviosVista = vistaQuery == "historial" ? "historial" : "nuevo";
+
+    string EstadoPedidoTexto(string e) => e switch
+    {
+        "Solicitado" => "Solicitado",
+        "EnRevision" => "En revisión",
+        "Aprobado" => "Aprobado",
+        "Preparando" => "Preparando",
+        "AtendidoParcial" => "Atendido parcial",
+        "PendienteConciliacion" => "Pendiente de conciliación",
+        "AtendidoTotal" => "Atendido total",
+        "Rechazado" => "Rechazado",
+        "Cancelado" => "Cancelado",
+        _ => e
+    };
+
+    string EstadoPedidoClase(string e) => e switch
+    {
+        "AtendidoTotal" => "is-done",
+        "Aprobado" or "Preparando" or "AtendidoParcial" or "PendienteConciliacion" => "is-transit",
+        "Solicitado" or "EnRevision" => "is-warning",
+        "Rechazado" or "Cancelado" => "is-danger",
+        _ => "is-draft"
+    };
+
+    int PasoPedido(string e) => e switch
+    {
+        "Solicitado" => 1,
+        "EnRevision" or "Aprobado" => 2,
+        "Preparando" => 3,
+        "AtendidoParcial" or "PendienteConciliacion" or "AtendidoTotal" => 4,
+        _ => 0
+    };
+
+    string GrupoPedido(string e) => e switch
+    {
+        "Solicitado" or "EnRevision" or "Aprobado" or "Preparando" or "AtendidoParcial" or "PendienteConciliacion" => "activos",
+        "AtendidoTotal" => "atendidos",
+        _ => "cerrados"
+    };
+
+    string EstadoTrasladoTexto(string e) => e switch
+    {
+        "EnTransito" => "En tránsito",
+        "RecepcionParcial" => "Recepción parcial",
+        "RecibidoConDiferencia" => "Recibido con diferencia",
+        "Recibido" => "Recibido",
+        "Cancelado" => "Cancelado",
+        _ => e
+    };
+
+    string EstadoTrasladoClase(string e) => e switch
+    {
+        "Recibido" => "is-done",
+        "EnTransito" or "RecepcionParcial" => "is-transit",
+        "RecibidoConDiferencia" => "is-warning",
+        "Cancelado" => "is-danger",
+        _ => "is-draft"
+    };
+}
+<link rel="stylesheet" href="~/inventario-traslados.css" asp-append-version="true" />
+<script type="application/json" id="bc-dispatch-packs">@Html.Raw(JsonSerializer.Serialize(Model.PresentacionesDespacho))</script>
+<section class="branch-page admin-module ti-page ab-compact-page" data-transfer-page data-quick-product-url="/inventario/abastecimiento/producto-rapido" data-branch-transfer-search-url="/inventario/abastecimiento/productos-sucursal">
+    @if (Model.Sucursales.Count > 1 && !esOperadorSucursal)
+    {
+        <div class="ab-compact-branch-bar">
+            <form method="get" action="/inventario/abastecimiento" class="ti-inline-form">
+                <input type="hidden" name="tab" value="@Model.ActiveTab" />
+                <select name="sucursalId" onchange="this.form.submit()" aria-label="Filtrar sucursal">
+                    <option value="all" selected="@(Model.SucursalId == "all")">Todas las sucursales</option>
+                    @foreach (var s in Model.Sucursales) { <option value="@s.Id" selected="@(s.Id == Model.SucursalId)">@s.Nombre</option> }
+                </select>
+            </form>
+        </div>
+    }
+
+    @if (TempData["Success"] is string ok) { <div class="success-banner" role="status">@ok</div> }
+    @if (TempData["Error"] is string error) { <div class="error-banner" role="alert">@error</div> }
+    <div id="ti-quick-product-success" class="success-banner" role="status" hidden></div>
+
+    @if (Model.ActiveTab == "pedidos")
+    {
+        var fechaHoy = esEdicionPedido
+            ? Guatemala(Model.PedidoAEditar!.Pedido.CreadoAt).ToString("dd/MM/yyyy")
+            : Guatemala(DateTime.UtcNow).ToString("dd/MM/yyyy");
+        var folioPreview = esEdicionPedido
+            ? Model.PedidoAEditar!.Pedido.Folio
+            : (string.IsNullOrWhiteSpace(Model.ProximoFolioPedido) ? "PED-0001" : Model.ProximoFolioPedido);
+        var formAction = esEdicionPedido
+            ? $"{pedidosBase}/pedidos/{Uri.EscapeDataString(Model.PedidoAEditar!.Pedido.Id)}/editar"
+            : $"{pedidosBase}/pedidos/crear";
+
+        @if (esEdicionPedido)
+        {
+            <div class="ti-notice" role="status" style="max-width:960px;margin-inline:auto;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <span><strong>Editando orden @Model.PedidoAEditar!.Pedido.Folio</strong> (estado: @EstadoPedidoTexto(Model.PedidoAEditar.Pedido.Estado), aún no aprobada por Bodega central).</span>
+                <a class="secondary-link ti-small-link" href="@pedidosBase/pedidos/@Model.PedidoAEditar.Pedido.Id">Cancelar edición</a>
+            </div>
+        }
+        else if (Model.PedidoARepetir is not null)
+        {
+            <div class="ti-notice" role="status" style="max-width:960px;margin-inline:auto;width:100%;">
+                <strong>Repitiendo orden @Model.PedidoARepetir.Pedido.Folio</strong> (@Model.PedidoARepetir.Items.Count producto(s)). Ajusta las cantidades y presiona «Confirmar y Guardar Pedido».
+            </div>
+        }
+
+        <form method="post" action="@formAction" class="po-sheet-card"
+              data-pedido-form
+              data-pos-key="@(posBodega ? ViewData["ClavePos"] : null)"
+              data-operation="@Model.OperacionId"
+              data-pos-source="@(pedidoFuente?.Pedido.Id)"
+              data-catalog="@catalogJson"
+              data-preload-items="@preloadJson"
+              data-branch-scoped="@(esSucursalConcreta ? "true" : "false")">
+            @Html.AntiForgeryToken()
+
+            <div class="po-sheet-top">
+                <div class="po-sheet-fields">
+                    <div class="po-field-group">
+                        <label class="po-field-label" for="po-destino">DESTINO</label>
+                        <input id="po-destino" type="text" class="po-input is-readonly" value="Bodega central" readonly tabindex="-1" />
+                    </div>
+                    <div class="po-field-group">
+                        <label class="po-field-label" for="po-fecha">FECHA DE PEDIDO</label>
+                        <div class="po-input-icon-wrap">
+                            <input id="po-fecha" type="text" class="po-input is-readonly" value="@fechaHoy" readonly tabindex="-1" />
+                            <svg class="po-input-trailing-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                        </div>
+                    </div>
+                    <div class="po-field-group">
+                        <label class="po-field-label" for="po-folio">ID PEDIDO</label>
+                        <input id="po-folio" type="text" class="po-input is-readonly" value="@folioPreview" readonly tabindex="-1" title="@(esEdicionPedido ? "Folio de la orden en edición" : "Folio consecutivo incremental")" />
+                    </div>
+                    <div class="po-field-group">
+                        <label class="po-field-label" for="po-sucursal">SUCURSAL</label>
+                        @if (!esEdicionPedido && Model.SucursalId == "all" && Model.Sucursales.Count > 0)
+                        {
+                            <select id="po-sucursal" name="SucursalId" class="po-input po-select" required data-pedido-branch-select>
+                                <option value="">-- Selecciona una Sucursal --</option>
+                                @foreach (var s in Model.Sucursales) { <option value="@s.Id">@s.Nombre</option> }
+                            </select>
+                        }
+                        else
+                        {
+                            <input type="hidden" name="SucursalId" value="@(esEdicionPedido ? Model.PedidoAEditar!.Pedido.SucursalId : Model.SucursalId)" />
+                            <input id="po-sucursal" type="text" class="po-input is-readonly" value="@(esEdicionPedido ? Model.PedidoAEditar!.Pedido.Sucursal : Model.SucursalNombre)" readonly tabindex="-1" />
+                        }
+                    </div>
+                    <div class="po-field-group po-field-obs">
+                        <label class="po-field-label" for="po-observacion">OBSERVACIÓN (OPCIONAL)</label>
+                        <input id="po-observacion" name="Observacion" type="text" class="po-input" maxlength="300"
+                               value="@(pedidoFuente?.Pedido.Observacion ?? "")"
+                               placeholder="Ej. Reposición semanal, urgente hoy..." />
+                    </div>
+                </div>
+
+                <div class="po-sheet-brand" aria-hidden="true">
+                    <img src="/img/sistemi-restaurante-icon.png" alt="" class="po-brand-logo" />
+                    <div>
+                        <strong>SISTEMI <em>POS</em></strong>
+                        <span>Orden de Pedido</span>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="po-divider" />
+
+            <div class="po-table-card">
+                <table class="po-order-table">
+                    <thead>
+                        <tr>
+                            <th>PRODUCTO</th>
+                            <th>PRESENTACIÓN</th>
+                            <th class="po-col-qty">CANTIDAD A PEDIR</th>
+                            <th class="po-col-actions">ACCIONES</th>
+                        </tr>
+                    </thead>
+                    <tbody data-pedido-items aria-live="polite"></tbody>
+                </table>
+            </div>
+
+            <div class="po-toolbar">
+                <div class="po-toolbar-left">
+                    <button type="button" class="po-dashed-btn" data-open-catalog-modal>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        <span>Buscar y Agregar Producto</span>
+                    </button>
+                    @if (esSucursalConcreta && bajoStockCount > 0)
+                    {
+                        <button type="button" class="po-dashed-btn is-suggest" data-pedido-suggest-low>
+                            <span>⚡ Sugerir stock bajo (@bajoStockCount)</span>
+                        </button>
+                    }
+                    @if (esOperadorSucursal)
+                    {
+                        <button type="button" class="po-dashed-btn is-subtle" data-open-quick-product>
+                            <span>＋ Crear producto rápido</span>
+                        </button>
+                    }
+                </div>
+                <div class="po-toolbar-meta">
+                    <span class="po-count-pill"><strong data-pedido-count>0</strong> producto(s) · <strong data-pedido-units>0</strong> ud(s)</span>
+                    <button type="button" class="ab-clear-btn" data-pedido-clear hidden>Limpiar lista</button>
+                </div>
+            </div>
+
+            <div class="ab-suggest-feedback" data-pedido-suggest-feedback role="status" hidden></div>
+            <div class="ti-client-error" data-pedido-error role="alert" hidden></div>
+
+            <div class="po-sheet-footer">
+                <a class="po-history-link" href="@(pedidosBase)?tab=recepciones&vista=pedidos&sucursalId=@(Model.SucursalId)">Ver órdenes de pedido enviadas →</a>
+                @if (puedeCrearPedido)
+                {
+                    <button type="submit" class="po-confirm-btn" data-pedido-submit>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+                        <span>@(esEdicionPedido ? "Guardar cambios del pedido" : "Confirmar y Guardar Pedido")</span>
+                    </button>
+                }
+                else
+                {
+                    <div class="ti-notice">@(posBodega ? "Tu usuario no tiene permiso para enviar este pedido." : "Tu rol de bodega consulta y gestiona pedidos desde Pedidos de sucursales.")</div>
+                }
+            </div>
+        </form>
+
+        <dialog class="po-catalog-dialog" data-catalog-modal aria-labelledby="po-catalog-title">
+            <div class="po-catalog-shell">
+                <div class="po-catalog-head">
+                    <h2 id="po-catalog-title">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+                        <span>Catálogo de Productos</span>
+                    </h2>
+                    <button type="button" class="po-catalog-close" data-close-catalog-modal aria-label="Cerrar catálogo">×</button>
+                </div>
+                <div class="po-catalog-search-wrap">
+                    <svg class="po-catalog-search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <input type="search" class="po-catalog-search" data-pedido-search placeholder="Buscar por nombre de producto..." autocomplete="off" aria-label="Buscar por nombre de producto" />
+                </div>
+                <div class="po-catalog-table-wrap">
+                    <table class="po-catalog-table">
+                        <thead>
+                            <tr>
+                                <th>PRODUCTO</th>
+                                <th>PRESENTACIÓN</th>
+                            </tr>
+                        </thead>
+                        <tbody data-pedido-results></tbody>
+                    </table>
+                </div>
+            </div>
+        </dialog>
+    }
+
+    @if (Model.ActiveTab == "recepciones")
+    {
+        var porConfirmar = Model.TrasladosEntrantes.Where(t => t.TienePendienteRecepcion && t.Estado != "RecibidoConDiferencia").ToArray();
+        var yaConfirmados = posBodega
+            ? Model.TrasladosEntrantes.Where(t => t.RecibidoAt != null).OrderByDescending(t => t.RecibidoAt).ToArray()
+            : Model.TrasladosEntrantes.Where(t => !t.TienePendienteRecepcion || t.Estado == "RecibidoConDiferencia").ToArray();
+
+        @if (!posBodega)
+        {
+        <nav class="ti-tabs" aria-label="Vistas de recepciones y entregas">
+            <a class="ti-tab @(recepcionesVista == "entregas" ? "is-active" : "")" href="/inventario/abastecimiento?tab=recepciones&vista=entregas&sucursalId=@(Model.SucursalId)">
+                Entregas y recepciones
+                @if (porConfirmar.Length > 0)
+                {
+                    <span class="ti-tab-badge is-alert">@porConfirmar.Length</span>
+                }
+                else
+                {
+                    <span class="ti-tab-badge">@Model.TrasladosEntrantes.Count</span>
+                }
+            </a>
+            <a class="ti-tab @(recepcionesVista == "pedidos" ? "is-active" : "")" href="@(pedidosBase)?tab=recepciones&vista=pedidos&sucursalId=@(Model.SucursalId)">
+                Estados de pedidos
+                <span class="ti-tab-badge">@Model.Pedidos.Count</span>
+            </a>
+        </nav>
+        }
+
+        @if (recepcionesVista == "entregas")
+        {
+            @if (!historialPos)
+            {
+            <section class="cg-section-card ti-stock-card">
+                <div class="ab-section-bar">
+                    <div>
+                        <span class="eyebrow">ENTREGAS POR VERIFICAR</span>
+                        <h2 style="margin:2px 0 0;font-size:1.1rem;color:var(--ti-ink);">Mercadería en camino hacia @Model.SucursalNombre</h2>
+                    </div>
+                    @if (porConfirmar.Length > 0)
+                    {
+                        <span class="ti-status is-warning">@porConfirmar.Length pendiente(s) de confirmar</span>
+                    }
+                </div>
+
+                @if (porConfirmar.Length == 0)
+                {
+                    <div class="ab-empty-hero">
+                        <span class="ab-empty-hero-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+                        </span>
+                        <strong>¡Todo al día! No tienes entregas pendientes</strong>
+                        <p>Aquí aparecerán los envíos de mercadería para verificar cantidades y confirmar la recepción.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="ab-delivery-grid">
+                        @foreach (var t in porConfirmar)
+                        {
+                            <article class="ab-delivery-card is-pending">
+                                <div class="ab-order-head">
+                                    <div>
+                                        <span class="ab-order-folio">@t.Folio</span>
+                                        <span class="ab-order-date">Despachado el @Guatemala(t.DespachadoAt).ToString("dd/MM/yyyy · HH:mm")</span>
+                                    </div>
+                                    <span class="ti-status @EstadoTrasladoClase(t.Estado)">@EstadoTrasladoTexto(t.Estado)</span>
+                                </div>
+
+                                <div class="ab-delivery-route">
+                                    <span>@t.Origen</span>
+                                    <span class="ab-route-sep" aria-hidden="true">→</span>
+                                    <span>@t.Destino</span>
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(t.Motivo))
+                                {
+                                    <p class="ti-copy">@t.Motivo</p>
+                                }
+
+                                <div class="ab-delivery-metrics">
+                                    <span class="ab-metric-chip">📦 @t.Productos producto(s)</span>
+                                    <span class="ab-metric-chip">💵 Q @t.ValorTotalEnviado.ToString("N2", gt)</span>
+                                    @if (!string.IsNullOrWhiteSpace(t.PedidoFolio))
+                                    {
+                                        @if (!string.IsNullOrWhiteSpace(t.PedidoId))
+                                        {
+                                            <a class="ab-metric-chip is-link" href="@pedidosBase/pedidos/@t.PedidoId">📋 Orden @t.PedidoFolio</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="ab-metric-chip">📋 Orden @t.PedidoFolio</span>
+                                        }
+                                    }
+                                </div>
+
+                                <div class="ab-delivery-foot">
+                                    <span class="ti-copy">Verifica las cantidades físicas recibidas</span>
+                                    <a class="primary-link" href="@pedidosBase/traslados/@t.Id">@(posBodega && !User.PuedeAcceder("pedidos-pos", "autorizar") ? "Ver entrega" : "Verificar y recibir")</a>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+
+            }
+            @if (historialPos && yaConfirmados.Length == 0)
+            {
+                <div class="ab-empty-hero"><strong>Aún no hay recepciones registradas en @Model.SucursalNombre.</strong></div>
+            }
+            @if ((!posBodega || historialPos) && yaConfirmados.Length > 0)
+            {
+                <section class="cg-section-card ti-stock-card">
+                    <div class="ab-section-bar">
+                        <div>
+                            <span class="eyebrow">HISTORIAL</span>
+                            <h2 style="margin:2px 0 0;font-size:1.05rem;color:var(--ti-ink);">@(posBodega ? "Entregas con recepción registrada" : "Entregas ya confirmadas") (@yaConfirmados.Length)</h2>
+                        </div>
+                    </div>
+                    <div class="ab-delivery-grid">
+                        @foreach (var t in yaConfirmados)
+                        {
+                            <article class="ab-delivery-card">
+                                <div class="ab-order-head">
+                                    <div>
+                                        <span class="ab-order-folio">@t.Folio</span>
+                                        <span class="ab-order-date">@(posBodega ? "Última recepción · " : "")@Guatemala(posBodega ? (t.RecibidoAt ?? t.DespachadoAt) : t.DespachadoAt).ToString("dd/MM/yyyy · HH:mm")</span>
+                                    </div>
+                                    <span class="ti-status @EstadoTrasladoClase(t.Estado)">@EstadoTrasladoTexto(t.Estado)</span>
+                                </div>
+                                <div class="ab-delivery-route">
+                                    <span>@t.Origen</span>
+                                    <span class="ab-route-sep" aria-hidden="true">→</span>
+                                    <span>@t.Destino</span>
+                                </div>
+                                <div class="ab-delivery-metrics">
+                                    <span class="ab-metric-chip">📦 @t.Productos producto(s)</span>
+                                    <span class="ab-metric-chip">Recibido: Q @t.ValorTotalRecibido.ToString("N2", gt)</span>
+                                </div>
+                                <div class="ab-delivery-foot">
+                                    <span class="ti-copy">@(string.IsNullOrWhiteSpace(t.PedidoFolio) ? "Traslado directo" : $"Pedido {t.PedidoFolio}")</span>
+                                    <a class="secondary-link ti-small-link" href="@pedidosBase/traslados/@(t.Id)@(posBodega ? "?vista=historial" : "")">Ver constancia</a>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                </section>
+            }
+        }
+        else
+        {
+            <section class="cg-section-card ti-stock-card" data-order-tracker>
+                <div class="ab-section-bar">
+                    <div>
+                        <span class="eyebrow">SEGUIMIENTO EN TIEMPO REAL</span>
+                        <h2 style="margin:2px 0 0;font-size:1.1rem;color:var(--ti-ink);">Estados de pedidos de @Model.SucursalNombre</h2>
+                    </div>
+                    @if (Model.Pedidos.Count > 0)
+                    {
+                        <div class="ab-tracker-controls">
+                            <input type="search" class="ab-tracker-search" data-order-search placeholder="Buscar folio o nota…" aria-label="Buscar pedido por folio o nota" />
+                            <div class="ab-pills" data-order-filter-pills>
+                                <button type="button" class="ab-pill is-active" data-order-filter="todos">Todos (@Model.Pedidos.Count)</button>
+                                <button type="button" class="ab-pill" data-order-filter="activos">En curso (@pedidosActivos)</button>
+                                <button type="button" class="ab-pill" data-order-filter="atendidos">Atendidos</button>
+                                <button type="button" class="ab-pill" data-order-filter="cerrados">Cerrados</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @if (Model.Pedidos.Count == 0)
+                {
+                    <div class="ab-empty-hero">
+                        <span class="ab-empty-hero-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+                        </span>
+                        <strong>Aún no has enviado pedidos a Bodega central</strong>
+                        <p>Crea tu solicitud desde la pestaña «Pedidos a bodega» y consulta aquí su avance paso a paso.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="ab-order-grid" data-order-cards>
+                        @foreach (var p in Model.Pedidos)
+                        {
+                            var paso = PasoPedido(p.Estado);
+                            var pct = p.TotalSolicitado > 0 ? Math.Min(100, (int)Math.Round(p.TotalDespachado / p.TotalSolicitado * 100m)) : 0;
+                            <article class="ab-order-card" data-order-group="@GrupoPedido(p.Estado)">
+                                <div class="ab-order-head">
+                                    <div>
+                                        <span class="ab-order-folio">@p.Folio</span>
+                                        <span class="ab-order-date">@Guatemala(p.CreadoAt).ToString("dd/MM/yyyy · HH:mm")</span>
+                                    </div>
+                                    <span class="ti-status @EstadoPedidoClase(p.Estado)">@(p.Estado == "PendienteConciliacion" && p.PorConciliar <= 0m ? "Por recibir (en tránsito)" : EstadoPedidoTexto(p.Estado))</span>
+                                </div>
+
+                                @if (paso > 0)
+                                {
+                                    <div class="ab-steps" aria-label="Avance del pedido">
+                                        <div class="ab-step-node @(paso > 1 ? "is-done" : paso == 1 ? "is-current" : "")">
+                                            <span class="ab-step-dot">@(paso > 1 ? "✓" : "1")</span>
+                                            <span class="ab-step-label">Solicitado</span>
+                                        </div>
+                                        <div class="ab-step-node @(paso > 2 ? "is-done" : paso == 2 ? "is-current" : "")">
+                                            <span class="ab-step-dot">@(paso > 2 ? "✓" : "2")</span>
+                                            <span class="ab-step-label">Aprobado</span>
+                                        </div>
+                                        <div class="ab-step-node @(paso > 3 ? "is-done" : paso == 3 ? "is-current" : "")">
+                                            <span class="ab-step-dot">@(paso > 3 ? "✓" : "3")</span>
+                                            <span class="ab-step-label">Preparando</span>
+                                        </div>
+                                        <div class="ab-step-node @(paso == 4 ? "is-done" : "")">
+                                            <span class="ab-step-dot">@(paso == 4 ? "✓" : "4")</span>
+                                            <span class="ab-step-label">Atendido</span>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="ti-notice is-warn">
+                                        <strong>@EstadoPedidoTexto(p.Estado)</strong>@if (!string.IsNullOrWhiteSpace(p.MotivoCierre)) { <span>: @p.MotivoCierre</span> }
+                                    </div>
+                                }
+
+                                <div class="ab-progress-wrap">
+                                    <div class="ab-progress-row">
+                                        <span><strong>@p.CantidadLineas</strong> producto(s)</span>
+                                        <span>Despachado: <strong>@p.TotalDespachado.ToString("0.###", CultureInfo.InvariantCulture)</strong> / @p.TotalSolicitado.ToString("0.###", CultureInfo.InvariantCulture) (@pct%)</span>
+                                    </div>
+                                    <div class="ab-progress-track"><div class="ab-progress-fill" style="width:@(pct)%"></div></div>
+                                    @if (p.TotalDespachado > 0m && (p.PorDespachar > 0m || p.EnTransito > 0m || p.PorConciliar > 0m))
+                                    {
+                                        <div class="ab-progress-row">
+                                            @if (p.PorDespachar > 0m) { <span>Por despachar: <strong>@p.PorDespachar.ToString("0.###", CultureInfo.InvariantCulture)</strong></span> }
+                                            @if (p.EnTransito > 0m) { <span>En tránsito: <strong>@p.EnTransito.ToString("0.###", CultureInfo.InvariantCulture)</strong></span> }
+                                            @if (p.PorConciliar > 0m) { <span>Por conciliar: <strong>@p.PorConciliar.ToString("0.###", CultureInfo.InvariantCulture)</strong></span> }
+                                            <span>Recibido: <strong>@p.Recibido.ToString("0.###", CultureInfo.InvariantCulture)</strong></span>
+                                        </div>
+                                    }
+                                </div>
+
+                                @if (p.EditadoAt.HasValue)
+                                {
+                                    <div class="ab-edited-note">
+                                        <strong>✎ Pedido editado</strong> · por @(p.EditadoPor ?? "Usuario") el @Guatemala(p.EditadoAt.Value).ToString("dd/MM/yyyy · HH:mm")
+                                    </div>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(p.Observacion))
+                                {
+                                    <p class="ti-copy"><strong>Nota:</strong> @p.Observacion</p>
+                                }
+
+                                <div class="ab-order-foot">
+                                    <div class="ab-order-actions">
+                                        <a class="secondary-link ti-small-link" href="@pedidosBase/pedidos/@p.Id">Ver / imprimir orden</a>
+                                        @if ((posBodega ? User.PuedeAcceder("pedidos-pos", "editar") : puedeCrearPedido) && p.Estado is "Solicitado" or "EnRevision")
+                                        {
+                                            <a class="primary-link ti-small-link" href="@(pedidosBase)?tab=pedidos&editarPedido=@Uri.EscapeDataString(p.Id)&sucursalId=@Uri.EscapeDataString(p.SucursalId)">✎ Editar</a>
+                                        }
+                                        @if (puedeCrearPedido)
+                                        {
+                                            <a class="secondary-link ti-small-link" href="@(pedidosBase)?tab=pedidos&repetirPedido=@Uri.EscapeDataString(p.Id)&sucursalId=@Uri.EscapeDataString(p.SucursalId)">↻ Repetir</a>
+                                        }
+                                    </div>
+                                    @if (!posBodega && !esOperadorSucursal && p.Estado is "Solicitado" or "EnRevision")
+                                    {
+                                        <form method="post" action="/inventario/abastecimiento/pedidos/@p.Id/cancelar" class="ti-inline-form" style="width:100%;">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                                            <input type="text" name="motivo" required placeholder="Motivo cancelación" style="flex:1;" />
+                                            <button type="submit" class="danger-link ti-small-link">Cancelar</button>
+                                        </form>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+        }
+    }
+
+    @if (Model.ActiveTab == "envios" && esOperadorSucursal)
+    {
+        <nav class="ti-tabs" aria-label="Vistas de envíos a sucursales">
+            <a class="ti-tab @(enviosVista == "nuevo" ? "is-active" : "")" href="/inventario/abastecimiento?tab=envios&vista=nuevo">
+                Nuevo envío por lote
+            </a>
+            <a class="ti-tab @(enviosVista == "historial" ? "is-active" : "")" href="/inventario/abastecimiento?tab=envios&vista=historial">
+                Envíos realizados
+                <span class="ti-tab-badge">@Model.TrasladosSalientes.Count</span>
+            </a>
+        </nav>
+
+        @if (enviosVista == "nuevo")
+        {
+            <form method="post" action="/inventario/abastecimiento/traslados/enviar" class="ab-doc-layout" data-branch-transfer-form>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="OperacionId" value="@Model.OperacionId" />
+                <input type="hidden" name="OrigenTipo" value="Sucursal" />
+                <input type="hidden" name="OrigenSucursalId" value="@Model.SucursalId" />
+                <input type="hidden" name="DestinoTipo" value="Sucursal" />
+
+                <div class="ab-doc-main">
+                    <section class="ab-section-card" aria-labelledby="ab-env-sec1">
+                        <div class="ab-section-head">
+                            <div class="ab-section-title">
+                                <span class="ab-sec-num">1</span>
+                                <div>
+                                    <h2 id="ab-env-sec1">Ruta del envío</h2>
+                                    <p>Elige hacia qué sucursal vas a despachar este lote.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ab-route-visual">
+                            <div class="ab-route-node">
+                                <span class="ab-route-node-ico" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/></svg>
+                                </span>
+                                <div class="ab-route-node-body">
+                                    <span>Origen (tu sucursal)</span>
+                                    <strong>@Model.SucursalNombre</strong>
+                                </div>
+                            </div>
+                            <span class="ab-route-arrow-circle" aria-hidden="true">→</span>
+                            <div class="ab-route-node is-dest">
+                                <span class="ab-route-node-ico" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+                                </span>
+                                <div class="ab-route-node-body">
+                                    <span>Sucursal destino *</span>
+                                    <select name="DestinoSucursalId" required aria-label="Sucursal destino">
+                                        <option value="">Selecciona una sucursal</option>
+                                        @foreach (var branch in Model.SucursalesDestino)
+                                        {
+                                            <option value="@branch.Id">@branch.Nombre</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="ab-section-card" aria-labelledby="ab-env-sec2">
+                        <div class="ab-section-head">
+                            <div class="ab-section-title">
+                                <span class="ab-sec-num">2</span>
+                                <div>
+                                    <h2 id="ab-env-sec2">Productos disponibles en @Model.SucursalNombre</h2>
+                                    <p>Busca y agrega productos que ya tengan stock en tu sucursal para enviarlos en un solo lote.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ti-product-picker" style="margin-top:0;">
+                            <div class="ab-search-toolbar">
+                                <div class="ab-search-box">
+                                    <svg class="ab-search-box-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                                    <input type="search" data-branch-transfer-search placeholder="Haz clic o escribe nombre, código o SKU (solo productos con existencia)…" autocomplete="off" aria-label="Buscar productos con existencia" />
+                                </div>
+                            </div>
+                            <div class="ti-product-results" data-branch-transfer-results hidden></div>
+                        </div>
+
+                        <div class="ab-line-list" data-branch-transfer-items aria-live="polite"></div>
+                    </section>
+
+                    <section class="ab-section-card" aria-labelledby="ab-env-sec3">
+                        <div class="ab-section-head">
+                            <div class="ab-section-title">
+                                <span class="ab-sec-num">3</span>
+                                <div>
+                                    <h2 id="ab-env-sec3">Motivo del envío *</h2>
+                                    <p>Describe brevemente por qué envías esta mercadería o elige una opción rápida.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <input name="Motivo" maxlength="300" required placeholder="Ej. Apoyo de inventario para turno de hoy" aria-label="Motivo del envío" />
+                            <div class="ab-quick-chips">
+                                <button type="button" class="ab-chip-btn" data-fill-input="Motivo" data-fill-value="Apoyo de inventario entre sucursales">Apoyo de inventario</button>
+                                <button type="button" class="ab-chip-btn" data-fill-input="Motivo" data-fill-value="Reposición urgente de sucursal">Reposición urgente</button>
+                                <button type="button" class="ab-chip-btn" data-fill-input="Motivo" data-fill-value="Redistribución de existencias">Redistribución</button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <aside class="ab-summary-card" aria-labelledby="ab-env-summary-title">
+                    <div class="ab-summary-head">
+                        <div>
+                            <span class="eyebrow">RESUMEN DEL LOTE</span>
+                            <h3 id="ab-env-summary-title">Listo para despachar</h3>
+                        </div>
+                        <button type="button" class="ab-clear-btn" data-branch-transfer-clear hidden>Limpiar</button>
+                    </div>
+
+                    <div class="ab-summary-stats">
+                        <div class="ab-stat-box">
+                            <span>Productos</span>
+                            <strong data-branch-transfer-count>0</strong>
+                        </div>
+                        <div class="ab-stat-box">
+                            <span>Unidades</span>
+                            <strong data-branch-transfer-units>0</strong>
+                        </div>
+                    </div>
+
+                    <div class="ab-summary-route">
+                        <span>Sale de: <strong>@Model.SucursalNombre</strong></span>
+                        <span>Llega a: <strong data-summary-dest>Sin seleccionar</strong></span>
+                    </div>
+
+                    <ul class="ab-checklist">
+                        <li data-check-dest><span class="ab-checklist-dot">○</span><span data-check-dest-text>Selecciona sucursal destino</span></li>
+                        <li data-check-items><span class="ab-checklist-dot">○</span><span data-check-items-text>Agrega productos disponibles</span></li>
+                        <li data-check-reason><span class="ab-checklist-dot">○</span><span data-check-reason-text>Indica el motivo del envío</span></li>
+                    </ul>
+
+                    <div class="ti-client-error" data-branch-transfer-error role="alert" hidden></div>
+
+                    <button type="submit" class="primary-link ab-submit-full">Confirmar y despachar envío</button>
+                    <p class="ti-copy" style="text-align:center;">Al despachar se descuenta tu inventario y queda pendiente de recepción en destino.</p>
+                </aside>
+            </form>
+        }
+        else
+        {
+            <section class="cg-section-card ti-stock-card">
+                <div class="ab-section-bar">
+                    <div>
+                        <span class="eyebrow">SEGUIMIENTO DE SALIDAS</span>
+                        <h2 style="margin:2px 0 0;font-size:1.1rem;color:var(--ti-ink);">Envíos realizados desde @Model.SucursalNombre</h2>
+                    </div>
+                </div>
+                @if (Model.TrasladosSalientes.Count == 0)
+                {
+                    <div class="ab-empty-hero">
+                        <span class="ab-empty-hero-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+                        </span>
+                        <strong>Todavía no has despachado envíos a otras sucursales</strong>
+                        <p>Prepara un nuevo envío en la pestaña «Nuevo envío por lote» para verlo listado aquí.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="ab-delivery-grid">
+                        @foreach (var t in Model.TrasladosSalientes)
+                        {
+                            <article class="ab-delivery-card">
+                                <div class="ab-order-head">
+                                    <div>
+                                        <span class="ab-order-folio">@t.Folio</span>
+                                        <span class="ab-order-date">@Guatemala(t.DespachadoAt).ToString("dd/MM/yyyy · HH:mm")</span>
+                                    </div>
+                                    <span class="ti-status @EstadoTrasladoClase(t.Estado)">@EstadoTrasladoTexto(t.Estado)</span>
+                                </div>
+                                <div class="ab-delivery-route">
+                                    <span>@t.Origen</span>
+                                    <span class="ab-route-sep" aria-hidden="true">→</span>
+                                    <span>@t.Destino</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(t.Motivo))
+                                {
+                                    <p class="ti-copy">@t.Motivo</p>
+                                }
+                                <div class="ab-delivery-foot">
+                                    <span class="ab-metric-chip">📦 @t.Productos producto(s)</span>
+                                    <a class="secondary-link ti-small-link" href="@pedidosBase/traslados/@t.Id">Ver estado</a>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+        }
+    }
+
+    @if (Model.ActiveTab == "credito" && Model.EstadoCuenta is not null)
+    {
+        var ec = Model.EstadoCuenta;
+        <div class="ti-notice">
+            <strong>Consulta de crédito interno de @Model.SucursalNombre:</strong> muestra los cargos generados al recibir traslados desde Bodega central, abonos aplicados y ajustes autorizados por administración general.
+        </div>
+        <div class="ti-kpi-strip">
+            <div class="ti-kpi"><span>Total cargos</span><strong>Q @ec.TotalCargos.ToString("N2", gt)</strong></div>
+            <div class="ti-kpi"><span>Ajustes</span><strong>Q @ec.TotalAjustes.ToString("N2", gt)</strong></div>
+            <div class="ti-kpi"><span>Total abonado</span><strong class="ti-ok-text">Q @ec.TotalAbonos.ToString("N2", gt)</strong></div>
+            <div class="ti-kpi @(ec.SaldoVencido > 0 ? "is-alert" : "")"><span>Saldo pendiente</span><strong>Q @ec.SaldoPendiente.ToString("N2", gt)</strong><small>Vencido: Q @ec.SaldoVencido.ToString("N2", gt)</small></div>
+        </div>
+        <section class="cg-section-card ti-stock-card">
+            <div class="ab-section-bar">
+                <div>
+                    <span class="eyebrow">ESTADO DE CUENTA</span>
+                    <h2 style="margin:2px 0 0;font-size:1.1rem;color:var(--ti-ink);">Cargos por recepción</h2>
+                </div>
+            </div>
+            @if (ec.Cargos.Count == 0)
+            {
+                <div class="ab-empty-hero">
+                    <span class="ab-empty-hero-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+                    </span>
+                    <strong>Sin cargos internos pendientes</strong>
+                    <p>No hay cargos internos registrados para @Model.SucursalNombre.</p>
+                </div>
+            }
+            else
+            {
+                <div class="ab-credit-grid">
+                    @foreach (var c in ec.Cargos)
+                    {
+                        var stClass = c.Estado == "Pagado" ? "is-done" : c.Vencido ? "is-danger" : c.Estado == "Parcial" ? "is-transit" : "is-warning";
+                        <article class="ab-credit-card">
+                            <div class="ab-order-head">
+                                <div>
+                                    @if (string.IsNullOrEmpty(c.TrasladoId)) { <span class="ab-order-folio">@c.Folio</span> } else { <a href="/inventario/abastecimiento/traslados/@c.TrasladoId" class="ab-order-folio" style="text-decoration:none;">@c.Folio</a> }
+                                    <span class="ab-order-date">@c.Fecha.ToString("dd/MM/yyyy") · @(c.FechaVencimiento.HasValue ? $"Vence {c.FechaVencimiento.Value:dd/MM/yyyy}" : "Sin vencimiento")</span>
+                                </div>
+                                <span class="ti-status @stClass">@(c.Vencido && c.Estado != "Pagado" ? "Vencido" : c.Estado)</span>
+                            </div>
+                            <div class="ab-credit-nums">
+                                <div><span>Cargo original</span><strong>Q @c.MontoOriginal.ToString("N2", gt)</strong></div>
+                                <div><span>Abonado</span><strong class="ti-ok-text">Q @c.MontoAbonado.ToString("N2", gt)</strong></div>
+                                <div><span>Ajustes</span><strong>Q @c.MontoAjustado.ToString("N2", gt)</strong></div>
+                                <div><span>Saldo pendiente</span><strong class="@(c.SaldoPendiente > 0 ? "ti-shortage" : "ti-ok-text")">Q @c.SaldoPendiente.ToString("N2", gt)</strong></div>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+
+            @if (ec.Abonos.Count > 0)
+            {
+                <h3 style="margin:18px 0 8px;font-size:.95rem;color:var(--ti-ink);">Abonos aplicados</h3>
+                <div class="ab-credit-grid">
+                    @foreach (var a in ec.Abonos)
+                    {
+                        <article class="ab-credit-card">
+                            <div class="ab-order-head">
+                                <div>
+                                    <span class="ab-order-folio ti-ok-text">Q @a.Monto.ToString("N2", gt)</span>
+                                    <span class="ab-order-date">@a.Fecha.ToString("dd/MM/yyyy") · @a.MetodoPago</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(a.ComprobanteUrl))
+                                {
+                                    <a class="secondary-link ti-small-link" href="@a.ComprobanteUrl" target="_blank" rel="noopener">Comprobante</a>
+                                }
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(a.Referencia))
+                            {
+                                <p class="ti-copy"><strong>Ref:</strong> @a.Referencia</p>
+                            }
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    }
+</section>
+
+@if (esOperadorSucursal)
+{
+<dialog id="ti-quick-product-dialog" class="ti-dialog" aria-labelledby="ti-qp-title">
+    <form id="ti-quick-product-form">
+        @Html.AntiForgeryToken()
+        <div class="ti-dialog-head"><div><span class="eyebrow">ALTA RÁPIDA · CATÁLOGO</span><h3 id="ti-qp-title">Crear producto rápido</h3></div><button type="button" class="ti-dialog-close" data-close-quick-product aria-label="Cerrar modal">✕</button></div>
+        <div class="ti-dialog-content"><p class="ti-copy">El producto se agregará directo a tu pedido actual sin borrar los productos ni las cantidades que ya seleccionaste.</p>
+            <div id="ti-quick-product-error" class="ti-client-error" role="alert" hidden></div>
+            <label>Nombre del producto *<input name="Nombre" maxlength="200" required placeholder="Ej. SALSA ROJA GALÓN" /></label>
+            <div class="ti-fields"><label>Tipo *<select name="Tipo"><option value="Insumo">Insumo</option><option value="NoTransformado">Producto directo</option></select></label><label>Unidad *<select name="Unidad">@foreach (var u in ControlOperativo.Application.Abstractions.ReglasPresentaciones.UnidadesValidas) { <option value="@u">@u</option> }</select></label></div>
+            <div class="ti-fields"><label>Categoría<select name="Categoria"><option value="">Sin categoría</option>@foreach (var cat in Model.CategoriasActivas) { <option value="@cat">@cat</option> }</select></label><label>Costo unitario (Q)<input type="number" name="CostoUnitario" min="0" step="0.01" value="0.00" /></label></div>
+            <div class="ti-fields"><label>Código interno<input name="Codigo" maxlength="60" /></label><label>Código de barras / SKU<input name="CodigoBarras" maxlength="100" /></label></div>
+            <div class="ti-fields"><label>Precio de venta<input type="number" name="PrecioVenta" min="0" step="0.01" value="0.00" /></label><label class="ti-check-label"><input type="checkbox" name="Vendible" /><span>Producto vendible</span></label></div>
+        </div>
+        <div class="ti-dialog-footer"><button type="button" class="secondary-link" data-close-quick-product>Cancelar</button><button type="submit" class="primary-link">Crear y agregar al pedido</button></div>
+    </form>
+</dialog>
+}
+@if (posBodega) { <script src="~/pos-bodega.js" asp-append-version="true" defer></script> }
+<script src="~/inventario-traslados.js" asp-append-version="true" defer></script>

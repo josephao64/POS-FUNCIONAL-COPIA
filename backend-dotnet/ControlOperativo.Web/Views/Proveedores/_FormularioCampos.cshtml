@@ -1,0 +1,49 @@
+@model ControlOperativo.Web.Models.ProveedorFormViewModel
+@{
+    // Chromium can ignore "off" for address profiles. A non-profile token suppresses those suggestions.
+    var autocomplete = ViewData["CapturaManualProveedor"] is true ? "sistemi-provider-entry" : "off";
+}
+<div asp-validation-summary="All" class="provider-form-errors" role="alert" hidden></div>
+<div class="provider-create-fields">
+    <div class="provider-field provider-field-wide">
+        <label asp-for="Nombre">Nombre legal / proveedor</label>
+        <input id="Nombre" name="vendor_entry_a7" value="@Model.Nombre" autocomplete="@autocomplete" required maxlength="200" />
+        <span asp-validation-for="Nombre" class="login-error"></span>
+    </div>
+    <div class="provider-field provider-field-wide">
+        <label asp-for="NombreComercial">Nombre comercial</label>
+        <input id="NombreComercial" name="vendor_entry_b4" value="@Model.NombreComercial" autocomplete="@autocomplete" maxlength="200" />
+        <span asp-validation-for="NombreComercial" class="login-error"></span>
+    </div>
+    <div class="provider-field">
+        <label asp-for="Nit">NIT</label>
+        <input id="Nit" name="vendor_entry_c9" value="@Model.Nit" autocomplete="@autocomplete" maxlength="30" />
+        <span asp-validation-for="Nit" class="login-error"></span>
+    </div>
+    <div class="provider-field">
+        <label asp-for="Telefono">Teléfono</label>
+        <input id="Telefono" name="vendor_entry_d2" value="@Model.Telefono" inputmode="tel" autocomplete="@autocomplete" maxlength="40" />
+        <span asp-validation-for="Telefono" class="login-error"></span>
+    </div>
+    <div class="provider-field">
+        <label asp-for="Contacto">Persona de contacto</label>
+        <input id="Contacto" name="vendor_entry_e8" value="@Model.Contacto" autocomplete="@autocomplete" maxlength="120" />
+        <span asp-validation-for="Contacto" class="login-error"></span>
+    </div>
+    <div class="provider-field provider-field-wide">
+        <label asp-for="Direccion">Dirección</label>
+        <input id="Direccion" name="vendor_entry_f5" value="@Model.Direccion" autocomplete="@autocomplete" maxlength="300" />
+        <span asp-validation-for="Direccion" class="login-error"></span>
+    </div>
+    <div class="provider-field">
+        <label asp-for="DiasCredito">Días de crédito</label>
+        <input asp-for="DiasCredito" type="number" min="0" max="365" required />
+        <span asp-validation-for="DiasCredito" class="login-error"></span>
+    </div>
+    <div class="provider-field provider-field-wide">
+        <label asp-for="Observaciones">Observaciones</label>
+        <textarea asp-for="Observaciones" rows="3" autocomplete="@autocomplete" maxlength="1000"></textarea>
+        <span asp-validation-for="Observaciones" class="login-error"></span>
+    </div>
+    <label class="check-row provider-field-wide"><input asp-for="Activo" /> Proveedor activo</label>
+</div>

@@ -1,0 +1,18 @@
+@model ControlOperativo.Web.Models.LiquidacionesIndexViewModel
+@{ ViewData["Title"] = "Liquidaciones"; }
+<section class="branch-page closure-liquidation-list admin-module">
+    <a class="back-link" href="/caja/cierres">← Volver a cuadres</a>
+    <header class="branch-heading admin-module-heading"><div><h1>Liquidaciones</h1><p>Seguimiento del efectivo de cada cierre y el monto que aún falta aplicar.</p></div><a class="primary-link" href="/finanzas/liquidaciones/reporte">Reporte de cierres</a></header>
+    <form method="get" class="admin-module-filter branch-filter-form">
+        <label>Desde<input type="date" name="desde" value="@Model.Desde.ToString("yyyy-MM-dd")"/></label>
+        <label>Hasta<input type="date" name="hasta" value="@Model.Hasta.ToString("yyyy-MM-dd")"/></label>
+        @if (Model.EsSuperadmin) { <label>Sucursal<select name="sucursalId"><option value="all">Todas</option>@foreach (var branch in Model.Sucursales) { <option value="@branch.Id" selected="@(Model.SucursalId == branch.Id)">@branch.Nombre</option> }</select></label> }
+        <button class="secondary-button" type="submit">Filtrar</button>
+    </form>
+    <section class="closure-card">
+        @if (Model.Cierres.Count == 0) { <p class="expense-empty">No hay cierres para este periodo.</p> }
+        else { <div class="user-table-wrap"><table class="admin-module-table user-table closure-table"><thead><tr><th>Fecha</th><th>Sucursal</th><th>Turno / cajero</th><th>Efectivo</th><th>Aplicado</th><th>Pendiente</th><th>Estado</th><th></th></tr></thead><tbody>
+            @foreach (var close in Model.Cierres) { var branch = Model.Sucursales.FirstOrDefault(x => x.Id == close.SucursalId)?.Nombre ?? close.SucursalId;<tr><td>@close.Fecha.ToString("dd/MM/yyyy")</td><td>@branch</td><td>@close.TurnoId · @close.Cajero</td><td>Q @close.Efectivo.ToString("N2")</td><td>Q @close.Aplicado.ToString("N2")</td><td><strong>Q @close.Pendiente.ToString("N2")</strong></td><td><span class="role-pill">@close.Estado</span></td><td><a href="/caja/cierres/@close.CierreId">Ver detalle</a></td></tr> }
+        </tbody></table></div>}
+    </section>
+</section>

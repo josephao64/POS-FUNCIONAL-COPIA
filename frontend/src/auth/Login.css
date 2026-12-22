@@ -1,0 +1,90 @@
+/* Control Operativo - SISTEMI */
+.login-shell{--login-accent:#2f8d37;--login-navy:#142c3d;min-height:100dvh;height:100dvh;width:100%;display:flex;align-items:center;justify-content:center;overflow-x:hidden;overflow-y:auto;padding:clamp(14px,3vw,36px);background:#f4f2ee;color:#1f2937}
+.login-shell *{box-sizing:border-box}
+.login-frame{width:min(1100px,100%);min-height:min(680px,calc(100dvh - 72px));display:grid;grid-template-columns:minmax(0,44%) minmax(0,56%);background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 24px 70px rgba(17,42,52,.14)}
+.login-shell .hero{min-width:0;display:flex;align-items:center;justify-content:center;position:relative;isolation:isolate;overflow:hidden;padding:clamp(28px,4vw,60px);color:#fff;background:linear-gradient(155deg,#090909 5%,var(--login-navy) 55%,var(--login-accent))}
+.login-shell .hero-pattern{position:absolute;inset:0;z-index:-1;opacity:.4;background:radial-gradient(circle at 20% 12%,rgba(255,255,255,.12),transparent 38%),radial-gradient(circle at 90% 85%,rgba(84,180,54,.25),transparent 36%)}
+.login-shell .hero-inner{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;min-width:0}
+.login-shell .hero-badge{width:clamp(180px,25vw,280px);aspect-ratio:1;border-radius:28px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.24);box-shadow:0 18px 40px rgba(0,0,0,.24)}
+.login-shell .brand-logo{display:block;width:100%;height:100%;object-fit:contain}
+.login-shell .hero-brand{font-size:13px;font-weight:700;letter-spacing:.25em;text-transform:uppercase;color:#d7f29b}
+.login-shell .hero-title{max-width:15ch;margin:0;font-size:clamp(30px,3.6vw,48px);line-height:1.1;font-weight:800;letter-spacing:-.025em}
+.login-shell .form-area{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:clamp(24px,5vw,64px);background:#fbfaf8}
+.login-shell .form-card{width:min(100%,440px);padding:clamp(24px,3vw,38px);background:#fff;border:1px solid #eee7e4;border-radius:20px;box-shadow:0 12px 32px rgba(20,44,61,.055)}
+.login-shell .form-title{margin:0 0 28px;color:var(--login-navy);font-size:clamp(24px,2.4vw,32px);font-weight:800;line-height:1.2;text-align:left}
+.login-shell .login-superadmin-fill{display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;margin:0 0 18px;padding:9px 14px;border:1px solid #d8e8cc;border-radius:10px;background:#f7fbf3;color:var(--login-accent);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
+.login-shell .login-superadmin-fill:hover,.login-shell .login-superadmin-fill:focus-visible{border-color:var(--login-accent);background:#f0f8e9;box-shadow:0 0 0 3px rgba(47,141,55,.1);outline:0}
+.login-shell .login-superadmin-fill:disabled{opacity:.6;cursor:wait}
+.login-shell .login-superadmin-bootstrap-trigger{display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;margin:0 0 18px;padding:9px 14px;border:1px solid #d9e2ec;border-radius:10px;background:#f8fafc;color:#344054;font:inherit;font-size:14px;font-weight:650;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
+.login-shell .login-superadmin-bootstrap-trigger:hover,.login-shell .login-superadmin-bootstrap-trigger:focus-visible{border-color:#9aaaba;background:#f1f5f9;box-shadow:0 0 0 3px rgba(52,64,84,.09);outline:0}
+.login-shell .login-bootstrap-panel{margin-top:18px;padding:18px;border:1px solid #e5e7eb;border-radius:14px;background:#fff}
+.login-shell .login-bootstrap-panel h3{margin:0 0 6px;color:var(--login-navy);font-size:18px;font-weight:750}
+.login-shell .login-bootstrap-panel p{margin:0 0 14px;color:#667085;font-size:12px;line-height:1.5}
+.login-shell .login-bootstrap-panel .form-label{display:block;margin:10px 0 5px;font-size:12px}
+.login-shell .login-bootstrap-panel .form-control{min-height:42px;border-radius:9px}
+.login-shell .login-bootstrap-panel .btn-primary{margin-top:14px;min-height:44px;font-size:14px}
+.login-shell .form-label{font-weight:700;color:#344054;margin-bottom:7px}
+.login-shell .input-with-icon{position:relative}
+.login-shell .input-with-icon .icon{position:absolute;left:15px;top:50%;transform:translateY(-50%);display:flex;pointer-events:none;opacity:.7}
+.login-shell .input-with-icon input{min-height:50px;padding-left:46px!important;padding-right:48px!important;font-size:16px;border:1px solid #d6dbe0!important;border-radius:11px!important;background:#fff!important;color:#1f2937!important}
+.login-shell .input-with-icon input:focus{border-color:var(--login-accent)!important;box-shadow:0 0 0 3px rgba(47,141,55,.13)!important;outline:0}
+.login-shell .toggle-pass{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:38px;height:38px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;cursor:pointer}
+.login-shell .toggle-pass:hover{background:#f4f2ee}
+.login-shell .remember-row{margin:14px 0 24px;min-height:28px;font-size:14px}
+.login-shell .form-check{display:flex;align-items:center;gap:9px}
+.login-shell .form-check-input{margin:0;cursor:pointer}
+.login-shell .form-check-label{cursor:pointer}
+.login-shell .btn-primary{min-height:50px;border:1px solid var(--login-accent);border-radius:11px;background:var(--login-accent);color:#fff;font-weight:700;font-size:16px}
+.login-shell .btn-primary:hover,.login-shell .btn-primary:focus-visible{background:#26752d;border-color:#26752d;box-shadow:0 0 0 3px rgba(47,141,55,.15)}
+.login-shell .alert{border-radius:10px}
+.login-attribution{display:flex;align-items:center;justify-content:center;gap:12px;width:min(100%,440px);color:#53606b}
+.login-attribution img{width:64px;height:64px;object-fit:contain;flex:none;border-radius:8px;background:#fff}
+.login-attribution div{display:grid;gap:3px;min-width:0}
+.login-attribution strong{font-size:14px;color:#2c3742}
+.login-attribution small{font-size:11px;line-height:1.35}
+@media(max-width:760px){
+ .login-shell{align-items:flex-start;padding:0;background:#fbfaf8}
+ .login-frame{width:100%;min-height:100dvh;grid-template-columns:1fr;grid-template-rows:auto 1fr;border-radius:0;box-shadow:none}
+ .login-shell .hero{padding:14px 18px;min-height:118px}
+ .login-shell .hero-inner{flex-direction:row;text-align:left;gap:12px;width:min(100%,520px)}
+ .login-shell .hero-badge{width:88px;min-width:88px;border-radius:14px;box-shadow:none}
+ .login-shell .hero-brand{font-size:10px;letter-spacing:.16em}
+ .login-shell .hero-title{font-size:clamp(20px,5.2vw,28px);max-width:12ch;line-height:1.1}
+ .login-shell .form-area{justify-content:flex-start;gap:18px;padding:22px 16px 28px}
+ .login-shell .form-card{width:min(100%,520px);padding:24px 20px}
+ .login-shell .form-title{margin-bottom:22px}
+ .login-attribution{width:min(100%,520px)}
+}
+@media(max-width:380px){
+ .login-shell .hero{min-height:102px;padding:10px 12px}
+ .login-shell .hero-badge{width:72px;min-width:72px}
+ .login-shell .hero-title{font-size:19px}
+ .login-shell .form-area{padding:16px 12px 22px}
+ .login-shell .form-card{padding:20px 16px}
+ .login-attribution img{width:52px;height:52px}
+ .login-attribution strong{font-size:12px}
+ .login-attribution small{font-size:10px}
+}
+
+/* SISTEMI Restaurante login identity */
+.login-shell{--login-accent:#2f8d37;--login-navy:#142c3d;background:#f5f6f0;color:#1b2b35}
+.login-frame{grid-template-columns:minmax(0,46%) minmax(0,54%);border:1px solid #e3e9df;border-radius:22px;box-shadow:0 24px 70px rgba(17,42,52,.14)}
+.login-shell .hero{background:linear-gradient(145deg,rgba(10,30,43,.38),rgba(10,30,43,.82)),url('../assets/login-restaurante.jpg') center/cover no-repeat}
+.login-shell .hero-pattern{opacity:.3;background:radial-gradient(circle at 18% 10%,rgba(255,255,255,.18),transparent 38%),radial-gradient(circle at 88% 85%,rgba(84,180,54,.25),transparent 38%)}
+.login-shell .hero-badge{width:clamp(210px,27vw,320px);aspect-ratio:1.22;border-radius:18px;background:#fff;border-color:rgba(255,255,255,.72);box-shadow:0 16px 40px rgba(0,0,0,.25)}
+.login-shell .hero-brand{color:#d7f29b;font-size:11px;letter-spacing:.18em}
+.login-shell .hero-title{max-width:15ch;font-size:clamp(30px,3.2vw,43px)}
+.login-shell .form-area{background:#fafbf7}
+.login-shell .form-card{border-color:#e6ebe2;box-shadow:0 12px 32px rgba(20,44,61,.055)}
+.login-shell .form-title{color:#142c3d}
+.login-shell .login-superadmin-fill{border-color:#d8e8cc;background:#f7fbf3;color:#286e2f}
+.login-shell .login-superadmin-fill:hover,.login-shell .login-superadmin-fill:focus-visible{border-color:#2f8d37;background:#f0f8e9;box-shadow:0 0 0 3px rgba(47,141,55,.12)}
+.login-shell .input-with-icon input:focus{border-color:#2f8d37!important;box-shadow:0 0 0 3px rgba(47,141,55,.13)!important}
+.login-shell .btn-primary{border-color:#2f8d37;background:#2f8d37}
+.login-shell .btn-primary:hover,.login-shell .btn-primary:focus-visible{border-color:#26752d;background:#26752d;box-shadow:0 0 0 3px rgba(47,141,55,.15)}
+.login-footer{display:grid;justify-items:center;gap:17px;width:min(100%,440px);margin:0 auto;color:#7b898f}
+.login-attribution{width:auto;gap:7px;font-size:12px}
+.login-attribution img{width:19px;height:19px;border-radius:50%;padding:1px}
+.login-attribution strong{font-size:12px;color:#26353d}
+.login-version{margin:0;color:#899499;text-align:center;font-size:11px;letter-spacing:.02em}
+@media(max-width:760px){.login-frame{grid-template-columns:1fr;grid-template-rows:auto 1fr}.login-shell .hero{min-height:210px}.login-shell .hero-badge{width:clamp(110px,24vw,140px);min-width:clamp(110px,24vw,140px);aspect-ratio:1.22;border-radius:12px}.login-shell .hero-inner{gap:9px}.login-shell .hero-brand{font-size:9px;letter-spacing:.12em}.login-shell .hero-title{font-size:clamp(20px,5.2vw,28px);max-width:14ch}.login-footer{gap:13px}}

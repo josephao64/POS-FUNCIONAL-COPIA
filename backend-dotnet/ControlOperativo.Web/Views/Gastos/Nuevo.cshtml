@@ -1,0 +1,32 @@
+@model ControlOperativo.Web.Models.NuevoGastoViewModel
+@{ ViewData["Title"] = "Registrar gasto"; }
+<section class="purchase-form-page expense-form-page admin-module admin-module-form">
+    <a class="back-link" href="@Url.Action("Index", new { sucursalId = Model.SucursalId })">← Volver a gastos</a>
+    <header class="purchase-heading admin-module-heading"><div><span class="eyebrow">FINANZAS · EGRESOS</span><h1>Registrar gasto</h1><p>El movimiento se reflejará en caja o en el banco según quién realizó el pago.</p></div></header>
+    <form method="post" action="/gastos/nuevo" enctype="multipart/form-data" class="purchase-form payable-form">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="error-banner"></div>
+        <section class="purchase-details"><div class="purchase-grid">
+            @if (Model.EsSuperadmin) { <div><label asp-for="SucursalId">Sucursal</label><select asp-for="SucursalId" id="expense-branch" required><option value="">Seleccionar sucursal</option>@foreach (var b in Model.Sucursales) { <option value="@b.Id">@b.Nombre</option> }</select><span asp-validation-for="SucursalId"></span></div> } else { <input asp-for="SucursalId" type="hidden" /> <div><label>Sucursal</label><input value="@(Model.Sucursales.FirstOrDefault(x => x.Id == Model.SucursalId)?.Nombre ?? Model.SucursalId)" disabled /></div> }
+            <div><label asp-for="Fecha">Fecha</label><input asp-for="Fecha" type="date" max="@ControlOperativo.Domain.Entities.FechaOperativa.Hoy.ToString("yyyy-MM-dd")" /><span asp-validation-for="Fecha"></span></div>
+            <div><label asp-for="TipoId">Tipo de gasto</label><select asp-for="TipoId"><option value="">Seleccionar tipo</option>@foreach (var t in Model.Tipos) { <option value="@t.Id">@t.Nombre</option> }</select><span asp-validation-for="TipoId"></span></div>
+            <div><label asp-for="Beneficiario">Beneficiario</label><input asp-for="Beneficiario" list="expense-payees" placeholder="Nombre del beneficiario" /><datalist id="expense-payees">@foreach (var b in Model.Beneficiarios) { <option value="@b.Nombre"></option> }</datalist><span asp-validation-for="Beneficiario"></span></div>
+            <div><label asp-for="Monto">Monto (Q)</label><input asp-for="Monto" type="number" min="0.01" step="0.01" placeholder="0.00" /><span asp-validation-for="Monto"></span></div>
+            <div><label asp-for="PagadoPor">¿Quién pagó?</label><select asp-for="PagadoPor" id="expense-payer"><option>Sucursal</option><option>Propietaria</option><option>Cuenta bancaria del negocio</option></select></div>
+            <div><label asp-for="FormaPago">Forma de pago</label><select asp-for="FormaPago" id="expense-method"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Cheque</option></select></div>
+            <div class="expense-bank-field"><label asp-for="CuentaBancariaId">Cuenta bancaria</label><select asp-for="CuentaBancariaId"><option value="">Seleccionar cuenta</option>@foreach (var c in Model.CuentasBancarias) { <option value="@c.Id">@c.Banco · @c.Nombre (@c.Numero)</option> }</select><span asp-validation-for="CuentaBancariaId"></span></div>
+            <div><label asp-for="CuentaPorPagarId">Aplicar a factura pendiente (opcional)</label><select asp-for="CuentaPorPagarId"><option value="">Sin factura asociada</option>@foreach (var d in Model.Deudas) { <option value="@d.Id">@d.Proveedor · @d.Referencia · saldo Q @d.Saldo.ToString("N2")</option> }</select></div>
+            <div><label asp-for="Referencia">Referencia</label><input asp-for="Referencia" placeholder="No. de cheque, recibo o transferencia" /></div>
+            <div class="wide-field"><label asp-for="Descripcion">Descripción</label><textarea asp-for="Descripcion" rows="2" placeholder="Detalle del gasto"></textarea></div>
+            <div class="wide-field"><label asp-for="Observacion">Observaciones</label><textarea asp-for="Observacion" rows="2"></textarea></div>
+            <div class="wide-field"><label asp-for="Comprobante">Comprobante (opcional)</label><input asp-for="Comprobante" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" /><small>PDF o imagen · máximo 10 MB</small><span asp-validation-for="Comprobante"></span></div>
+        </div></section>
+        <footer class="purchase-footer"><span>Verifica la fecha, sucursal y origen antes de guardar.</span><button class="primary-button" type="submit">Guardar gasto</button></footer>
+    </form>
+</section>
+@section Scripts { <script>
+(() => { const payer=document.getElementById('expense-payer'), method=document.getElementById('expense-method'), bank=document.querySelector('.expense-bank-field'), branch=document.getElementById('expense-branch');
+const update=()=>{if(!payer||!method)return; bank.hidden=payer.value!=='Cuenta bancaria del negocio'; if(payer.value==='Sucursal')method.value='Efectivo'; if(payer.value==='Cuenta bancaria del negocio'&&!['Transferencia','Cheque'].includes(method.value))method.value='Transferencia'; [...method.options].forEach(o=>o.disabled=(payer.value==='Sucursal'&&o.value!=='Efectivo')||(payer.value==='Cuenta bancaria del negocio'&&!['Transferencia','Cheque'].includes(o.value)));};payer?.addEventListener('change',update);method?.addEventListener('change',update);update();
+branch?.addEventListener('change',()=>{if(branch.value)window.location.href=`/gastos/nuevo?sucursalId=${encodeURIComponent(branch.value)}`;});
+})();
+</script> }

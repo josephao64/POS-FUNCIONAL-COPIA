@@ -1,0 +1,27 @@
+@model ControlOperativo.Web.Models.UsuarioDetalleViewModel
+@{
+    ViewData["Title"] = "Detalle de usuario";
+    var user = Model.Usuario;
+}
+<section class="branch-page admin-module">
+    <header class="branch-heading admin-module-heading">
+        <div><a class="back-link" asp-action="Index">← Volver a usuarios</a><span class="eyebrow">SEGURIDAD · ACTIVIDAD DE CUENTA</span><h1>@user.Usuario</h1><p>@user.Uid</p></div>
+        <div class="heading-actions"><a class="primary-link" asp-action="Editar" asp-route-uid="@user.Uid">Editar cuenta</a><a class="primary-link" asp-action="RestablecerContrasena" asp-route-uid="@user.Uid">Restablecer contraseña</a></div>
+    </header>
+    @if (TempData["Success"] is string message) { <div class="success-banner">@message</div> }
+    <div class="user-detail-grid">
+        <article class="user-detail-card"><span class="eyebrow">PERFIL</span><dl>
+            <div><dt>Rol</dt><dd>@RolesUsuario.Etiqueta(user.Rol)</dd></div><div><dt>Sucursal</dt><dd>@Model.Sucursal</dd></div>
+            @if (user.Rol == "cocina") { <div><dt>Área de preparación</dt><dd>@(string.IsNullOrWhiteSpace(user.AreaPreparacionNombre) ? "Todas las áreas (monitor general)" : user.AreaPreparacionNombre)</dd></div> }
+            <div><dt>Estado</dt><dd>@(user.Deshabilitado ? "Deshabilitado" : "Activo")</dd></div>
+            <div><dt>Acceso</dt><dd>@(user.BloqueadoHasta is not null && user.BloqueadoHasta > DateTime.UtcNow ? $"Bloqueado hasta {user.BloqueadoHasta.Value.HoraGuatemala():g}" : user.DebeCambiarContrasena ? "Debe cambiar contraseña" : "Habilitado")</dd></div>
+            <div><dt>Último ingreso</dt><dd>@(user.UltimoAcceso?.HoraGuatemala().ToString("g") ?? "Sin ingresos")</dd></div>
+            <div><dt>Cuenta creada</dt><dd>@(user.CreadoAt?.HoraGuatemala().ToString("g") ?? "—")</dd></div>
+            <div><dt>Última actualización</dt><dd>@(user.ActualizadoAt?.HoraGuatemala().ToString("g") ?? "—")</dd></div>
+        </dl></article>
+        <article class="user-audit-card"><div><span class="eyebrow">REGISTRO DE SEGURIDAD</span><h2>Actividad reciente</h2><p>Hasta 50 cambios y acciones registrados para esta cuenta.</p></div>
+            @if (Model.Auditoria.Count == 0) { <div class="branch-empty"><strong>Sin actividad registrada</strong><span>Los cambios de acceso aparecerán aquí.</span></div> }
+            else { <div class="user-table-wrap"><table class="admin-module-table user-table"><thead><tr><th>Fecha</th><th>Acción</th><th>Realizada por</th><th>Detalle</th></tr></thead><tbody>@foreach(var item in Model.Auditoria){var details=ControlOperativo.Web.Presentation.AuditoriaPresentacion.DetalleUsuario(item.Detalle);<tr><td>@item.CreatedAt.HoraGuatemala().ToString("g")</td><td>@ControlOperativo.Web.Presentation.AuditoriaPresentacion.Accion(item.Accion)</td><td>@item.Actor</td><td class="audit-detail">@if(details.Count>0){<ul>@foreach(var detail in details){<li><strong>@detail.Campo:</strong> @detail.Despues</li>}</ul>}else{<span>La acción quedó registrada.</span>}</td></tr>}</tbody></table></div> }
+        </article>
+    </div>
+</section>

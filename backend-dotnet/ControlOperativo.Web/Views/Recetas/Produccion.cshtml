@@ -1,0 +1,203 @@
+@model ControlOperativo.Web.Models.ProduccionViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Producción";
+    var selected = Model.Ordenes.FirstOrDefault(x => x.Id == Model.OrdenId);
+    var detail = selected?.Detalle;
+    var canWrite = Model.SucursalId != "all";
+    string Number(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    string Branch(string id) => Model.Sucursales.FirstOrDefault(x => x.Id == id)?.Nombre ?? id;
+}
+<section class="branch-page admin-module production-page">
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <h1>Producción</h1>
+            <p>Planifica lotes de insumos elaborados y registra el consumo real de materia prima.</p>
+        </div>
+        <div class="production-actions">
+            @if (User.IsInRole("superadmin") || User.IsInRole("encargado") || User.IsInRole("produccion"))
+            {
+                <a class="secondary-button" asp-controller="Mermas" asp-action="Index" asp-route-ubicacionId="@(Model.SucursalId == "all" ? null : Model.SucursalId)">Registrar merma</a>
+            }
+            @if (User.IsInRole("admin") || User.IsInRole("superadmin"))
+            {
+                <a class="secondary-button" asp-action="Index" asp-route-seccion="subrecetas" asp-route-sucursalId="@Model.SucursalId">Recetas de insumos</a>
+            }
+            @if (canWrite)
+            {
+                <a class="primary-link" asp-action="Produccion" asp-route-sucursalId="@Model.SucursalId" asp-route-nueva="true">Nueva orden</a>
+            }
+        </div>
+    </header>
+    @if (User.IsInRole("superadmin"))
+    {
+        <form class="admin-module-filter production-actions" asp-action="Produccion" method="get">
+            @if (Model.MostrarNueva)
+            {
+                <input type="hidden" name="nueva" value="true" />
+                <input type="hidden" name="recetaId" value="@Model.Nueva.RecetaId" />
+            }
+            <label>Sucursal
+                <select name="sucursalId">
+                    <option value="all" selected="@(!canWrite)">Todas las sucursales</option>
+                    @foreach (var branch in Model.Sucursales)
+                    {
+                        <option value="@branch.Id" selected="@(Model.SucursalId == branch.Id)">@branch.Nombre</option>
+                    }
+                </select>
+            </label>
+            <button class="filter-button" type="submit">@(Model.MostrarNueva ? "Continuar" : "Consultar")</button>
+        </form>
+    }
+    @if (!canWrite)
+    {
+        <p class="production-note">@(Model.MostrarNueva ? "Selecciona una sucursal para continuar con la nueva orden." : "Selecciona una sucursal para crear o completar órdenes.")</p>
+    }
+    @if (TempData["Success"] is string message)
+    {
+        <p class="success-banner" role="status">@message</p>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="error-banner" role="alert">@error</p>
+    }
+    <div asp-validation-summary="All" class="error-banner"></div>
+
+    @if (Model.MostrarNueva && canWrite)
+    {
+        <section class="purchase-panel production-section" aria-labelledby="production-new">
+            <h2 id="production-new">Nueva orden</h2>
+            <p>@Branch(Model.SucursalId)</p>
+            @if (Model.Recetas.Count == 0)
+            {
+                <p>Activa una receta de insumo antes de planificar.</p>
+            }
+            else
+            {
+                <form asp-action="CrearOrden" method="post">
+                    <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                    <input type="hidden" name="OperacionId" value="@Model.Nueva.OperacionId" />
+                    <div class="production-fields">
+                        <label>Insumo y receta
+                            <select name="RecetaId" required>
+                                <option value="">Selecciona una receta activa</option>
+                                @foreach (var recipe in Model.Recetas)
+                                {
+                                    <option value="@recipe.Id" selected="@(Model.Nueva.RecetaId == recipe.Id)">@recipe.Producto · @recipe.Codigo · rinde @Number(recipe.Rendimiento) @recipe.Unidad</option>
+                                }
+                            </select>
+                        </label>
+                        <label>Cantidad planeada
+                            <input name="Cantidad" type="number" min="0.001" step="0.001" value="@(Model.Nueva.Cantidad > 0 ? Number(Model.Nueva.Cantidad) : "")" required />
+                        </label>
+                    </div>
+                    <label>Observación <textarea name="Observacion" maxlength="1000">@Model.Nueva.Observacion</textarea></label>
+                    <p>El inventario se actualiza al completar la orden con el consumo real y las unidades buenas.</p>
+                    <div class="production-actions">
+                        <a class="secondary-button" asp-action="Produccion" asp-route-sucursalId="@Model.SucursalId">Cancelar</a>
+                        <button class="filter-button" type="submit">Crear orden</button>
+                    </div>
+                </form>
+            }
+        </section>
+    }
+
+    @if (selected is not null && detail is not null)
+    {
+        <section class="purchase-panel production-section" aria-labelledby="production-detail">
+            <h2 id="production-detail">@selected.Producto</h2>
+            <p>@Branch(selected.SucursalId) · Receta v@detail.VersionReceta · Planificado @Number(selected.CantidadPlaneada) @detail.Unidad</p>
+            @if (selected.Estado == "Pendiente" && canWrite)
+            {
+                <form asp-action="Completar" asp-route-id="@selected.Id" method="post">
+                    <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                    <div class="production-table">
+                        <table class="admin-module-table">
+                            <thead><tr><th>Materia prima</th><th>Consumo sugerido</th><th>Existencia registrada</th><th>Consumo real</th></tr></thead>
+                            <tbody>
+                                @for (var i = 0; i < detail.Ingredientes.Count; i++)
+                                {
+                                    var item = detail.Ingredientes[i];
+                                    var value = Model.Cierre.Consumos.FirstOrDefault(x => x.ProductoId == item.ProductoId)?.Cantidad ?? item.CantidadSugerida;
+                                    <tr>
+                                        <td>@item.Nombre</td>
+                                        <td>@Number(item.CantidadSugerida) @item.Unidad</td>
+                                        <td>@Number(Model.ExistenciasIngredientes.GetValueOrDefault(item.ProductoId)) @item.Unidad</td>
+                                        <td>
+                                            <input type="hidden" name="Consumos[@i].ProductoId" value="@item.ProductoId" />
+                                            <input type="number" name="Consumos[@i].Cantidad" aria-label="Consumo real de @item.Nombre" value="@Number(value)" min="0.001" step="0.001" required />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="production-fields">
+                        <label>Cantidad buena (@detail.Unidad)<input type="number" name="CantidadProducida" value="@Number(Model.Cierre.CantidadProducida)" min="0.001" step="0.001" required /></label>
+                        <label>Merma medida<input type="number" name="Merma" value="@Number(Model.Cierre.Merma)" min="0" step="0.001" /></label>
+                        <label>Unidad de la merma<input name="UnidadMerma" maxlength="40" value="@Model.Cierre.UnidadMerma" placeholder="Ej. kg" /></label>
+                        <label>Motivo de la merma<input name="MotivoMerma" maxlength="300" value="@Model.Cierre.MotivoMerma" /></label>
+                        <label>Vencimiento del lote elaborado<input type="date" name="FechaVencimiento" value="@Model.Cierre.FechaVencimiento?.ToString("yyyy-MM-dd")" /></label>
+                    </div>
+                    <label>Observación <textarea name="Observacion" maxlength="1000">@Model.Cierre.Observacion</textarea></label>
+                    <div class="production-actions">
+                        <a class="secondary-button" asp-action="Produccion" asp-route-sucursalId="@Model.SucursalId">Volver</a>
+                        <button type="submit" class="filter-button">Completar y actualizar inventario</button>
+                    </div>
+                </form>
+            }
+            else if (detail.CostoTotal is decimal total)
+            {
+                <dl class="production-totals">
+                    <div><dt>Producido</dt><dd>@Number(selected.CantidadProducida ?? 0) @detail.Unidad</dd></div>
+                    <div><dt>Costo total</dt><dd>Q @total.ToString("N2")</dd></div>
+                    <div><dt>Costo unitario</dt><dd>Q @detail.CostoUnitario?.ToString("N4")</dd></div>
+                    <div><dt>Merma</dt><dd>@Number(detail.Merma) @detail.UnidadMerma @detail.MotivoMerma</dd></div>
+                </dl>
+                <div class="production-table">
+                    <table class="admin-module-table">
+                        <thead><tr><th>Materia prima</th><th>Consumo real</th><th>Costo unitario</th><th>Lotes de origen</th></tr></thead>
+                        <tbody>
+                            @foreach (var item in detail.Consumos)
+                            {
+                                <tr>
+                                    <td>@item.Nombre</td><td>@Number(item.Cantidad) @detail.Ingredientes.FirstOrDefault(x => x.ProductoId == item.ProductoId)?.Unidad</td>
+                                    <td>Q @item.CostoUnitario.ToString("N4")</td>
+                                    <td>@(item.Lotes is { Count: > 0 } ? string.Join(" · ", item.Lotes.Select(lote => $"{lote.Codigo} ({Number(lote.Cantidad)})")) : "Saldo sin lote")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p>Lote elaborado <strong>@detail.LoteElaborado</strong> @detail.FechaVencimiento?.ToString("dd/MM/yyyy")</p>
+                <div class="production-actions">
+                    <a class="secondary-button" asp-controller="Productos" asp-action="Index" asp-route-inventario="true"
+                       asp-route-sucursalId="@selected.SucursalId" asp-route-q="@selected.Id">Rastrear lote en Kardex</a>
+                </div>
+            }
+        </section>
+    }
+
+    <h2>Órdenes de producción</h2>
+    <div class="production-table">
+        <table class="admin-module-table">
+            <thead><tr><th>Fecha</th><th>Sucursal</th><th>Insumo</th><th>Planeado</th><th>Producido</th><th>Estado</th><th>Acción</th></tr></thead>
+            <tbody>
+                @if (Model.Ordenes.Count == 0)
+                {
+                    <tr><td colspan="7">Todavía no hay órdenes para esta consulta.</td></tr>
+                }
+                @foreach (var order in Model.Ordenes)
+                {
+                    <tr>
+                        <td>@order.CreatedAt.HoraGuatemala().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@Branch(order.SucursalId)</td><td>@order.Producto</td>
+                        <td>@Number(order.CantidadPlaneada)</td><td>@(order.CantidadProducida is decimal qty ? Number(qty) : "—")</td>
+                        <td><span class="production-status" data-complete="@(order.Estado == "Completada" ? "true" : "false")">@order.Estado</span></td>
+                        <td><a class="secondary-button" asp-action="Produccion" asp-route-sucursalId="@Model.SucursalId" asp-route-orden="@order.Id">@(canWrite && order.Estado == "Pendiente" ? "Abrir cierre" : "Ver orden")</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

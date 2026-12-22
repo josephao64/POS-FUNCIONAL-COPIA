@@ -1,0 +1,66 @@
+.pedido-modalidad {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    padding: .22rem .6rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: .78rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: normal;
+}
+.pedido-modalidad--mesa { color: #1e40af; background: #eff6ff; }
+.pedido-modalidad--llevar { color: #9a3412; background: #fff7ed; }
+.pedido-modalidad--pedidosya { color: #991b1b; background: #fef2f2; }
+.pos-mode-sheet .pos-modality-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pos-modality-card[data-select-mode="mesa"] .pos-modality-icon,
+.pos-order-mode-bar.is-mesa { color: #1e40af; background: #eff6ff; }
+.pos-modality-card[data-select-mode="llevar"] .pos-modality-icon,
+.pos-order-mode-bar.is-llevar:not(.pedido-origen-pedidosya) { color: #9a3412; background: #fff7ed; }
+.pos-modality-card[data-select-mode="pedidosya"] .pos-modality-icon { color: #991b1b; background: #fef2f2; }
+.kitchen-card > .pedido-modalidad { margin: .2rem 0 .35rem; }
+.venta-row-voided .pedido-modalidad { opacity: .85; }
+.lv-table td > .pedido-modalidad { display: flex; margin-top: .3rem; }
+.pos-ready-card.pedido-tipo--mesa { border-left-color: #1e40af; }
+.pos-ready-card.pedido-tipo--llevar { border-left-color: #b45309; }
+.pos-ready-card.pedido-tipo--pedidosya { border-left-color: #b91c1c; }
+.pos-direct-origin {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    padding: .5rem .75rem;
+    font-size: .85rem;
+    font-weight: 600;
+}
+.pos-direct-origin[hidden] { display: none; }
+.pos-direct-origin select {
+    min-height: 40px;
+    max-width: 60%;
+    padding: .35rem .6rem;
+    border: 1px solid #a8bdc1;
+    border-radius: 9px;
+    color: #1f2933;
+    background: #fff;
+    font: inherit;
+}
+.pos-order-mode-bar.pedido-origen-pedidosya,
+.pos-modality-card.pedido-modalidad--pedidosya,
+.pos-table-banner.is-pedidosya {
+    color: #991b1b;
+    background: #fef2f2;
+    border-color: #fca5a5;
+}
+@media print {
+    .pedido-modalidad { color: #000; background: #fff; border-color: #000; }
+}
+.pos-table-banner.is-mesa { color:#1e40af; background:#eff6ff; border-color:#93c5fd; }
+.pos-table-banner.is-llevar { color:#9a3412; background:#fff7ed; border-color:#fdba74; }
+.kh-row-summary .pedido-modalidad--mesa { color:#1e40af; background:#eff6ff; }
+.kh-row-summary .pedido-modalidad--llevar { color:#9a3412; background:#fff7ed; }
+.kh-row-summary .pedido-modalidad--pedidosya { color:#991b1b; background:#fef2f2; }
+@media print {
+ .pedido-modalidad,.pos-table-banner { color:#000!important; background:#fff!important; border-color:#000!important; }
+}

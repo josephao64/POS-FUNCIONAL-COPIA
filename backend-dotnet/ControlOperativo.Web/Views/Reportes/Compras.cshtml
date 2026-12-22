@@ -1,0 +1,55 @@
+@model ControlOperativo.Web.Models.ComprasProductosViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Compras por producto";
+    ViewData["ReportScope"] = Model.SucursalId;
+    var culture = CultureInfo.GetCultureInfo("es-GT");
+    var filas = Model.Reporte?.Filas;
+    var proveedores = Model.Reporte?.Proveedores ?? [];
+}
+<section class="hp-page report-page admin-module">
+    <header class="hp-head admin-module-heading">
+        <div><p class="hp-eyebrow">ABASTECIMIENTO · REPORTES</p><h1>Compras por producto</h1><p>Cantidades, costos y proveedores del periodo seleccionado.</p></div>
+        <a class="hp-button" asp-controller="Compras" asp-action="Index" asp-route-sucursalId="@Model.SucursalId">Ver compras</a>
+    </header>
+    <partial name="_Navegacion" />
+    <form method="get" class="admin-module-filter hp-filters" novalidate>
+        @if (User.IsInRole("superadmin"))
+        {
+            <div class="report-field"><label for="report-branch">Sucursal</label><select id="report-branch" asp-for="SucursalId"><option value="all">Todas las sucursales</option>@foreach (var s in Model.Sucursales) { <option value="@s.Id">@s.Nombre</option> }</select></div>
+        }
+        <div class="report-field"><label for="report-from">Desde</label><input id="report-from" asp-for="Desde" type="date" asp-format="{0:yyyy-MM-dd}" aria-describedby="from-error" aria-invalid="@((ViewData.ModelState[nameof(Model.Desde)]?.Errors.Count > 0).ToString().ToLowerInvariant())"/><span id="from-error" asp-validation-for="Desde"></span></div>
+        <div class="report-field"><label for="report-to">Hasta</label><input id="report-to" asp-for="Hasta" type="date" asp-format="{0:yyyy-MM-dd}" aria-describedby="to-error" aria-invalid="@((ViewData.ModelState[nameof(Model.Hasta)]?.Errors.Count > 0).ToString().ToLowerInvariant())"/><span id="to-error" asp-validation-for="Hasta"></span></div>
+        <div class="report-field"><label for="report-vendor">Proveedor</label><select id="report-vendor" asp-for="Proveedor"><option value="">Todos los proveedores</option>@if (!string.IsNullOrEmpty(Model.Proveedor) && !proveedores.Contains(Model.Proveedor)) { <option value="@Model.Proveedor">@Model.Proveedor</option> }@foreach (var p in proveedores) { <option value="@p">@p</option> }</select></div>
+        <div class="report-field"><label for="report-type">Tipo</label><select id="report-type" asp-for="Tipo" aria-describedby="type-error" aria-invalid="@((ViewData.ModelState[nameof(Model.Tipo)]?.Errors.Count > 0).ToString().ToLowerInvariant())"><option value="">Todos</option><option value="Contado">Contado</option><option value="Crédito">Crédito</option></select><span id="type-error" asp-validation-for="Tipo"></span></div>
+        <button class="hp-button hp-primary" type="submit">Consultar</button>
+        <a class="hp-button" asp-action="Compras">Restablecer filtros</a>
+    </form>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="report-error" role="alert" tabindex="-1" id="report-error"><strong>Revisa los filtros.</strong><div asp-validation-summary="All"></div></div>
+    }
+    @if (Model.ErrorConsulta is string error) { <div class="report-error" role="alert">@error</div> }
+    @if (filas is not null)
+    {
+        <div class="report-summary"><p><strong>@Model.Desde?.ToString("dd/MM/yyyy") – @Model.Hasta?.ToString("dd/MM/yyyy")</strong><br/>@(Model.SucursalId == "all" ? "Todas las sucursales" : Model.Sucursales.FirstOrDefault(s => s.Id == Model.SucursalId)?.Nombre) · @filas.Count productos · Total comprado: <strong>Q @filas.Sum(x => x.Total).ToString("N2", culture)</strong></p>
+            <div class="report-actions"><a class="hp-button hp-primary" asp-route="ComprasProductosCsv" asp-route-desde="@Model.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Hasta?.ToString("yyyy-MM-dd")" asp-route-sucursalId="@Model.SucursalId" asp-route-proveedor="@Model.Proveedor" asp-route-tipo="@Model.Tipo">Descargar CSV</a><button class="hp-button" type="button" id="print-report">Imprimir / Guardar PDF</button></div>
+        </div>
+        <p class="report-note">El precio promedio se calcula dividiendo el importe entre la cantidad comprada. Las compras se cuentan por producto; una compra puede incluir varios productos.</p>
+        <div class="hp-table-wrap" role="region" aria-label="Compras por producto; desplaza horizontalmente para ver todas las columnas" tabindex="0">
+            <table class="admin-module-table hp-table"><caption class="report-caption">Compras por producto del periodo</caption><thead><tr><th scope="col">Producto</th><th scope="col" class="hp-num">Cantidad</th><th scope="col" class="hp-num">Compras</th><th scope="col" class="hp-num">Precio promedio</th><th scope="col" class="hp-num">Mínimo</th><th scope="col" class="hp-num">Máximo</th><th scope="col" class="hp-num">Total</th><th scope="col">Proveedores</th></tr></thead><tbody>
+            @foreach (var row in filas)
+            {
+                <tr><th scope="row">@row.Producto</th><td class="hp-num">@row.Cantidad.ToString("N3", culture)</td><td class="hp-num">@row.Compras</td><td class="hp-num">Q @row.Promedio.ToString("N2", culture)</td><td class="hp-num">Q @row.PrecioMin.ToString("N2", culture)</td><td class="hp-num">Q @row.PrecioMax.ToString("N2", culture)</td><td class="hp-num">Q @row.Total.ToString("N2", culture)</td><td>@row.Proveedores</td></tr>
+            }
+            @if (filas.Count == 0) { <tr><td colspan="8" class="hp-empty"><strong>No hay compras con estos filtros.</strong><br/>Prueba otro periodo o restablece los filtros.</td></tr> }
+            </tbody><tfoot><tr><th scope="row" colspan="6">Total comprado</th><td class="hp-num">Q @filas.Sum(x => x.Total).ToString("N2", culture)</td><td></td></tr></tfoot></table>
+        </div>
+    }
+</section>
+@section Scripts {
+    <script>
+        document.getElementById('print-report')?.addEventListener('click', () => window.print());
+        document.getElementById('report-error')?.focus();
+    </script>
+}

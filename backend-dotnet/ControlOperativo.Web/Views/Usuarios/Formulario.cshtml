@@ -1,0 +1,102 @@
+@model ControlOperativo.Web.Models.UsuarioFormViewModel
+@{
+    var editing = Model.Uid is not null;
+    ViewData["Title"] = editing ? "Editar usuario" : "Crear usuario";
+    var action = editing ? "Editar" : "Nuevo";
+}
+<section class="login-card user-form-card admin-module admin-module-form">
+    <a class="back-link" asp-action="Index">← Volver a usuarios</a>
+    <header class="admin-module-heading">
+        <div>
+            <span class="eyebrow">SEGURIDAD · ADMINISTRACIÓN</span>
+            <h1>@(editing ? "Editar usuario" : "Nueva cuenta")</h1>
+            <p>@(editing ? "Actualiza el acceso y alcance de esta cuenta." : "Crea una cuenta para el equipo operativo.")</p>
+        </div>
+    </header>
+    <form asp-action="@action" asp-route-uid="@Model.Uid" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="login-error"></div>
+        <label asp-for="Usuario">Nombre de usuario</label>
+        <input asp-for="Usuario" autocomplete="off" required />
+        <span asp-validation-for="Usuario" class="login-error"></span>
+        <label asp-for="Rol">Rol</label>
+        @if (User.IsInRole("superadmin"))
+        {
+            <select asp-for="Rol" id="role-select"><option value="viewer">Cajero</option><option value="cocina">Cocina</option><option value="inventario">Encargado de bodega central</option><option value="abastecimiento">Encargado de abastecimiento de sucursal</option><option value="admin">Administración</option><option value="encargado">Encargado de sucursal</option><option value="produccion">Producción</option><option value="superadmin">Superadmin</option></select>
+        }
+        else
+        {
+            <select asp-for="Rol" id="role-select"><option value="viewer">Cajero</option><option value="cocina">Cocina</option></select>
+        }
+        <span asp-validation-for="Rol" class="login-error"></span>
+        <div class="branch-field" id="branch-field" hidden="@(Model.Rol is "superadmin" or "inventario" ? "hidden" : null)">
+            <label asp-for="SucursalId">Sucursal</label>
+            @if (User.IsInRole("superadmin"))
+            {
+                <select asp-for="SucursalId"><option value="">Selecciona una sucursal</option>@foreach (var branch in Model.Sucursales) { <option value="@branch.Id">@branch.Nombre</option> }</select>
+            }
+            else
+            {
+                <input type="hidden" asp-for="SucursalId" /><input value="@(Model.Sucursales.FirstOrDefault(x => x.Id == Model.SucursalId)?.Nombre ?? Model.SucursalId)" disabled />
+            }
+            <span asp-validation-for="SucursalId" class="login-error"></span>
+        </div>
+        <div class="branch-field" id="kitchen-area-field" hidden="@(Model.Rol != "cocina" ? "hidden" : null)">
+            <label asp-for="AreaPreparacionId">Área de preparación</label>
+            <select asp-for="AreaPreparacionId" id="kitchen-area-select">
+                @foreach (var area in Model.AreasPreparacion)
+                {
+                    <option value="@area.Id">@area.Nombre@(area.EsPredeterminada ? " (predeterminada)" : "")</option>
+                }
+                <option value="">Todas las áreas (monitor general)</option>
+            </select>
+            <small>Define qué comandas verá esta cuenta en el monitor de preparación. Puedes crear o editar áreas desde <a href="/cocina-configuracion">Configuración de cocina</a>.</small>
+            <span asp-validation-for="AreaPreparacionId" class="login-error"></span>
+        </div>
+        <label asp-for="Password">@(editing ? "Nueva contraseña (opcional)" : "Contraseña inicial")</label>
+        <input asp-for="Password" autocomplete="new-password" placeholder="Mínimo 10 caracteres" required="@(!editing)" />
+        <span asp-validation-for="Password" class="login-error"></span>
+        <label asp-for="Pin">@(editing ? (Model.TienePin ? "Cambiar PIN único (opcional, 4 a 6 dígitos)" : "Asignar PIN único (opcional, 4 a 6 dígitos)") : "PIN único de usuario (opcional, 4 a 6 dígitos)")</label>
+        <input asp-for="Pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="off" placeholder="@(Model.TienePin ? "Ya tiene PIN · déjalo vacío para conservarlo" : "Ej. 4827 (único por usuario)")" />
+        <small>Permite autorizar acciones rápidas en el POS sin digitar usuario y contraseña. No puede repetirse entre usuarios.</small>
+        <span asp-validation-for="Pin" class="login-error"></span>
+        <label class="check-row"><input asp-for="DebeCambiarContrasena" /> Obligar a cambiarla en el siguiente ingreso</label>
+        <label class="check-row"><input asp-for="Deshabilitado" /> Cuenta deshabilitada</label>
+        <button type="submit">@(editing ? "Guardar cambios" : "Crear cuenta")</button>
+    </form>
+    <small>Las contraseñas se guardan cifradas de forma segura y nunca se muestran.</small>
+</section>
+<script>
+    (() => {
+        const roleSelect = document.getElementById('role-select');
+        const branchField = document.getElementById('branch-field');
+        const branchSelect = branchField?.querySelector('select');
+        const areaField = document.getElementById('kitchen-area-field');
+        const areaSelect = document.getElementById('kitchen-area-select');
+        const defaultAreaId = '@ControlOperativo.Domain.Entities.AreaPreparacionConstantes.CocinaGeneralId';
+        const isEditing = @(editing ? "true" : "false");
+
+        const syncFields = () => {
+            if (!roleSelect) return;
+            const role = roleSelect.value;
+            const globalRole = ['superadmin', 'inventario'].includes(role);
+            if (branchField) branchField.hidden = globalRole;
+            if (branchSelect) {
+                branchSelect.required = !globalRole;
+                if (globalRole) branchSelect.value = '';
+            }
+            const isKitchen = role === 'cocina';
+            if (areaField) areaField.hidden = !isKitchen;
+            if (areaSelect) {
+                areaSelect.disabled = !isKitchen;
+                if (isKitchen && !isEditing && !areaSelect.value) {
+                    const defOpt = [...areaSelect.options].find(o => o.value === defaultAreaId);
+                    if (defOpt) areaSelect.value = defaultAreaId;
+                }
+            }
+        };
+
+        roleSelect?.addEventListener('change', syncFields);
+        syncFields();
+    })();
+</script>

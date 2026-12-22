@@ -1,0 +1,10 @@
+@{ var path = Context.Request.Path.Value ?? ""; var scope = ViewData["ReportScope"] as string; }
+<nav class="report-actions report-nav" aria-label="Reportes operativos">
+    <a class="hp-button" href="/reportes/pagos@(string.IsNullOrEmpty(scope) ? "" : "?sucursalId=" + Uri.EscapeDataString(scope))" aria-current="@(path.StartsWith("/reportes/pagos", StringComparison.Ordinal) && !path.EndsWith("/datos", StringComparison.OrdinalIgnoreCase) ? "page" : null)">Pagos y salidas</a>
+    <a class="hp-button" asp-controller="ReporteComprasGastos" asp-action="Index" asp-route-sucursalId="@scope" aria-current="@(path.StartsWith("/reportes/compras-gastos", StringComparison.Ordinal) ? "page" : null)">Compras y gastos</a>
+    <a class="hp-button" asp-controller="Reportes" asp-action="Compras" asp-route-sucursalId="@scope" aria-current="@(path == "/reportes/compras" ? "page" : null)">Compras por producto</a>
+    <a class="hp-button" asp-controller="Reportes" asp-action="CuentasPorPagar" asp-route-sucursalId="@scope" aria-current="@(path == "/reportes/cuentas-por-pagar" ? "page" : null)">Cuentas por pagar</a>
+    <a class="hp-button" asp-controller="Reportes" asp-action="Proveedores" asp-route-sucursalId="@scope" aria-current="@(path == "/reportes/proveedores" ? "page" : null)">Resumen de proveedores</a>
+    <a class="hp-button" asp-controller="Reportes" asp-action="Bancos" asp-route-sucursalId="@scope" aria-current="@(path == "/reportes/bancos" ? "page" : null)">Movimientos bancarios</a>
+    <a class="hp-button" asp-controller="Reportes" asp-action="CreditosBancarios" asp-route-sucursalId="@scope" aria-current="@(path == "/reportes/creditos-bancarios" ? "page" : null)">Créditos y depósitos</a>
+</nav>

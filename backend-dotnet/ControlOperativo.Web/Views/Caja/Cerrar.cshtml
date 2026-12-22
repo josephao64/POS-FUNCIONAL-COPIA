@@ -1,0 +1,15 @@
+@model ControlOperativo.Web.Models.CerrarCajaViewModel
+@{ ViewData["Title"]="Cerrar turno"; }
+<section class="purchase-form-page cash-close-page">
+    <a class="back-link" href="/caja">← Volver a caja</a>
+    <header class="purchase-heading"><h1>Cerrar turno</h1><p>@Model.SucursalNombre · @Model.Estado.Turno · @Model.Estado.Fecha?.ToString("dd/MM/yyyy")</p></header>
+    <form method="post" action="/caja/cerrar" class="cash-close-form">
+        @Html.AntiForgeryToken()<input type="hidden" asp-for="AperturaId" />
+        <div asp-validation-summary="ModelOnly" class="error-banner"></div>
+        <label for="dejaEnCaja">Dinero que dejas en caja para el siguiente turno</label><div class="cash-close-money"><span>Q</span><input id="dejaEnCaja" asp-for="DejaEnCaja" type="number" min="0" step="0.01" required /></div><span asp-validation-for="DejaEnCaja"></span>
+        <label for="totalFel">Total facturado FEL durante el turno</label><div class="cash-close-money"><span>Q</span><input id="totalFel" asp-for="TotalFel" type="number" min="0" step="0.01" required /></div><span asp-validation-for="TotalFel"></span>
+        <label class="cash-close-confirm"><input asp-for="ConfirmoCompras" /><span>Revisé las compras registradas en este turno.</span></label><span asp-validation-for="ConfirmoCompras"></span>
+        <label class="cash-close-confirm"><input asp-for="ConfirmoGastos" /><span>Revisé los gastos y salidas registrados en este turno.</span></label><span asp-validation-for="ConfirmoGastos"></span>
+        <footer><p>Al cerrar, la caja no aceptará más ventas ni movimientos. La administración podrá consultar el cuadre y su efectivo liquidable.</p><button type="submit" class="primary-button">Confirmar cierre</button></footer>
+    </form>
+</section>

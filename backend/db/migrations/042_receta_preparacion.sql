@@ -1,0 +1,3 @@
+ALTER TABLE recetas ADD COLUMN IF NOT EXISTS preparacion TEXT NOT NULL DEFAULT '';
+ALTER TABLE pos_venta_items ADD COLUMN IF NOT EXISTS preparacion_snapshot TEXT NOT NULL DEFAULT '';
+ALTER TABLE comanda_items ADD COLUMN IF NOT EXISTS preparacion_snapshot TEXT NOT NULL DEFAULT '';

@@ -1,0 +1,92 @@
+@model BancosViewModel
+@{
+    ViewData["Title"] = "Bancos";
+    string NombreTipo(string tipo) => tipo switch {
+        "deposito_cierre" => "Depósito de cierre", "deposito_manual" => "Depósito manual", "otro_ingreso" => "Otro ingreso",
+        "pago_proveedor" => "Pago a proveedor", "pago_servicio" => "Pago de servicio", "transferencia" => "Transferencia",
+        "otro_egreso" => "Otro egreso", _ => tipo };
+    var movimientosVigentes = Model.Movimientos.Where(x => x.Estado == "Registrado").ToList();
+}
+<section class="bank-page admin-module">
+    <header class="bank-heading admin-module-heading"><div><h1>Bancos</h1><p>Cuentas de la empresa y movimientos registrados</p></div>
+        <div class="bank-actions"><a href="#cuentas">Cuentas</a><a href="#movimientos">Movimientos</a><a href="/bancos/cierres">Conciliación mensual</a><a asp-controller="Reportes" asp-action="Bancos" asp-route-desde="@Model.Desde.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Hasta.ToString("yyyy-MM-dd")" asp-route-sucursalId="@Model.SucursalId" asp-route-cuentaId="@Model.CuentaId" asp-route-naturaleza="@Model.Naturaleza" asp-route-incluirAnulados="@Model.IncluirAnulados">Reporte / exportar</a></div>
+    </header>
+    @if (TempData["BankSuccess"] is string success) { <div class="bank-alert success" role="status">@success</div> }
+    @if (TempData["BankError"] is string error) { <div class="bank-alert error" role="alert">@error</div> }
+
+    <section id="cuentas" class="bank-section">
+        <header class="bank-section-heading"><div><h2>Cuentas bancarias</h2><p>El saldo se calcula con el saldo inicial y los movimientos vigentes.</p></div><span>@Model.Cuentas.Count cuenta(s)</span></header>
+        <div class="bank-table-wrap" tabindex="0" role="region" aria-label="Cuentas bancarias"><table class="admin-module-table bank-table"><thead><tr><th>Cuenta</th><th>Sucursales</th><th>Saldo inicial</th><th>Entradas</th><th>Salidas</th><th>Saldo actual</th><th>Estado</th></tr></thead><tbody>
+            @foreach(var cuenta in Model.Cuentas)
+            {
+                <tr><td><strong>@cuenta.Banco</strong><small>@cuenta.Nombre · @cuenta.TipoCuenta</small><small>•••• @cuenta.Numero</small></td>
+                    <td>@(cuenta.Sucursales.Count == 0 ? "Sin sucursal" : string.Join(", ", cuenta.Sucursales.Select(x => x.Nombre)))</td>
+                    <td>Q @cuenta.SaldoInicial.ToString("N2")</td><td class="bank-positive">Q @cuenta.Entradas.ToString("N2")</td>
+                    <td class="bank-negative">Q @cuenta.Salidas.ToString("N2")</td><td><strong>Q @cuenta.Saldo.ToString("N2")</strong></td>
+                    <td><span class="bank-state @(cuenta.Activa ? "active" : "inactive")">@(cuenta.Activa ? "Activa" : "Inactiva")</span>
+                        @if(Model.EsSuperadmin || cuenta.Sucursales.Count == 1 && cuenta.Sucursales[0].Id == Model.Sucursales.FirstOrDefault()?.Id){<details class="bank-row-edit"><summary>Editar</summary><form asp-action="EditarCuenta" asp-route-id="@cuenta.Id" method="post" class="bank-row-form">
+                            @Html.AntiForgeryToken()<label>Banco<input name="Banco" value="@cuenta.Banco" maxlength="80" required /></label><label>Nombre<input name="Nombre" value="@cuenta.Nombre" maxlength="120" /></label>
+                            <label>Número<input name="Numero" value="@cuenta.Numero" maxlength="60" required /></label><label>Tipo<select name="TipoCuenta"><option selected="@(cuenta.TipoCuenta=="Monetaria")">Monetaria</option><option selected="@(cuenta.TipoCuenta=="Ahorro")">Ahorro</option><option selected="@(cuenta.TipoCuenta=="Otra")">Otra</option></select></label>
+                            <label>Saldo inicial<input name="SaldoInicial" type="number" min="0" step="0.01" value="@cuenta.SaldoInicial.ToString(System.Globalization.CultureInfo.InvariantCulture)" required /></label>
+                            @if(Model.EsSuperadmin){<fieldset class="bank-branch-options"><legend>Sucursales</legend>@foreach(var s in Model.Sucursales){<label><input type="checkbox" name="Sucursales" value="@s.Id" checked="@cuenta.Sucursales.Any(a=>a.Id==s.Id)" />@s.Nombre</label>}</fieldset>}
+                            else if(Model.Sucursales.FirstOrDefault() is { } sede){<input type="hidden" name="Sucursales" value="@sede.Id" />}
+                            <label class="bank-active-check"><input type="checkbox" name="Activa" value="true" checked="@cuenta.Activa" /><input type="hidden" name="Activa" value="false" />Cuenta activa</label><button type="submit" class="secondary-button">Guardar cambios</button>
+                        </form></details>}
+                    </td></tr>
+            }
+        </tbody></table>
+        @if(Model.Cuentas.Count == 0){<div class="branch-empty"><strong>Aún no hay cuentas bancarias</strong><span>Registra una cuenta para asociar movimientos financieros.</span></div>}
+        </div>
+        <details class="bank-form-disclosure"><summary>Registrar cuenta bancaria</summary>
+            <form asp-action="NuevaCuenta" method="post" class="bank-form">
+                @Html.AntiForgeryToken()
+                <label>Banco<input name="Banco" maxlength="80" required /></label><label>Nombre de cuenta<input name="Nombre" maxlength="120" /></label>
+                <label>Número de cuenta<input name="Numero" maxlength="60" required /></label>
+                <label>Tipo<select name="TipoCuenta"><option>Monetaria</option><option>Ahorro</option><option>Otra</option></select></label>
+                <label>Saldo inicial (Q)<input name="SaldoInicial" type="number" min="0" step="0.01" value="0" required /></label>
+                @if(Model.EsSuperadmin){<fieldset class="bank-branch-options"><legend>Asociar a sucursales</legend>@foreach(var sucursal in Model.Sucursales){<label><input type="checkbox" name="Sucursales" value="@sucursal.Id" />@sucursal.Nombre</label>}</fieldset>}
+                else if(Model.Sucursales.FirstOrDefault() is { } sucursal){<input type="hidden" name="Sucursales" value="@sucursal.Id" /><p class="bank-scope-note">La cuenta quedará asociada a @sucursal.Nombre.</p>}
+                <label class="bank-active-check"><input type="checkbox" name="Activa" value="true" checked /><input type="hidden" name="Activa" value="false" />Cuenta activa</label>
+                <button type="submit" class="primary-button">Guardar cuenta</button>
+            </form>
+        </details>
+    </section>
+
+    <section id="movimientos" class="bank-section">
+        <header class="bank-section-heading"><div><h2>Movimientos</h2><p>Entradas y salidas en @Model.Desde.ToString("dd/MM/yyyy") – @Model.Hasta.ToString("dd/MM/yyyy")</p></div>
+            <div class="bank-totals"><span>Entradas <strong>Q @movimientosVigentes.Where(x=>x.Naturaleza=="entrada").Sum(x=>x.Monto).ToString("N2")</strong></span><span>Salidas <strong>Q @movimientosVigentes.Where(x=>x.Naturaleza=="salida").Sum(x=>x.Monto).ToString("N2")</strong></span></div></header>
+        <form method="get" asp-action="Index" class="admin-module-filter bank-filters">
+            <label>Desde<input asp-for="Desde" /></label><label>Hasta<input asp-for="Hasta" /></label>
+            <label>Cuenta<select asp-for="CuentaId"><option value="">Todas las cuentas</option>@foreach(var c in Model.Cuentas){<option value="@c.Id">@c.Banco · @c.Numero</option>}</select></label>
+            @if(Model.EsSuperadmin){<label>Sucursal<select asp-for="SucursalId"><option value="all">Todas</option>@foreach(var s in Model.Sucursales){<option value="@s.Id">@s.Nombre</option>}</select></label>}
+            <label>Movimiento<select asp-for="Naturaleza"><option value="">Todos</option><option value="entrada">Entradas</option><option value="salida">Salidas</option></select></label>
+            <label class="bank-checkbox"><input asp-for="IncluirAnulados" />Incluir anulados</label><button class="primary-button" type="submit">Filtrar</button>
+        </form>
+        <div class="bank-table-wrap" tabindex="0" role="region" aria-label="Movimientos bancarios"><table class="admin-module-table bank-table"><thead><tr><th>Fecha</th><th>Cuenta</th><th>Movimiento</th><th>Sucursal</th><th>Referencia</th><th>Origen / estado</th><th>Monto</th></tr></thead><tbody>
+            @foreach(var mov in Model.Movimientos)
+            {
+                <tr><td>@mov.Fecha.ToString("dd/MM/yyyy")</td><td>@mov.Cuenta</td><td><strong>@NombreTipo(mov.Tipo)</strong><small>@mov.Descripcion</small></td>
+                    <td>@(mov.Sucursal ?? "—")</td><td>@(string.IsNullOrWhiteSpace(mov.Referencia) ? "—" : mov.Referencia)</td>
+                    <td><span>@(mov.Origen == "manual" ? "Manual" : mov.Origen)</span><small>@(mov.Estado == "Anulado" ? $"Anulado · {mov.AnuladoMotivo}" : "Registrado")</small></td>
+                    <td class="@(mov.Naturaleza == "entrada" ? "bank-positive" : "bank-negative")">@(mov.Naturaleza == "entrada" ? "+" : "−") Q @mov.Monto.ToString("N2")
+                        @if(mov.Estado == "Registrado" && mov.Origen == "manual"){<details class="bank-row-edit"><summary>Anular</summary><form asp-action="AnularMovimiento" asp-route-id="@mov.Id" method="post" class="bank-annul-form">@Html.AntiForgeryToken()<label>Motivo<input name="motivo" maxlength="300" required /></label><button class="secondary-button" type="submit">Confirmar anulación</button></form></details>}
+                    </td></tr>
+            }
+        </tbody></table>
+        @if(Model.Movimientos.Count == 0){<div class="branch-empty"><strong>No hay movimientos en este periodo</strong><span>Prueba otro rango de fechas o registra un movimiento.</span></div>}
+        </div>
+        <details class="bank-form-disclosure"><summary>Registrar movimiento manual</summary>
+            <form asp-action="NuevoMovimiento" method="post" class="bank-form">
+                @Html.AntiForgeryToken()
+                <label>Cuenta<select name="CuentaId" required><option value="">Selecciona una cuenta</option>@foreach(var c in Model.Cuentas.Where(x=>x.Activa)){<option value="@c.Id">@c.Banco · @c.Numero</option>}</select></label>
+                <label>Fecha<input name="Fecha" type="date" value="@DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-6)).ToString("yyyy-MM-dd")" required /></label>
+                <label>Tipo<select name="Tipo"><option value="otro_ingreso">Otro ingreso</option><option value="deposito_manual">Depósito manual</option><option value="deposito_cierre">Depósito de cierre</option><option value="pago_proveedor">Pago a proveedor</option><option value="pago_servicio">Pago de servicio</option><option value="transferencia">Transferencia</option><option value="otro_egreso">Otro egreso</option></select></label>
+                <label>Monto (Q)<input name="Monto" type="number" min="0.01" step="0.01" required /></label>
+                <label>Descripción<input name="Descripcion" maxlength="300" required /></label><label>Referencia<input name="Referencia" maxlength="100" /></label>
+                @if(Model.EsSuperadmin){<label>Sucursal relacionada<select name="SucursalId"><option value="">Sin sucursal</option>@foreach(var s in Model.Sucursales){<option value="@s.Id">@s.Nombre</option>}</select></label>}
+                <label>Cuenta destino (solo para transferencia)<select name="CuentaDestinoId"><option value="">Sin cuenta destino</option>@foreach(var c in Model.Cuentas.Where(x=>x.Activa)){<option value="@c.Id">@c.Banco · @c.Numero</option>}</select></label>
+                <button type="submit" class="primary-button">Registrar movimiento</button>
+            </form>
+        </details>
+    </section>
+</section>

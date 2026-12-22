@@ -1,0 +1,18 @@
+@model ListaHerramientas
+@* Barra de la vista de listas: requiere un contenedor [data-lv] y list-view.js. *@
+<div class="lv-toolbar" role="search">
+    <label class="lv-search">
+        <span class="visually-hidden">@Model.Etiqueta</span>
+        <input type="search" data-lv-search placeholder="@Model.Buscador" aria-label="@Model.Etiqueta" autocomplete="off" />
+    </label>
+    @if (Model.Filtros.Count > 0)
+    {
+        <div class="lv-filters" role="group" aria-label="Filtros rápidos">
+            @foreach (var f in Model.Filtros)
+            {
+                <button type="button" class="lv-pill @(f.Activo ? "is-active" : "")" data-lv-filter="@f.Valor" aria-pressed="@(f.Activo ? "true" : "false")">@f.Etiqueta (@f.Cantidad)</button>
+            }
+        </div>
+    }
+    <span class="lv-count" data-lv-count data-lv-unit="@Model.Unidad" role="status">@Model.Total @Model.Unidad</span>
+</div>

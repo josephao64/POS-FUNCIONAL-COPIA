@@ -1,0 +1,9 @@
+@model List<ControlOperativo.Web.Controllers.DocumentoTurno>
+<section class="cash-history"><h2>Historial de facturas y gastos</h2>
+@if(Model.Count==0){<p>Aún no hay documentos en este turno.</p>}
+@foreach(var row in Model){
+var url=(row.Tipo=="compra"?"/caja/compras/nueva?posPanel=true":"/caja?posPanel=true")+(row.Borrador?"&draftId=":"&editId=")+Uri.EscapeDataString(row.Id);
+<article style="padding:12px;border-bottom:1px solid #dde4e9;display:flex;flex-wrap:wrap;align-items:center;gap:12px"><div style="flex:1"><strong>@row.Titulo</strong><p>@row.Detalle</p><small>@(row.Borrador?"Borrador":row.Tipo) @if(row.Monto.HasValue){<span> · Q @row.Monto.Value.ToString("N2")</span>}</small></div><a class="secondary-button" href="@url" target="operation-editor">Editar</a>@if(row.Borrador){<button type="button" class="secondary-button" data-delete="@row.Id">Eliminar borrador</button>}</article>
+}
+</section><form id="draft-token" hidden>@Html.AntiForgeryToken()</form>
+<script>document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await fetch('/caja/documentos/borrador/'+encodeURIComponent(b.dataset.delete)+'/eliminar',{method:'POST',headers:{RequestVerificationToken:document.querySelector('#draft-token input').value}});if(!r.ok)throw Error('No se pudo eliminar el borrador.');location.reload();}catch(e){alert(e.message);b.disabled=false;}});</script>

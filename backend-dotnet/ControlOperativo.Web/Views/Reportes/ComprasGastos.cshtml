@@ -1,0 +1,217 @@
+@model ControlOperativo.Web.Models.ComprasGastosReporteViewModel
+@using System.Globalization
+@using ControlOperativo.Domain.Entities
+@{
+    ViewData["Title"] = "Reporte de compras y gastos";
+    ViewData["ReportScope"] = Model.SucursalId;
+    var culture = CultureInfo.GetCultureInfo("es-GT");
+    var loaded = Model.Reporte is not null;
+    var movements = Model.Reporte?.Movimientos ?? [];
+    var purchases = movements.Where(x => x.TipoMovimiento == "compra").ToArray();
+    var expenses = movements.Where(x => x.TipoMovimiento == "gasto").ToArray();
+    var totalPurchases = purchases.Sum(x => x.Monto);
+    var purchasesCash = purchases.Where(x => x.Categoria == "Compra de contado").Sum(x => x.Monto);
+    var purchasesCredit = purchases.Where(x => x.Categoria == "Compra a crédito").Sum(x => x.Monto);
+    var totalExpenses = expenses.Sum(x => x.Monto);
+    var supplierPayments = movements.Where(x => x.TipoMovimiento == "pago").Sum(x => x.Monto);
+    var totalPaidOutflows = movements.Sum(x => x.EgresoPagado);
+    var groupedDays = movements.GroupBy(x => new { x.Fecha, x.SucursalId, x.Sucursal })
+        .OrderBy(x => x.Key.Fecha).ThenBy(x => x.Key.Sucursal, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    string Money(decimal amount) => "Q " + amount.ToString("N2", culture);
+    string MovementName(string type) => type switch { "compra" => "Compra", "pago" => "Abono a proveedor", _ => "Gasto" };
+    string DateLabel(DateOnly date) => date.ToDateTime(TimeOnly.MinValue).ToString("dddd dd 'de' MMMM 'de' yyyy", culture);
+    string TimeLabel(DateTime date) => FechaOperativa.AHoraGuatemala(date).ToString("HH:mm", culture);
+}
+<section class="hp-page report-page admin-module cg-report-page">
+    <header class="hp-head admin-module-heading cg-report-heading">
+        <div class="cg-report-title">
+            <span class="cg-report-title-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10.5h5"/></svg>
+            </span>
+            <div>
+            <p class="hp-eyebrow">ABASTECIMIENTO · CONTROL FINANCIERO</p>
+            <h1>Reporte de compras y gastos</h1>
+            <p>Consulta por periodo, sucursal, proveedor, beneficiario y método de pago.</p>
+            </div>
+        </div>
+        <a class="hp-button" asp-controller="Compras" asp-action="Index" asp-route-sucursalId="@Model.SucursalId">Ver compras y gastos</a>
+    </header>
+    <partial name="~/Views/Reportes/_Navegacion.cshtml" />
+
+    <form method="get" class="admin-module-filter hp-filters cg-report-filters" novalidate>
+        <div class="cg-report-filter-intro">
+            <span class="cg-report-filter-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.5 7.2v5.3l-3 1.5v-6.8z"/></svg>
+            </span>
+            <div><h2>Personaliza el reporte</h2><p>Selecciona el periodo y los criterios que quieres consultar.</p></div>
+        </div>
+        @if (Model.EsSuperadmin)
+        {
+            <label class="report-field"><span>Sucursal</span><select name="sucursalId">
+                <option value="all" selected="@(Model.SucursalId == "all")">Todas las sucursales</option>
+                @foreach (var branch in Model.Sucursales)
+                {
+                    <option value="@branch.Id" selected="@(Model.SucursalId == branch.Id)">@branch.Nombre</option>
+                }
+            </select></label>
+        }
+        <label class="report-field"><span>Desde</span><input type="date" name="desde" value="@Model.Desde?.ToString("yyyy-MM-dd")" /></label>
+        <label class="report-field"><span>Hasta</span><input type="date" name="hasta" value="@Model.Hasta?.ToString("yyyy-MM-dd")" /></label>
+        <label class="report-field"><span>Tipo de movimiento</span><select name="tipoMovimiento">
+            <option value="todos" selected="@(Model.TipoMovimiento == "todos")">Compras y gastos</option>
+            <option value="compra" selected="@(Model.TipoMovimiento == "compra")">Compras</option>
+            <option value="gasto" selected="@(Model.TipoMovimiento == "gasto")">Gastos</option>
+        </select></label>
+        <label class="report-field report-field--search"><span>Proveedor o beneficiario</span><input type="search" name="buscar" value="@Model.Buscar" placeholder="Escribe un nombre o referencia" /></label>
+        <label class="report-field"><span>Método de pago</span><select name="formaPago">
+            <option value="" selected="@(Model.FormaPago == "")">Todos</option>
+            <option value="Efectivo" selected="@(Model.FormaPago == "Efectivo")">Efectivo</option>
+            <option value="Tarjeta" selected="@(Model.FormaPago == "Tarjeta")">Tarjeta</option>
+            <option value="Transferencia" selected="@(Model.FormaPago == "Transferencia")">Transferencia</option>
+            <option value="Cheque" selected="@(Model.FormaPago == "Cheque")">Cheque</option>
+            <option value="Depósito" selected="@(Model.FormaPago == "Depósito")">Depósito</option>
+            <option value="Crédito" selected="@(Model.FormaPago == "Crédito")">Crédito</option>
+            <option value="No especificado" selected="@(Model.FormaPago == "No especificado")">No especificado</option>
+        </select></label>
+        <button class="hp-button hp-primary" type="submit">Consultar</button>
+        <a class="hp-button" asp-action="Index" asp-route-sucursalId="@Model.SucursalId">Limpiar filtros</a>
+    </form>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="report-error" role="alert" tabindex="-1" id="report-error">
+            <strong>Revisa los filtros.</strong>
+            <div asp-validation-summary="All"></div>
+        </div>
+    }
+    @if (Model.ErrorConsulta is string error)
+    {
+        <div class="report-error" role="alert">@error</div>
+    }
+
+    @if (loaded)
+    {
+        <section class="cg-report-summary-card" aria-label="Resumen del periodo">
+            <div class="cg-report-summary-head">
+                <div>
+                    <p class="hp-eyebrow">RESUMEN DEL PERIODO</p>
+                    <h2>@Model.Desde?.ToString("dd/MM/yyyy") – @Model.Hasta?.ToString("dd/MM/yyyy")</h2>
+                    <p>@(Model.SucursalId == "all" ? "Todas las sucursales" : Model.Sucursales.FirstOrDefault(x => x.Id == Model.SucursalId)?.Nombre) · @movements.Count movimiento@(movements.Count == 1 ? "" : "s")</p>
+                </div>
+                <div class="cg-report-actions">
+                    <a class="hp-button hp-primary"
+                       asp-controller="ReporteComprasGastos" asp-action="Excel"
+                       asp-route-desde="@Model.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Hasta?.ToString("yyyy-MM-dd")"
+                       asp-route-sucursalId="@Model.SucursalId" asp-route-tipoMovimiento="@Model.TipoMovimiento"
+                       asp-route-buscar="@Model.Buscar" asp-route-formaPago="@Model.FormaPago">Descargar Excel</a>
+                    <button class="hp-button" type="button" id="print-report">Imprimir / Guardar PDF</button>
+                </div>
+            </div>
+            <div class="cg-report-scope" aria-label="Criterios aplicados">
+                <span><small>Movimiento</small><strong>@(Model.TipoMovimiento switch { "compra" => "Compras", "gasto" => "Gastos", _ => "Compras y gastos" })</strong></span>
+                <span><small>Método de pago</small><strong>@(string.IsNullOrWhiteSpace(Model.FormaPago) ? "Todos" : Model.FormaPago)</strong></span>
+                @if (!string.IsNullOrWhiteSpace(Model.Buscar))
+                {
+                    <span><small>Coincidencia</small><strong>@Model.Buscar</strong></span>
+                }
+            </div>
+            <div class="cg-report-kpis">
+                <article><span>Compras registradas</span><strong>@Money(totalPurchases)</strong><small>Contado @Money(purchasesCash) · Crédito @Money(purchasesCredit)</small></article>
+                <article><span>Gastos registrados</span><strong>@Money(totalExpenses)</strong><small>@expenses.Length gasto(s) incluido(s)</small></article>
+                <article><span>Total de operaciones</span><strong>@Money(totalPurchases + totalExpenses)</strong><small>Compras más gastos del periodo</small></article>
+                <article><span>Abonos a proveedores</span><strong>@Money(supplierPayments)</strong><small>Pagos reales de facturas a crédito</small></article>
+                <article><span>Egresos pagados</span><strong>@Money(totalPaidOutflows)</strong><small>Contado, gastos y abonos aplicados</small></article>
+            </div>
+            <p class="cg-report-note">Las compras a crédito se muestran como compras, pero no suman al egreso pagado. Sus abonos aparecen en un renglón separado y se incluyen únicamente en «Egresos pagados», sin volver a contarse como compra o gasto. Las compras anuladas no se incluyen.</p>
+        </section>
+
+        @if (Model.SucursalId == "all")
+        {
+            <section class="cg-report-section cg-report-branch-summary">
+                <div class="cg-report-section-head"><div><p class="hp-eyebrow">CONSOLIDADO</p><h2>Resumen por sucursal</h2><p>Cada restaurante se muestra por separado y al final se presenta el total general.</p></div></div>
+                <div class="hp-table-wrap"><table class="hp-table cg-report-table">
+                    <thead><tr><th>Sucursal</th><th class="hp-num">Movimientos</th><th class="hp-num">Compras</th><th class="hp-num">Contado</th><th class="hp-num">Crédito</th><th class="hp-num">Gastos</th><th class="hp-num">Abonos a proveedores</th><th class="hp-num">Egreso pagado</th><th class="hp-num">Total operaciones</th></tr></thead>
+                    <tbody>
+                    @foreach (var branch in Model.Sucursales.OrderBy(x => x.Nombre, StringComparer.CurrentCultureIgnoreCase))
+                    {
+                        var branchMovements = movements.Where(x => x.SucursalId == branch.Id).ToArray();
+                        var branchPurchases = branchMovements.Where(x => x.TipoMovimiento == "compra").Sum(x => x.Monto);
+                        var branchCash = branchMovements.Where(x => x.Categoria == "Compra de contado").Sum(x => x.Monto);
+                        var branchCredit = branchMovements.Where(x => x.Categoria == "Compra a crédito").Sum(x => x.Monto);
+                        var branchExpenses = branchMovements.Where(x => x.TipoMovimiento == "gasto").Sum(x => x.Monto);
+                        var branchSupplierPayments = branchMovements.Where(x => x.TipoMovimiento == "pago").Sum(x => x.Monto);
+                        <tr><th scope="row">@branch.Nombre</th><td class="hp-num">@branchMovements.Length</td><td class="hp-num">@Money(branchPurchases)</td><td class="hp-num">@Money(branchCash)</td><td class="hp-num">@Money(branchCredit)</td><td class="hp-num">@Money(branchExpenses)</td><td class="hp-num">@Money(branchSupplierPayments)</td><td class="hp-num">@Money(branchMovements.Sum(x => x.EgresoPagado))</td><td class="hp-num">@Money(branchPurchases + branchExpenses)</td></tr>
+                    }
+                    @if (Model.Sucursales.Count == 0) { <tr><td colspan="9" class="hp-empty">No hay sucursales disponibles.</td></tr> }
+                    </tbody>
+                    <tfoot><tr><th scope="row">Total general</th><td class="hp-num">@movements.Count</td><td class="hp-num">@Money(totalPurchases)</td><td class="hp-num">@Money(purchasesCash)</td><td class="hp-num">@Money(purchasesCredit)</td><td class="hp-num">@Money(totalExpenses)</td><td class="hp-num">@Money(supplierPayments)</td><td class="hp-num">@Money(totalPaidOutflows)</td><td class="hp-num">@Money(totalPurchases + totalExpenses)</td></tr></tfoot>
+                </table></div>
+            </section>
+        }
+
+        <section class="cg-report-section cg-report-daily">
+            <div class="cg-report-section-head"><div><p class="hp-eyebrow">DETALLE CRONOLÓGICO</p><h2>Movimientos por día y sucursal</h2><p>Los subtotales se calculan con los movimientos del periodo y los filtros seleccionados.</p></div></div>
+            @if (groupedDays.Length == 0)
+            {
+                <div class="cg-report-empty">
+                    <span class="cg-report-empty-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 7.5h18l8 8V40H11z"/><path d="M29 7.5v9h8M17 23h14M17 29h9"/><circle cx="34" cy="34" r="7" fill="var(--surface)"/><path d="m39 39 4 4"/></svg></span>
+                    <strong>No hay movimientos para mostrar</strong>
+                    <span>Amplía el periodo o ajusta los filtros y vuelve a consultar.</span>
+                </div>
+            }
+            @foreach (var group in groupedDays)
+            {
+                var dayPurchases = group.Where(x => x.TipoMovimiento == "compra").Sum(x => x.Monto);
+                var dayExpenses = group.Where(x => x.TipoMovimiento == "gasto").Sum(x => x.Monto);
+                var daySupplierPayments = group.Where(x => x.TipoMovimiento == "pago").Sum(x => x.Monto);
+                var dayPaid = group.Sum(x => x.EgresoPagado);
+                <article class="cg-report-day">
+                    <header><div><h3>@DateLabel(group.Key.Fecha)</h3><p>@group.Key.Sucursal</p></div><span>@group.Count() movimiento(s)</span></header>
+                    <div class="hp-table-wrap"><table class="hp-table cg-report-table cg-report-detail-table">
+                        <thead><tr><th>Tipo / fecha</th><th>Proveedor o beneficiario</th><th>Descripción</th><th>Documento</th><th>Método de pago</th><th class="hp-num">Monto</th></tr></thead>
+                        <tbody>
+                        @foreach (var movement in group.OrderBy(x => x.RegistradoAt).ThenBy(x => x.Id, StringComparer.Ordinal))
+                        {
+                            <tr>
+                                <td><span class="cg-report-type cg-report-type--@movement.TipoMovimiento">@MovementName(movement.TipoMovimiento)</span><small>@TimeLabel(movement.RegistradoAt)</small></td>
+                                <td><strong>@(string.IsNullOrWhiteSpace(movement.ProveedorBeneficiario) ? "—" : movement.ProveedorBeneficiario)</strong></td>
+                                <td>
+                                    <span>@(string.IsNullOrWhiteSpace(movement.Descripcion) ? "—" : movement.Descripcion)</span>
+                                    @if (movement.Productos.Count > 0)
+                                    {
+                                        <details class="cg-report-products"><summary>@movement.Productos.Count producto(s)</summary><ul>
+                                        @foreach (var product in movement.Productos)
+                                        {
+                                            <li>@product.Producto · @product.Cantidad.ToString("N3", culture) @product.Unidad × @Money(product.PrecioUnitario) = <strong>@Money(product.Subtotal)</strong></li>
+                                        }
+                                        </ul></details>
+                                    }
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(movement.Referencia) ? "—" : movement.Referencia)</td>
+                                    <td><span>@movement.FormaPago</span>@if (movement.TipoMovimiento == "compra" && movement.Categoria == "Compra a crédito") { <small>Sin egreso al registrar la compra</small> }</td>
+                                <td class="hp-num">@Money(movement.Monto)</td>
+                            </tr>
+                        }
+                        </tbody>
+                        <tfoot>
+                            <tr class="cg-report-paid-subtotal"><th scope="row" colspan="5">Subtotal de compras · @group.Key.Sucursal</th><td class="hp-num">@Money(dayPurchases)</td></tr>
+                            <tr class="cg-report-paid-subtotal"><th scope="row" colspan="5">Subtotal de gastos</th><td class="hp-num">@Money(dayExpenses)</td></tr>
+                            <tr><th scope="row" colspan="5">Total de compras y gastos del día</th><td class="hp-num">@Money(dayPurchases + dayExpenses)</td></tr>
+                            <tr class="cg-report-paid-subtotal"><th scope="row" colspan="5">Abonos a proveedores</th><td class="hp-num">@Money(daySupplierPayments)</td></tr>
+                            <tr class="cg-report-paid-subtotal"><th scope="row" colspan="5">Egreso pagado (contado + gastos + abonos)</th><td class="hp-num">@Money(dayPaid)</td></tr>
+                        </tfoot>
+                    </table></div>
+                </article>
+            }
+            @if (groupedDays.Length > 0)
+            {
+                <div class="cg-report-grand-total"><div><span>Total de compras y gastos</span><strong>@Money(totalPurchases + totalExpenses)</strong></div><div><span>Abonos a proveedores</span><strong>@Money(supplierPayments)</strong></div><div><span>Egresos pagados</span><strong>@Money(totalPaidOutflows)</strong></div></div>
+            }
+        </section>
+    }
+</section>
+@section Scripts {
+    <script>
+        document.getElementById('print-report')?.addEventListener('click', () => window.print());
+        document.getElementById('report-error')?.focus();
+    </script>
+}

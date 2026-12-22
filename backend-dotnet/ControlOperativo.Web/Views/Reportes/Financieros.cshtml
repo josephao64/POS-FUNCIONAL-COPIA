@@ -1,0 +1,56 @@
+@model ControlOperativo.Web.Models.ReportesFinancierosViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = Model.Titulo;
+    ViewData["ReportScope"] = Model.SucursalId;
+    var culture = CultureInfo.GetCultureInfo("es-GT");
+    string Dinero(decimal monto) => "Q " + monto.ToString("N2", culture);
+    var cargado = Model.Cuentas is not null || Model.Proveedores is not null;
+}
+<section class="hp-page report-page admin-module">
+    <header class="hp-head admin-module-heading"><div><p class="hp-eyebrow">FINANZAS · REPORTES</p><h1>@Model.Titulo</h1><p>@(Model.EsProveedores ? "Compras y pagos del periodo, con saldos actuales por proveedor." : "Documentos, pagos y saldos actuales por sucursal.")</p></div>
+        <a class="hp-button" asp-controller="@(Model.EsProveedores ? "Proveedores" : "CuentasPorPagar")" asp-action="Index" asp-route-sucursalId="@Model.SucursalId">@(Model.EsProveedores ? "Gestionar proveedores" : "Gestionar cuentas")</a>
+    </header>
+    <partial name="_Navegacion" />
+    <form method="get" class="admin-module-filter hp-filters" novalidate>
+        @if (User.IsInRole("superadmin"))
+        {
+            <div class="report-field"><label for="report-branch">Sucursal</label><select id="report-branch" asp-for="SucursalId"><option value="all">Todas las sucursales</option>@foreach (var s in Model.Sucursales) { <option value="@s.Id">@s.Nombre</option> }</select></div>
+        }
+        @if (Model.EsProveedores)
+        {
+            <div class="report-field"><label for="report-from">Desde</label><input id="report-from" asp-for="Desde" type="date" asp-format="{0:yyyy-MM-dd}" aria-describedby="from-error" aria-invalid="@((ViewData.ModelState["Desde"]?.Errors.Count > 0).ToString().ToLowerInvariant())"/><span id="from-error" asp-validation-for="Desde"></span></div>
+            <div class="report-field"><label for="report-to">Hasta</label><input id="report-to" asp-for="Hasta" type="date" asp-format="{0:yyyy-MM-dd}" aria-describedby="to-error" aria-invalid="@((ViewData.ModelState["Hasta"]?.Errors.Count > 0).ToString().ToLowerInvariant())"/><span id="to-error" asp-validation-for="Hasta"></span></div>
+        }
+        <button class="hp-button hp-primary" type="submit">Consultar</button><a class="hp-button" asp-action="@Model.Accion">Restablecer filtros</a>
+    </form>
+    @if (!ViewData.ModelState.IsValid) { <div class="report-error" role="alert" tabindex="-1" id="report-error"><strong>Revisa los filtros.</strong><div asp-validation-summary="All"></div></div> }
+    @if (Model.ErrorConsulta is string error) { <div class="report-error" role="alert">@error</div> }
+    @if (cargado)
+    {
+        <div class="report-summary"><p><strong>@(Model.SucursalId == "all" ? "Todas las sucursales" : Model.Sucursales.FirstOrDefault(s => s.Id == Model.SucursalId)?.Nombre)</strong><br/>@if (Model.EsProveedores) { <span>Periodo de movimientos: @Model.Desde?.ToString("dd/MM/yyyy") – @Model.Hasta?.ToString("dd/MM/yyyy")</span> } else { <span>Situación actual; incluye documentos pagados.</span> }</p>
+            <div class="report-actions">
+                @if (Model.EsProveedores) { <a class="hp-button hp-primary" asp-route="ProveedoresCsv" asp-route-desde="@Model.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Hasta?.ToString("yyyy-MM-dd")" asp-route-sucursalId="@Model.SucursalId">Descargar CSV</a> }
+                else { <a class="hp-button hp-primary" asp-route="CuentasPorPagarCsv" asp-route-sucursalId="@Model.SucursalId">Descargar CSV</a> }
+                <button class="hp-button" type="button" id="print-report">Imprimir / Guardar PDF</button>
+            </div>
+        </div>
+        @if (Model.Proveedores is { } proveedores)
+        {
+            <p class="report-note">Comprado y pagado corresponden al periodo. Saldo y vencido muestran la situación actual, aunque el periodo sea anterior. Incluye proveedores inactivos y sin movimientos. Pagado reúne abonos a facturas; no representa todas las salidas de dinero.</p>
+            <div class="hp-table-wrap" role="region" aria-label="Resumen de proveedores; desplaza para ver todas las columnas" tabindex="0"><table class="admin-module-table hp-table"><caption class="report-caption">Compras y pagos por proveedor</caption><thead><tr><th scope="col">Proveedor</th><th scope="col">Estado</th><th scope="col" class="hp-num">Comprado en el periodo</th><th scope="col" class="hp-num">Pagado en el periodo</th><th scope="col" class="hp-num">Saldo actual</th><th scope="col" class="hp-num">Vencido actual</th></tr></thead><tbody>
+            @foreach (var row in proveedores) { <tr><th scope="row">@row.Nombre</th><td>@(row.Activo ? "Activo" : "Inactivo")</td><td class="hp-num">@Dinero(row.Comprado)</td><td class="hp-num">@Dinero(row.Pagado)</td><td class="hp-num">@Dinero(row.Saldo)</td><td class="hp-num">@Dinero(row.Vencido)</td></tr> }
+            @if (proveedores.Count == 0) { <tr><td colspan="6" class="hp-empty">No hay proveedores registrados.</td></tr> }
+            </tbody><tfoot><tr><th scope="row" colspan="2">Totales</th><td class="hp-num">@Dinero(proveedores.Sum(x => x.Comprado))</td><td class="hp-num">@Dinero(proveedores.Sum(x => x.Pagado))</td><td class="hp-num">@Dinero(proveedores.Sum(x => x.Saldo))</td><td class="hp-num">@Dinero(proveedores.Sum(x => x.Vencido))</td></tr></tfoot></table></div>
+        }
+        @if (Model.Cuentas is { } cuentas)
+        {
+            <p class="report-note">Los saldos y vencimientos son actuales. Un valor negativo en días para vencer indica días de atraso; una fecha vacía indica que no se definió vencimiento.</p>
+            <div class="hp-table-wrap" role="region" aria-label="Cuentas por pagar; desplaza para ver todas las columnas" tabindex="0"><table class="admin-module-table hp-table"><caption class="report-caption">Estado actual de documentos por pagar</caption><thead><tr><th scope="col">Proveedor / documento</th><th scope="col">Sucursal</th><th scope="col">Fecha</th><th scope="col">Vencimiento</th><th scope="col" class="hp-num">Días para vencer</th><th scope="col" class="hp-num">Total</th><th scope="col" class="hp-num">Pagado</th><th scope="col" class="hp-num">Saldo</th><th scope="col">Estado</th></tr></thead><tbody>
+            @foreach (var row in cuentas) { <tr><th scope="row">@row.Proveedor<br/><small>@(string.IsNullOrEmpty(row.Documento) ? "Sin documento" : row.Documento)</small></th><td>@row.Sucursal</td><td>@row.Fecha.ToString("dd/MM/yyyy")</td><td>@(row.Vencimiento?.ToString("dd/MM/yyyy") ?? "Sin vencimiento")</td><td class="hp-num">@(row.DiasParaVencer?.ToString(culture) ?? "—")</td><td class="hp-num">@Dinero(row.Total)</td><td class="hp-num">@Dinero(row.Pagado)</td><td class="hp-num">@Dinero(row.Saldo)</td><td>@row.Estado</td></tr> }
+            @if (cuentas.Count == 0) { <tr><td colspan="9" class="hp-empty">No hay cuentas por pagar en esta sucursal.</td></tr> }
+            </tbody><tfoot><tr><th scope="row" colspan="5">Totales</th><td class="hp-num">@Dinero(cuentas.Sum(x => x.Total))</td><td class="hp-num">@Dinero(cuentas.Sum(x => x.Pagado))</td><td class="hp-num">@Dinero(cuentas.Sum(x => x.Saldo))</td><td></td></tr></tfoot></table></div>
+        }
+    }
+</section>
+@section Scripts { <script>document.getElementById('print-report')?.addEventListener('click',()=>window.print());document.getElementById('report-error')?.focus();</script> }

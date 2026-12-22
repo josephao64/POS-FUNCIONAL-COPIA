@@ -1,0 +1,119 @@
+@model ControlOperativo.Web.Models.ReporteLiquidacionViewModel
+@{ ViewData["Title"] = "Reporte de cierres y liquidaciones"; var r = Model.Reporte.Resumen; }
+<section class="branch-page closure-report-page admin-module">
+    <a class="back-link no-print" href="/finanzas/liquidaciones">← Volver a liquidaciones</a>
+    <header class="branch-heading report-heading admin-module-heading"><div><h1>Reporte de cierres y liquidaciones</h1><p>Ventas y gastos de cada turno, y el destino del efectivo después del cierre.</p></div>
+        <div class="report-actions no-print"><a class="primary-button" asp-route="ReporteLiquidacionesExcel" asp-route-desde="@Model.Desde.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Hasta.ToString("yyyy-MM-dd")" asp-route-sucursalId="@Model.SucursalId" asp-route-estado="@Model.Estado" asp-route-cajero="@Model.Cajero">Descargar Excel</a><button type="button" class="primary-button" onclick="window.print()">Imprimir / Guardar PDF</button></div></header>
+    <p class="report-print-meta">Período: @Model.Desde.ToString("dd/MM/yyyy") – @Model.Hasta.ToString("dd/MM/yyyy") · Sucursal: @(Model.SucursalId == "all" ? "Todas las sucursales" : Model.Sucursales.FirstOrDefault(x => x.Id == Model.SucursalId)?.Nombre ?? Model.SucursalId) · Estado: @(string.IsNullOrWhiteSpace(Model.Estado) ? "Todos" : Model.Estado) · Cajero: @(string.IsNullOrWhiteSpace(Model.Cajero) ? "Todos" : Model.Cajero)</p>
+    <form method="get" class="admin-module-filter branch-filter-form no-print">
+        <label>Desde<input type="date" name="desde" value="@Model.Desde.ToString("yyyy-MM-dd")"/></label>
+        <label>Hasta<input type="date" name="hasta" value="@Model.Hasta.ToString("yyyy-MM-dd")"/></label>
+        @if(Model.EsSuperadmin){<label>Sucursal<select name="sucursalId"><option value="all">Todas las sucursales</option>@foreach(var branch in Model.Sucursales){<option value="@branch.Id" selected="@(Model.SucursalId==branch.Id)">@branch.Nombre</option>}</select></label>}
+        <label>Estado<select name="estado"><option value="">Todos</option><option selected="@(Model.Estado=="Pendiente")">Pendiente</option><option selected="@(Model.Estado=="Parcial")">Parcial</option><option selected="@(Model.Estado=="Liquidado")">Liquidado</option></select></label>
+        <label>Cajero<select name="cajero"><option value="">Todos</option>@foreach(var cashier in Model.Reporte.Cajeros){<option selected="@(Model.Cajero==cashier)">@cashier</option>}</select></label>
+        <button class="secondary-button" type="submit">Aplicar filtros</button>
+    </form>
+    @if(!ViewData.ModelState.IsValid){<div class="error-banner">Revisa el rango de fechas.</div>}
+    <section class="closure-count-card" aria-label="Cantidad de cierres en el período">
+        <span class="closure-count-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h3m-3 4h3m3-4h3m-3 4h3"/></svg></span>
+        <span class="closure-count-copy"><span>Cierres en el período</span><strong>@Model.Reporte.Cierres.Count</strong></span>
+    </section>
+    <section class="liquidation-report-summary">
+        <article class="closure-card"><h2><span class="closure-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16h3v4H5zm6-6h3v10h-3zm6-6h3v16h-3z"/></svg></span>Ventas y operación</h2><dl><div><dt>Ventas totales</dt><dd>Q @r.VentasTotales.ToString("N2")</dd></div><div><dt>Efectivo</dt><dd>Q @r.VentasEfectivo.ToString("N2")</dd></div><div><dt>Tarjeta</dt><dd>Q @r.VentasTarjeta.ToString("N2")</dd></div><div><dt>PedidosYa</dt><dd>Q @r.VentasPedidosYa.ToString("N2")</dd></div><div><dt>Compras</dt><dd>Q @r.Compras.ToString("N2")</dd></div><div><dt>Gastos</dt><dd>Q @r.Gastos.ToString("N2")</dd></div></dl></article>
+        <article class="closure-card"><h2><span class="closure-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 10v5c0 1.7 3.6 3 8 3 1.5 0 2.9-.2 4-.5M4 15v4c0 1.7 3.6 3 8 3 1.4 0 2.7-.2 3.8-.5M20 13v8m-3-3 3 3 3-3"/></svg></span>Efectivo y liquidación</h2><dl><div><dt>Efectivo generado</dt><dd>Q @r.EfectivoGenerado.ToString("N2")</dd></div><div><dt>Depositado</dt><dd>Q @r.Depositado.ToString("N2")</dd></div><div><dt>Entrega de efectivo</dt><dd>Q @r.EntregadoDuena.ToString("N2")</dd></div><div><dt>Pagado a proveedores</dt><dd>Q @r.PagadoProveedores.ToString("N2")</dd></div><div><dt>Otros destinos</dt><dd>Q @r.OtrosDestinos.ToString("N2")</dd></div><div><dt>Reservado</dt><dd>Q @r.Reservado.ToString("N2")</dd></div><div class="report-total"><dt>Pendiente de liquidar</dt><dd>Q @r.PendienteLiquidar.ToString("N2")</dd></div></dl></article>
+        <article class="closure-card"><h2><span class="closure-section-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v3m0 0-7 2h14l-7-2zm-7 5-3 7h6L5 8zm14 0-3 7h6l-3-7zM2 15c.5 2 5.5 2 6 0m8 0c.5 2 5.5 2 6 0M12 6v13m-4 2h8"/></svg></span>Cuadre de caja</h2><dl><div><dt>Faltantes</dt><dd>Q @r.Faltantes.ToString("N2")</dd></div><div><dt>Sobrantes</dt><dd>Q @r.Sobrantes.ToString("N2")</dd></div></dl><p class="report-note">El faltante o sobrante de caja se presenta separado del efectivo pendiente de liquidar.</p></article>
+    </section>
+    @if (Model.Reporte.Sucursales.Count > 0)
+    {
+        <section class="closure-card report-branch-summary">
+            <h2>Resumen por sucursal</h2>
+            <div class="user-table-wrap" role="region" aria-label="Resumen de cierres por sucursal" tabindex="0">
+                <table class="admin-module-table user-table closure-table"><thead><tr><th scope="col">Sucursal</th><th scope="col">Cierres</th><th scope="col">Ventas efectivo</th><th scope="col">Tarjeta</th><th scope="col">PedidosYa</th><th scope="col">Ventas totales</th><th scope="col">Compras</th><th scope="col">Gastos</th><th scope="col">Efectivo generado</th><th scope="col">Depositado</th><th scope="col">Entregado</th><th scope="col">Proveedores</th><th scope="col">Otros destinos</th><th scope="col">Reservado</th><th scope="col">Pendiente</th><th scope="col">Faltantes</th><th scope="col">Sobrantes</th></tr></thead><tbody>
+                @foreach (var branch in Model.Reporte.Sucursales)
+                {
+                    var total = branch.Totales;
+                    <tr><th scope="row">@branch.Sucursal</th><td>@total.Cierres</td><td>Q @total.VentasEfectivo.ToString("N2")</td><td>Q @total.VentasTarjeta.ToString("N2")</td><td>Q @total.VentasPedidosYa.ToString("N2")</td><td>Q @total.VentasTotales.ToString("N2")</td><td>Q @total.Compras.ToString("N2")</td><td>Q @total.Gastos.ToString("N2")</td><td>Q @total.EfectivoGenerado.ToString("N2")</td><td>Q @total.Depositado.ToString("N2")</td><td>Q @total.EntregadoDuena.ToString("N2")</td><td>Q @total.PagadoProveedores.ToString("N2")</td><td>Q @total.OtrosDestinos.ToString("N2")</td><td>Q @total.Reservado.ToString("N2")</td><td>Q @total.PendienteLiquidar.ToString("N2")</td><td>Q @total.Faltantes.ToString("N2")</td><td>Q @total.Sobrantes.ToString("N2")</td></tr>
+                }
+                </tbody></table>
+            </div>
+            <p class="report-note">Los acumulados respetan el periodo, estado y cajero seleccionados. Faltantes y sobrantes se muestran aparte del pendiente por liquidar.</p>
+        </section>
+    }
+    @if(Model.Reporte.Cierres.Count==0){<section class="closure-card report-empty"><span class="report-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm8 0v5h5M8 12h8M8 16h8"/></svg></span><div><h2>Sin cierres en este período</h2><p>Ajusta las fechas o los filtros para consultar más movimientos.</p></div></section>}
+    @foreach(var day in Model.Reporte.Cierres.GroupBy(x=>x.Fecha)){
+        <section class="report-day"><h2>@day.Key.ToString("dddd dd 'de' MMMM yyyy",System.Globalization.CultureInfo.GetCultureInfo("es-GT"))</h2>
+        @foreach(var close in day){<article class="closure-card report-close"><header><div><h3>Cierre · @(close.TurnoId switch{"dia"=>"Día","noche"=>"Noche","dia_completo"=>"Día completo",_=>"Turno"}) · @close.Sucursal</h3><p>Cajero: @close.Cajero · Estado de liquidación: <strong>@close.Estado</strong></p></div><a class="no-print" href="/caja/cierres/@close.CierreId">Ver cierre</a></header>
+            <div class="report-close-kpis"><div><span>Efectivo</span><strong>Q @close.VentasEfectivo.ToString("N2")</strong></div><div><span>Tarjeta</span><strong>Q @close.VentasTarjeta.ToString("N2")</strong></div><div><span>PedidosYa</span><strong>Q @close.VentasPedidosYa.ToString("N2")</strong></div><div><span>Compras</span><strong>Q @close.Compras.ToString("N2")</strong></div><div><span>Gastos</span><strong>Q @close.Gastos.ToString("N2")</strong></div><div><span>Efectivo esperado</span><strong>@(close.EfectivoEsperado is null?"Pendiente":$"Q {close.EfectivoEsperado.Value:N2}")</strong></div><div><span>Efectivo reportado</span><strong>Q @close.EfectivoReportado.ToString("N2")</strong></div><div><span>Diferencia</span><strong>@(close.Diferencia is null?"Pendiente":$"Q {close.Diferencia.Value:N2}")</strong></div></div>
+            <div class="user-table-wrap"><table class="admin-module-table user-table closure-table"><thead><tr><th>Fecha</th><th>Destino</th><th>Detalle</th><th>Monto</th><th>Registrado por</th></tr></thead><tbody>@if(close.Movimientos.Count==0){<tr><td colspan="5">Sin movimientos de liquidación.</td></tr>}else{@foreach(var movement in close.Movimientos){<tr><td>@ControlOperativo.Domain.Entities.FechaOperativa.AHoraGuatemala(movement.FechaAt).ToString("dd/MM/yyyy HH:mm")</td><td>@movement.TipoNombre</td><td>@movement.Detalle</td><td>Q @movement.Monto.ToString("N2")</td><td>@movement.RegistradoPor</td></tr>}}</tbody></table></div>
+            <p class="report-close-total">Aplicado Q @close.Aplicado.ToString("N2") · Pendiente Q @close.Pendiente.ToString("N2")</p>
+        </article>}
+        </section>
+    }
+    <section class="liquidation-print-document" aria-label="Reporte de liquidaciones para impresión">
+        <header class="liquidation-print-header">
+            <div><p class="liquidation-print-kicker">SISTEMI POS · CONTROL OPERATIVO</p><h1>Reporte de cierres y liquidaciones</h1><p>Resumen de ventas, efectivo y destinos registrados por turno.</p></div>
+            <div class="liquidation-print-period"><span>Período</span><strong>@Model.Desde.ToString("dd/MM/yyyy") – @Model.Hasta.ToString("dd/MM/yyyy")</strong></div>
+        </header>
+        <div class="liquidation-print-filters">
+            <span><b>Sucursal:</b> @(Model.SucursalId == "all" ? "Todas las sucursales" : Model.Sucursales.FirstOrDefault(x => x.Id == Model.SucursalId)?.Nombre ?? Model.SucursalId)</span>
+            <span><b>Estado:</b> @(string.IsNullOrWhiteSpace(Model.Estado) ? "Todos" : Model.Estado)</span>
+            <span><b>Cajero:</b> @(string.IsNullOrWhiteSpace(Model.Cajero) ? "Todos" : Model.Cajero)</span>
+            <span><b>Cierres:</b> @r.Cierres</span>
+        </div>
+        <section class="liquidation-print-highlights" aria-label="Totales del período">
+            <article><span>Ventas totales</span><strong>Q @r.VentasTotales.ToString("N2")</strong></article>
+            <article><span>Compras</span><strong>Q @r.Compras.ToString("N2")</strong></article>
+            <article><span>Gastos</span><strong>Q @r.Gastos.ToString("N2")</strong></article>
+            <article><span>Efectivo generado</span><strong>Q @r.EfectivoGenerado.ToString("N2")</strong></article>
+            <article><span>Pendiente de liquidar</span><strong>Q @r.PendienteLiquidar.ToString("N2")</strong></article>
+            <article><span>Faltantes · Sobrantes</span><strong>Q @r.Faltantes.ToString("N2") · Q @r.Sobrantes.ToString("N2")</strong></article>
+        </section>
+        @if (Model.Reporte.Sucursales.Count > 0)
+        {
+            <section class="liquidation-print-section">
+                <h2>Resumen por sucursal</h2>
+                <table class="liquidation-print-table"><thead><tr><th>Sucursal</th><th class="print-num">Cierres</th><th class="print-num">Ventas totales</th><th class="print-num">Compras</th><th class="print-num">Gastos</th><th class="print-num">Efectivo generado</th><th class="print-num">Aplicado</th><th class="print-num">Pendiente</th><th class="print-num">Faltantes</th><th class="print-num">Sobrantes</th></tr></thead><tbody>
+                @foreach (var branch in Model.Reporte.Sucursales)
+                {
+                    var total = branch.Totales;
+                    <tr><th scope="row">@branch.Sucursal</th><td class="print-num">@total.Cierres</td><td class="print-num">Q @total.VentasTotales.ToString("N2")</td><td class="print-num">Q @total.Compras.ToString("N2")</td><td class="print-num">Q @total.Gastos.ToString("N2")</td><td class="print-num">Q @total.EfectivoGenerado.ToString("N2")</td><td class="print-num">Q @((total.Depositado + total.EntregadoDuena + total.PagadoProveedores + total.OtrosDestinos + total.Reservado).ToString("N2"))</td><td class="print-num">Q @total.PendienteLiquidar.ToString("N2")</td><td class="print-num">Q @total.Faltantes.ToString("N2")</td><td class="print-num">Q @total.Sobrantes.ToString("N2")</td></tr>
+                }
+                </tbody></table>
+                <p class="liquidation-print-note">El detalle por cierre muestra ventas por método de pago y cada destino aplicado. Faltantes y sobrantes corresponden al cuadre de caja y se presentan separados del efectivo pendiente.</p>
+            </section>
+        }
+        @if (Model.Reporte.Cierres.Count > 0)
+        {
+            <section class="liquidation-print-section">
+                <h2>Detalle por cierre</h2>
+                @foreach (var day in Model.Reporte.Cierres.GroupBy(x => x.Fecha))
+                {
+                    <h3 class="liquidation-print-day">@day.Key.ToString("dd/MM/yyyy")</h3>
+                    @foreach (var close in day)
+                    {
+                        <article class="liquidation-print-close">
+                            <header><strong>@close.Sucursal · @(close.TurnoId switch { "dia" => "Día", "noche" => "Noche", "dia_completo" => "Día completo", _ => "Turno" })</strong><span>@close.Cajero · @close.Estado · @close.Fecha.ToString("dd/MM/yyyy")</span></header>
+                            <div class="liquidation-print-close-stats">
+                                <span>Ventas efectivo <b>Q @close.VentasEfectivo.ToString("N2")</b></span><span>Tarjeta <b>Q @close.VentasTarjeta.ToString("N2")</b></span><span>PedidosYa <b>Q @close.VentasPedidosYa.ToString("N2")</b></span><span>Compras <b>Q @close.Compras.ToString("N2")</b></span><span>Gastos <b>Q @close.Gastos.ToString("N2")</b></span><span>Efectivo esperado <b>@(close.EfectivoEsperado is null ? "Pendiente" : $"Q {close.EfectivoEsperado.Value:N2}")</b></span><span>Efectivo reportado <b>Q @close.EfectivoReportado.ToString("N2")</b></span><span>Diferencia <b>@(close.Diferencia is null ? "Pendiente" : $"Q {close.Diferencia.Value:N2}")</b></span><span>Aplicado <b>Q @close.Aplicado.ToString("N2")</b></span><span>Pendiente <b>Q @close.Pendiente.ToString("N2")</b></span>
+                            </div>
+                            @if (close.Movimientos.Count > 0)
+                            {
+                                <table class="liquidation-print-table liquidation-print-movements"><thead><tr><th>Fecha y hora</th><th>Destino</th><th>Detalle</th><th class="print-num">Monto</th><th>Registrado por</th></tr></thead><tbody>
+                                @foreach (var movement in close.Movimientos)
+                                {
+                                    <tr><td>@ControlOperativo.Domain.Entities.FechaOperativa.AHoraGuatemala(movement.FechaAt).ToString("dd/MM/yyyy HH:mm")</td><td>@movement.TipoNombre</td><td>@movement.Detalle</td><td class="print-num">Q @movement.Monto.ToString("N2")</td><td>@movement.RegistradoPor</td></tr>
+                                }
+                                </tbody></table>
+                            }
+                        </article>
+                    }
+                }
+            </section>
+        }
+        else
+        {
+            <p class="liquidation-print-empty">No hay cierres registrados con los filtros seleccionados.</p>
+        }
+        <footer class="liquidation-print-footer">Reporte generado desde SISTEMI POS · Los valores están expresados en quetzales (Q).</footer>
+    </section>
+</section>

@@ -1,0 +1,12 @@
+**/node_modules
+**/build
+**/bin
+**/obj
+**/.env
+**/.env.*
+**/serviceAccountKey.json
+**/*.ppk
+**/error.txt
+**/scripts/test-db.js
+**/deploy
+.git

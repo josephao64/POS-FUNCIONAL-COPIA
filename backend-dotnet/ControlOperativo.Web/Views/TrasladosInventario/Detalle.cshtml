@@ -1,0 +1,691 @@
+@using ControlOperativo.Application.Abstractions
+@using System.Globalization
+@using System.Text.Json
+@model ControlOperativo.Application.Abstractions.TrasladoCompletoDetalle
+@{
+    var posBodega = ViewData["BodegaPos"] is true;
+    if (posBodega) { Layout = "_PedidosPos"; }
+    var t = Model.Traslado;
+    var gt = CultureInfo.GetCultureInfo("es-GT");
+    var esVistaSucursal = ViewData["EsVistaSucursal"] is true;
+    var puedeConfirmarRecepcion = posBodega ? User.PuedeAcceder("pedidos-pos", "autorizar") : !esVistaSucursal || (t.DestinoTipo == "Sucursal"
+        && t.DestinoSucursalId == User.FindFirst("sucursal_id")?.Value);
+    var esSuperadmin = User.IsInRole("superadmin");
+    var esBodega = User.IsInRole("superadmin") || User.IsInRole("inventario");
+    var volverUrl = esVistaSucursal
+        ? (puedeConfirmarRecepcion ? "/inventario/abastecimiento?tab=recepciones" : "/inventario/abastecimiento?tab=envios&vista=historial")
+        : "/inventario/traslados?tab=traslados&subtab=historial";
+    var recibirUrl = esVistaSucursal ? $"/inventario/abastecimiento/traslados/{t.Id}/recibir-parcial" : $"/inventario/traslados/{t.Id}/recibir-parcial";
+    if (posBodega)
+    {
+        volverUrl = "/pos/bodega?tab=" + ViewData["TabPos"];
+        recibirUrl = $"/pos/bodega/traslados/{t.Id}/recibir-parcial";
+    }
+    ViewData["Title"] = $"Traslado {t.Folio}";
+    ViewData["TopbarEyebrow"] = esVistaSucursal ? "BODEGA CENTRAL · RECEPCIÓN DE PEDIDO" : "BODEGA CENTRAL · TRAZABILIDAD DE TRASLADO";
+    ViewData["TopbarTitle"] = $"Traslado {t.Folio}" + (string.IsNullOrWhiteSpace(t.PedidoFolio) ? "" : $" · Pedido {t.PedidoFolio}");
+    ViewData["CompactContentCard"] = true;
+    var itemsPendientesRecepcion = Model.Items.Where(x => x.CantidadPendiente > 0m).ToArray();
+    var mostrarConfirmacionRecepcion = (!posBodega || ViewData["TabPos"] as string == "recibir") && t.TienePendienteRecepcion && puedeConfirmarRecepcion && itemsPendientesRecepcion.Length > 0;
+    var ocultarTablaTecnica = esVistaSucursal && mostrarConfirmacionRecepcion;
+    DateTime Guatemala(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).AddHours(-6);
+    string FormatearDiaYHora(DateTime dt)
+    {
+        var dRaw = dt.ToString("dddd", gt);
+        var dCap = dRaw.Length > 0 ? char.ToUpper(dRaw[0], gt) + dRaw[1..] : dRaw;
+        var hTxt = dt.ToString("hh:mm tt", CultureInfo.InvariantCulture)
+            .Replace("AM", "a. m.", StringComparison.Ordinal)
+            .Replace("PM", "p. m.", StringComparison.Ordinal);
+        return $"{dCap}, {dt:dd/MM/yyyy} · {hTxt}";
+    }
+    var enviadoPorProducto = Model.Items
+        .GroupBy(x => x.ProductoId, StringComparer.Ordinal)
+        .ToDictionary(g => g.Key, g => g.Sum(x => x.CantidadEnviada), StringComparer.Ordinal);
+
+    string EstadoTexto(string e) => e switch
+    {
+        "EnTransito" => "En tránsito",
+        "RecepcionParcial" => "Recepción parcial",
+        "RecibidoConDiferencia" => "Recibido con diferencia",
+        _ => e
+    };
+    string EstadoClass(string e) => e switch
+    {
+        "Recibido" => "is-done",
+        "EnTransito" or "RecepcionParcial" => "is-transit",
+        "RecibidoConDiferencia" => "is-warning",
+        "Cancelado" => "is-danger",
+        _ => "is-draft"
+    };
+}
+<link rel="stylesheet" href="~/inventario-traslados.css" asp-append-version="true" />
+<section class="branch-page admin-module ti-page ab-compact-page" data-transfer-page>
+    <div class="rx-top-bar ti-no-print">
+        <div class="rx-top-meta">
+            <span class="ti-status @EstadoClass(t.Estado)">@EstadoTexto(t.Estado)</span>
+            <span><strong>@t.Origen</strong> → <strong>@t.Destino</strong></span>
+            <span>· @Guatemala(t.DespachadoAt).ToString("dd/MM/yyyy HH:mm")</span>
+            @if (!string.IsNullOrWhiteSpace(t.PedidoFolio))
+            {
+                <span>· Pedido <strong>@t.PedidoFolio</strong></span>
+            }
+        </div>
+        <div class="heading-actions">
+            @if (t.Estado == "Borrador" && esBodega)
+            {
+                <a class="secondary-link" href="/inventario/traslados?tab=traslados&editarBorrador=@t.Id">Editar borrador</a>
+            }
+            <a class="secondary-link" href="@volverUrl">← Volver</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] is string ok) { <div class="success-banner ti-no-print" role="status">@ok</div> }
+    @if (TempData["Error"] is string error) { <div class="error-banner ti-no-print" role="alert">@error</div> }
+
+    @if (!ocultarTablaTecnica && !(esVistaSucursal && Model.Recepciones.Count > 0))
+    {
+        <section class="cg-section-card ti-card ti-no-print">
+            <div class="ti-detail-summary">
+                <div><span>Ruta</span><strong>@t.Origen → @t.Destino</strong></div>
+                <div><span>Despachó</span><strong>@t.ResponsableDespacho · @Guatemala(t.DespachadoAt).ToString("dd/MM/yyyy HH:mm")</strong></div>
+                <div><span>Última recepción</span><strong>@(t.RecibidoAt.HasValue ? $"{t.ResponsableRecepcion} · {Guatemala(t.RecibidoAt.Value):dd/MM/yyyy HH:mm}" : "Pendiente")</strong></div>
+                <div><span>Valor interno enviado / recibido</span><strong>Q @t.ValorTotalEnviado.ToString("N2", gt) / Q @t.ValorTotalRecibido.ToString("N2", gt)</strong></div>
+            </div>
+            <p class="ti-copy"><strong>Motivo:</strong> @t.Motivo</p>
+            @if (t.Estado == "Cancelado")
+            {
+                <div class="ti-notice is-warn" style="margin-top:10px;">
+                    <strong>Cancelado / revertido</strong> por @(Model.CanceladoPor ?? "Usuario") el @(Model.CanceladoAt.HasValue ? Guatemala(Model.CanceladoAt.Value).ToString("dd/MM/yyyy HH:mm") : "—"). Motivo: @Model.MotivoCancelacion
+                </div>
+            }
+
+            @if (t.Estado == "Borrador" && esBodega)
+            {
+                <div class="ti-form-footer">
+                    <p>Este borrador todavía no descuenta existencias del origen. Puedes editarlo, despacharlo o cancelarlo.</p>
+                    <div class="ti-footer-buttons">
+                        <button type="button" class="danger-link"
+                                data-open-dialog="ti-reason-dialog"
+                                data-action-url="/inventario/traslados/@t.Id/cancelar-borrador"
+                                data-dialog-title="Cancelar borrador @t.Folio"
+                                data-dialog-desc="El borrador quedará cancelado en el historial sin afectar existencias. Indica el motivo obligatorio.">
+                            Cancelar borrador
+                        </button>
+                        <form method="post" action="/inventario/traslados/@t.Id/despachar-borrador">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="primary-link">Despachar borrador ahora</button>
+                        </form>
+                    </div>
+                </div>
+            }
+            else if (t.Estado == "EnTransito" && esSuperadmin && Model.Recepciones.Count == 0 && !esVistaSucursal)
+            {
+                <div class="ti-form-footer">
+                    <p>Como superadmin, puedes revertir este traslado en tránsito (sin recepciones) para devolver el stock completo al origen.</p>
+                    <button type="button" class="danger-link"
+                            data-open-dialog="ti-reason-dialog"
+                            data-action-url="/inventario/traslados/@t.Id/revertir"
+                            data-dialog-title="Revertir traslado @t.Folio al origen"
+                            data-dialog-desc="Las existencias despachadas (y lotes descontados) regresarán al origen con movimiento de devolución. Indica el motivo obligatorio.">
+                        Revertir y devolver al origen
+                    </button>
+                </div>
+            }
+        </section>
+
+        <section class="cg-section-card ti-card ti-no-print">
+            <div class="ti-card-heading"><div><span class="eyebrow">DETALLE DE PRODUCTOS</span><h2>Cantidades enviadas, recibidas y pendientes</h2></div></div>
+            <div class="ti-table-wrap">
+                <table class="ti-items">
+                    <thead><tr><th>Producto</th><th>Lote / venc.</th><th>Enviado</th><th>Recibido acum.</th><th>Pendiente</th><th>Valor unit. interno</th><th>Origen antes → después</th><th>Destino antes → después</th></tr></thead>
+                    <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td><strong>@item.Producto</strong><small>@item.Codigo · @item.Unidad</small></td>
+                            <td>@(string.IsNullOrWhiteSpace(item.LoteCodigo) ? "—" : item.LoteCodigo)@if (item.FechaVencimiento.HasValue) { <small>Vence @item.FechaVencimiento.Value.ToString("dd/MM/yyyy")</small> }</td>
+                            <td>@item.CantidadEnviada.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                            <td class="ti-ok-text">@item.CantidadRecibidaAcumulada.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                            <td class="@(item.CantidadPendiente > 0 ? "ti-shortage" : "")">@item.CantidadPendiente.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                            <td>Q @item.ValorUnitarioInterno.ToString("N2", gt)
+                                @if (item.Origenes is { Count: > 0 })
+                                {
+                                    <details><summary>Costos por origen</summary>
+                                    @foreach (var parte in item.Origenes)
+                                    {
+                                        <small>@parte.Origen @(parte.CapaId.HasValue ? $"#{parte.CapaId}" : "") · @parte.Cantidad × Q @parte.Costo.ToString("0.######", gt) · Aceptado @parte.Aceptado · Diferencia @parte.Diferencia</small>
+                                    }
+                                    </details>
+                                }
+                            </td>
+                            <td>@item.OrigenAnterior.ToString("0.###", CultureInfo.InvariantCulture) → @item.OrigenPosterior.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                            <td>@(item.DestinoAnterior.HasValue ? $"{item.DestinoAnterior.Value.ToString("0.###", CultureInfo.InvariantCulture)} → {item.DestinoPosterior?.ToString("0.###", CultureInfo.InvariantCulture)}" : "—")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @{
+        var devoluciones = ViewData["DevolucionesTraslado"] as IReadOnlyList<ControlOperativo.Application.Abstractions.DevolucionCentralFila> ?? [];
+        var puedeDevolver = (esVistaSucursal || esSuperadmin) && t.OrigenTipo == "Bodega" && t.DestinoTipo == "Sucursal"
+            && t.Estado is "Recibido" or "RecibidoConDiferencia";
+    }
+    @if (puedeDevolver)
+    {
+        <details class="cg-section-card">
+            <summary>Devolver mercadería a Bodega Central</summary>
+            <p>La mercadería sale de tu sucursal y queda en tránsito al costo original del despacho. La nota de crédito se emite cuando Bodega Central confirma la recepción.</p>
+            <form action="/inventario/abastecimiento/traslados/@t.Id/devolver" method="post" class="ti-fields">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="operacion" value="@Guid.NewGuid()" />
+                <label>Producto
+                    <select name="producto" required>
+                    @foreach (var linea in Model.Items.Where(x => x.CantidadRecibidaAcumulada > 0))
+                    {
+                        var yaDevuelto = devoluciones.Where(d => d.Producto == linea.Producto && d.Estado != "Anulada").Sum(d => d.Cantidad);
+                        <option value="@linea.ProductoId">@linea.Producto · @linea.Unidad · máx. @Math.Max(0m, linea.CantidadRecibidaAcumulada - yaDevuelto).ToString("0.###") · Q @linea.CostoUnitario.ToString("N4")</option>
+                    }
+                    </select>
+                </label>
+                <label>Cantidad en unidad base<input type="number" name="cantidad" min="0.001" step="0.001" required /></label>
+                <label>Motivo<input name="motivo" maxlength="300" required /></label>
+                <button type="submit" class="primary-link">Despachar devolución</button>
+            </form>
+        </details>
+    }
+    @if (devoluciones.Count > 0)
+    {
+        <section class="cg-section-card" aria-label="Devoluciones del despacho">
+            <h2>Devoluciones del despacho</h2>
+            <div class="ti-table-wrap"><table class="ti-items">
+                <thead><tr><th>Fecha</th><th>Producto</th><th>Cantidad</th><th>Costo</th><th>Nota de crédito</th><th>Estado</th><th>Motivo</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var d in devoluciones)
+                {
+                    <tr>
+                        <td>@Guatemala(d.Fecha).ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@d.Producto</td>
+                        <td>@d.Cantidad.ToString("0.###")</td>
+                        <td>@d.Costo.ToString("N4")</td>
+                        <td>@(d.Estado == "Recibida" ? "Q " + d.Importe.ToString("N2") : "Al recibir")</td>
+                        <td>@(d.Estado == "EnTransito" ? "En tránsito" : d.Estado == "Anulada" ? "Anulada" : "Recibida " + (d.RecibidoAt is null ? "" : Guatemala(d.RecibidoAt.Value).ToString("dd/MM HH:mm")))</td>
+                        <td>@d.Motivo</td>
+                        <td>
+                            @if (d.Estado == "EnTransito" && esBodega && !esVistaSucursal)
+                            {
+                                <form action="/inventario/traslados/devoluciones/@d.Id/recibir" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="traslado" value="@t.Id" />
+                                    <button type="submit" class="primary-link">Confirmar recepción</button>
+                                </form>
+                            }
+                            @if (d.Estado == "EnTransito" && (esVistaSucursal || esBodega))
+                            {
+                                <form action="@(esVistaSucursal ? $"/inventario/abastecimiento/traslados/{t.Id}/devoluciones/{d.Id}/anular" : $"/inventario/traslados/devoluciones/{d.Id}/anular")" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="traslado" value="@t.Id" />
+                                    <input name="motivo" maxlength="300" required placeholder="Motivo de anulación" aria-label="Motivo de anulación" />
+                                    <button type="submit" class="danger-link">Anular</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        </section>
+    }
+    @if (Model.Recepciones.Count > 0)
+    {
+        @for (var rIdx = 0; rIdx < Model.Recepciones.Count; rIdx++)
+        {
+            var rec = Model.Recepciones[rIdx];
+            var entregaNum = Model.Recepciones.Count - rIdx;
+            var recFechaTexto = FormatearDiaYHora(Guatemala(rec.RecibidoAt));
+            var totalRecibidoBien = rec.Items.Sum(x => x.CantidadAceptada);
+            var totalIncidencias = rec.Items.Sum(x => x.CantidadFaltante + x.CantidadDanada + x.CantidadSobrante);
+
+            var receiptVoucherJson = JsonSerializer.Serialize(new
+            {
+                folio = t.Folio,
+                pedidoFolio = t.PedidoFolio ?? "",
+                entregaNum,
+                origen = t.Origen.ToUpperInvariant(),
+                destino = t.Destino.ToUpperInvariant(),
+                despachoPor = t.ResponsableDespacho,
+                recibidoPor = rec.Responsable,
+                diaYHora = recFechaTexto,
+                estado = EstadoTexto(t.Estado),
+                observacion = (rec.Observacion ?? "").Trim(),
+                totalRecibido = totalRecibidoBien.ToString("0.###", CultureInfo.InvariantCulture),
+                logoUrl = "/img/sistemi-restaurante-icon.png",
+                items = rec.Items.Select(ri =>
+                {
+                    var env = enviadoPorProducto.GetValueOrDefault(ri.ProductoId, ri.CantidadAceptada + ri.CantidadFaltante + ri.CantidadDanada);
+                    var diffs = new List<string>();
+                    if (ri.CantidadFaltante > 0m) diffs.Add($"-{ri.CantidadFaltante.ToString("0.###", CultureInfo.InvariantCulture)} faltante");
+                    if (ri.CantidadDanada > 0m) diffs.Add($"{ri.CantidadDanada.ToString("0.###", CultureInfo.InvariantCulture)} dañado");
+                    if (ri.CantidadSobrante > 0m) diffs.Add($"+{ri.CantidadSobrante.ToString("0.###", CultureInfo.InvariantCulture)} sobrante");
+                    var diffResumen = diffs.Count == 0
+                        ? "Completo"
+                        : string.Join(" · ", diffs) + (string.IsNullOrWhiteSpace(ri.MotivoDiferencia) ? "" : $" ({ri.MotivoDiferencia})");
+                    return new
+                    {
+                        producto = ri.Producto.ToUpperInvariant(),
+                        presentacion = ri.Unidad.ToUpperInvariant(),
+                        solicitado = env.ToString("0.###", CultureInfo.InvariantCulture),
+                        recibido = ri.CantidadAceptada.ToString("0.###", CultureInfo.InvariantCulture),
+                        diferencia = diffResumen,
+                        tieneDiferencia = diffs.Count > 0
+                    };
+                })
+            });
+
+            <div class="rx-voucher-wrap" data-receipt-container>
+                <div class="rx-voucher-actions ti-no-print">
+                    <span class="eyebrow">CONSTANCIA DE RECEPCIÓN · ENTREGA #@entregaNum</span>
+                    <div class="heading-actions">
+                        <button type="button" class="primary-link" data-download-receipt-image>🖼 Descargar imagen (PNG)</button>
+                        <button type="button" class="secondary-link" data-print-receipt>🖨 Imprimir / Guardar PDF</button>
+                        @if (!string.IsNullOrWhiteSpace(rec.EvidenciaUrl))
+                        {
+                            <a class="secondary-link" href="@rec.EvidenciaUrl" target="_blank" rel="noopener">📎 Ver evidencia</a>
+                        }
+                    </div>
+                </div>
+
+                <article class="po-voucher-card rx-voucher-card" data-receipt-voucher="@receiptVoucherJson" aria-label="Constancia de recepción @t.Folio">
+                    <div class="po-voucher-banner">
+                        <div class="po-voucher-banner-left">
+                            <div class="po-voucher-logo-badge">
+                                <img src="/img/sistemi-restaurante-icon.png" alt="SISTEMI POS" class="po-voucher-logo" />
+                            </div>
+                            <div>
+                                <span class="po-voucher-kicker">SISTEMI POS</span>
+                                <h2 class="po-voucher-title">Constancia de Recepción</h2>
+                                <span class="po-voucher-type-pill">ENTREGA #@entregaNum · @(t.OrigenTipo == "Bodega" ? "BODEGA CENTRAL A SUCURSAL" : "TRASLADO ENTRE SUCURSALES")</span>
+                            </div>
+                        </div>
+                        <div class="po-voucher-folio-box">
+                            <span>@(string.IsNullOrWhiteSpace(t.PedidoFolio) ? "TRASLADO" : $"PEDIDO {t.PedidoFolio}")</span>
+                            <strong>@t.Folio</strong>
+                        </div>
+                    </div>
+
+                    <div class="po-voucher-body">
+                        <div class="po-voucher-route">
+                            <div>
+                                <span>ORIGEN / DESPACHÓ</span>
+                                <strong>@t.Origen.ToUpperInvariant()</strong>
+                            </div>
+                            <span class="po-voucher-route-arrow" aria-hidden="true">→</span>
+                            <div>
+                                <span>RECIBIDO EN SUCURSAL</span>
+                                <strong>@t.Destino.ToUpperInvariant()</strong>
+                            </div>
+                        </div>
+
+                        <div class="po-voucher-meta-grid">
+                            <div class="po-voucher-meta-tile">
+                                <span>RECIBIDO POR</span>
+                                <strong>@rec.Responsable</strong>
+                            </div>
+                            <div class="po-voucher-meta-tile">
+                                <span>FECHA Y HORA</span>
+                                <strong>@recFechaTexto</strong>
+                            </div>
+                            <div class="po-voucher-meta-tile">
+                                <span>PEDIDO VINCULADO</span>
+                                <strong>@(string.IsNullOrWhiteSpace(t.PedidoFolio) ? "Traslado directo" : t.PedidoFolio)</strong>
+                            </div>
+                            <div class="po-voucher-meta-tile">
+                                <span>ESTADO</span>
+                                <strong>@EstadoTexto(t.Estado)</strong>
+                            </div>
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(rec.Observacion))
+                        {
+                            <div class="po-voucher-note">
+                                <span>OBSERVACIÓN:</span> @rec.Observacion
+                            </div>
+                        }
+
+                        <div class="po-voucher-section-head">
+                            <strong>Detalle de mercadería recibida</strong>
+                            <span>@rec.Items.Count producto(s)@(totalIncidencias > 0m ? " · con reporte" : " · conforme")</span>
+                        </div>
+
+                        <div class="po-voucher-table-wrap">
+                            <table class="po-voucher-table rx-voucher-table">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th class="rx-v-th-center">Solicitado</th>
+                                        <th class="rx-v-th-center">Recibido</th>
+                                        <th>Estado / Diferencia</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                @foreach (var ri in rec.Items)
+                                {
+                                    var env = enviadoPorProducto.GetValueOrDefault(ri.ProductoId, ri.CantidadAceptada + ri.CantidadFaltante + ri.CantidadDanada);
+                                    var tieneDiff = ri.CantidadFaltante > 0m || ri.CantidadDanada > 0m || ri.CantidadSobrante > 0m;
+                                    <tr>
+                                        <td class="rx-v-prod"><strong>@ri.Producto.ToUpperInvariant()</strong><small>@ri.Unidad.ToUpperInvariant()</small></td>
+                                        <td class="rx-v-num">@env.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                                        <td class="po-v-qty">@ri.CantidadAceptada.ToString("0.###", CultureInfo.InvariantCulture)</td>
+                                        <td class="rx-v-diff">
+                                            @if (!tieneDiff)
+                                            {
+                                                <span class="ab-verify-badge is-ok">✓ Completo</span>
+                                            }
+                                            else
+                                            {
+                                                <div class="rx-v-diff-tags">
+                                                    @if (ri.CantidadFaltante > 0m) { <span class="ab-verify-badge is-diff">−@ri.CantidadFaltante.ToString("0.###", CultureInfo.InvariantCulture) faltante</span> }
+                                                    @if (ri.CantidadDanada > 0m) { <span class="ab-verify-badge is-diff">@ri.CantidadDanada.ToString("0.###", CultureInfo.InvariantCulture) dañado</span> }
+                                                    @if (ri.CantidadSobrante > 0m) { <span class="ab-verify-badge is-surplus">+@ri.CantidadSobrante.ToString("0.###", CultureInfo.InvariantCulture) sobrante (@ri.SobranteEstado)</span> }
+                                                </div>
+                                                @if (!string.IsNullOrWhiteSpace(ri.MotivoDiferencia)) { <small class="rx-v-motivo">@ri.MotivoDiferencia</small> }
+                                                @if (ri.FaltanteResolucion is not ("Ninguno" or "Pendiente")) { <small class="rx-v-motivo">Resolución: <strong>@ri.FaltanteResolucion</strong></small> }
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="2"><strong>Total de unidades recibidas en buen estado</strong></td>
+                                        <td class="po-v-qty"><strong>@totalRecibidoBien.ToString("0.###", CultureInfo.InvariantCulture)</strong></td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+
+                        <p class="po-voucher-thanks">Constancia de recibido · SISTEMI POS</p>
+                    </div>
+                </article>
+
+                @if (esSuperadmin && !esVistaSucursal && rec.Items.Any(ri =>
+                    (ri.SobranteEstado == "Pendiente" && ri.CantidadSobrante > 0m) ||
+                    (ri.FaltanteResolucion == "Pendiente" && (ri.CantidadFaltante > 0m || ri.CantidadDanada > 0m))))
+                {
+                    <div class="cg-section-card ti-card ti-no-print" style="margin-top:10px;">
+                        <div class="ti-card-heading"><div><span class="eyebrow">RESOLUCIÓN DE INCIDENCIAS (SUPERADMIN)</span><h2>Aprobar sobrantes o resolver faltantes</h2></div></div>
+                        <div class="ti-table-wrap">
+                            <table class="ti-items">
+                                <thead><tr><th>Producto</th><th>Incidencia</th><th>Motivo</th><th>Acciones</th></tr></thead>
+                                <tbody>
+                                @foreach (var ri in rec.Items.Where(ri =>
+                                    (ri.SobranteEstado == "Pendiente" && ri.CantidadSobrante > 0m) ||
+                                    (ri.FaltanteResolucion == "Pendiente" && (ri.CantidadFaltante > 0m || ri.CantidadDanada > 0m))))
+                                {
+                                    <tr>
+                                        <td><strong>@ri.Producto</strong><small>@ri.Unidad</small></td>
+                                        <td>
+                                            @if (ri.CantidadFaltante > 0m) { <span>Faltante: @ri.CantidadFaltante.ToString("0.###", CultureInfo.InvariantCulture) </span> }
+                                            @if (ri.CantidadDanada > 0m) { <span>Dañado: @ri.CantidadDanada.ToString("0.###", CultureInfo.InvariantCulture) </span> }
+                                            @if (ri.CantidadSobrante > 0m) { <span>Sobrante: @ri.CantidadSobrante.ToString("0.###", CultureInfo.InvariantCulture)</span> }
+                                        </td>
+                                        <td>@ri.MotivoDiferencia</td>
+                                        <td>
+                                            @if (ri.SobranteEstado == "Pendiente" && ri.CantidadSobrante > 0m)
+                                            {
+                                                <div class="ti-card-actions">
+                                                    <button type="button" class="primary-link ti-small-link"
+                                                            data-open-dialog="ti-reason-dialog"
+                                                            data-action-url="/inventario/traslados/@t.Id/sobrante/@ri.Id"
+                                                            data-dialog-title="Aprobar sobrante de @ri.Producto"
+                                                            data-dialog-desc="Se acreditarán @ri.CantidadSobrante.ToString("0.###", CultureInfo.InvariantCulture) @ri.Unidad al inventario de destino y se ajustará el cargo interno si aplica."
+                                                            data-hidden-name="aprobar" data-hidden-value="true">Aprobar sobrante</button>
+                                                    <button type="button" class="danger-link ti-small-link"
+                                                            data-open-dialog="ti-reason-dialog"
+                                                            data-action-url="/inventario/traslados/@t.Id/sobrante/@ri.Id"
+                                                            data-dialog-title="Rechazar sobrante de @ri.Producto"
+                                                            data-dialog-desc="El sobrante quedará rechazado en el historial sin modificar inventarios."
+                                                            data-hidden-name="aprobar" data-hidden-value="false">Rechazar</button>
+                                                </div>
+                                            }
+                                            @if (ri.FaltanteResolucion == "Pendiente" && (ri.CantidadFaltante > 0m || ri.CantidadDanada > 0m))
+                                            {
+                                                <div class="ti-card-actions" style="margin-top:4px;">
+                                                    <button type="button" class="secondary-link ti-small-link"
+                                                            data-open-dialog="ti-reason-dialog"
+                                                            data-action-url="/inventario/traslados/@t.Id/faltante/@ri.Id"
+                                                            data-dialog-title="Devolver faltante/daño a origen"
+                                                            data-dialog-desc="Regresa las unidades faltantes/dañadas de @ri.Producto al inventario de origen con movimiento de devolución."
+                                                            data-hidden-name="resolucion" data-hidden-value="Devolucion">Devolver a origen</button>
+                                                    <button type="button" class="danger-link ti-small-link"
+                                                            data-open-dialog="ti-reason-dialog"
+                                                            data-action-url="/inventario/traslados/@t.Id/faltante/@ri.Id"
+                                                            data-dialog-title="Cerrar faltante/daño por ajuste"
+                                                            data-dialog-desc="Cierra definitivamente la diferencia de @ri.Producto mediante ajuste autorizado en bitácora."
+                                                            data-hidden-name="resolucion" data-hidden-value="Ajuste">Cerrar por ajuste</button>
+                                                </div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    }
+
+    @if (mostrarConfirmacionRecepcion)
+    {
+        var esEntregaAdicional = Model.Recepciones.Count > 0;
+        if (esEntregaAdicional)
+        {
+            @:<details class="rx-extra-delivery ti-no-print">
+            @:<summary class="rx-extra-summary">
+            @:    <span>@(t.Estado == "RecibidoConDiferencia" ? $"Diferencia registrada en {itemsPendientesRecepcion.Length} producto(s)" : $"Quedan {itemsPendientesRecepcion.Length} producto(s) pendientes por recibir")</span>
+            @:    <span class="rx-extra-pill">＋ Registrar entrega adicional (#@(Model.Recepciones.Count + 1))</span>
+            @:</summary>
+        }
+        <section class="po-sheet-card rx-sheet-card ti-no-print">
+            <div class="rx-sheet-head">
+                <div>
+                    <span class="eyebrow">RECEPCIÓN FÍSICA · ENTREGA #@(Model.Recepciones.Count + 1)</span>
+                    <h2>Verificar y confirmar mercadería recibida</h2>
+                    <p>Cuenta cada producto físicamente e ingresa la cantidad recibida (0 en adelante). Puedes poner igual, de menos o de más.</p>
+                </div>
+                @if (!esVistaSucursal)
+                {
+                    <div class="ti-card-actions">
+                        <span class="ti-total-pill">@(itemsPendientesRecepcion.Any(x => x.Origenes is { Count: > 1 }) ? "Cargo estimado según la mezcla original. Se ajusta al confirmar por origen" : "Cargo") <strong data-receive-live-total>Q 0.00</strong></span>
+                    </div>
+                }
+            </div>
+
+            <form class="rx-form" method="post" action="@recibirUrl" enctype="multipart/form-data" data-partial-receive-form>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="OperacionId" value="@Guid.NewGuid().ToString("D")" />
+
+                <div class="po-table-card">
+                    <table class="rx-table">
+                        <thead>
+                            <tr>
+                                <th class="rx-col-prod">PRODUCTO</th>
+                                <th class="rx-col-req">@(esEntregaAdicional ? "PENDIENTE" : "SOLICITADO")</th>
+                                <th class="rx-col-rec">RECIBIDO</th>
+                                <th class="rx-col-state">ESTADO / DIFERENCIA</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @for (var index = 0; index < itemsPendientesRecepcion.Length; index++)
+                        {
+                            var item = itemsPendientesRecepcion[index];
+                            var pendingStr = item.CantidadPendiente.ToString("0.###", CultureInfo.InvariantCulture);
+                            var sentStr = item.CantidadEnviada.ToString("0.###", CultureInfo.InvariantCulture);
+                            var prevStr = item.CantidadRecibidaAcumulada.ToString("0.###", CultureInfo.InvariantCulture);
+                            <tr class="rx-row is-pending-count" data-receive-row data-unit-price="@item.ValorUnitarioInterno.ToString("0.0000", CultureInfo.InvariantCulture)" data-pending="@pendingStr">
+                                <td class="rx-cell-prod">
+                                    <strong>@item.Producto.ToUpperInvariant()</strong>
+                                    <small>@item.Unidad.ToUpperInvariant()@if (item.CantidadRecibidaAcumulada > 0m) { <span> · Enviado: @sentStr · Ya recibido: @prevStr</span> }</small>
+                                    <input type="hidden" name="Items[@index].ProductoId" value="@item.ProductoId" />
+                                    @if (item.Origenes is { Count: > 1 })
+                                    {
+                                        <label>Origen del faltante o daño
+                                            <select name="Items[@index].OrigenDiferenciaId">
+                                                <option value="">Sin identificar · proporcional</option>
+                                                @foreach (var origen in item.Origenes.Where(o => o.Cantidad > o.Aceptado + o.Diferencia))
+                                                {
+                                                    <option value="@origen.Id">@origen.Origen @(origen.CapaId.HasValue ? $"#{origen.CapaId}" : "") · @(origen.Cantidad - origen.Aceptado - origen.Diferencia) @item.Unidad</option>
+                                                }
+                                            </select>
+                                        </label>
+                                    }
+                                    <input type="hidden" data-qty-accepted name="Items[@index].CantidadAceptada" value="0" />
+                                    <input type="hidden" data-qty-short name="Items[@index].CantidadFaltante" value="0" />
+                                    <input type="hidden" data-qty-damaged name="Items[@index].CantidadDanada" value="0" />
+                                    <input type="hidden" data-qty-surplus name="Items[@index].CantidadSobrante" value="0" />
+                                </td>
+                                <td class="rx-cell-req">
+                                    <span class="rx-req-pill">@pendingStr @item.Unidad</span>
+                                    @if (item.FactorConversion is > 0m)
+                                    {
+                                        <small>@ReglasBodegaCentral.FormatearTrazabilidadEmpaque(item.PresentacionNombre, item.CantidadPresentacion, item.FactorConversion, item.Unidad)</small>
+                                    }
+                                </td>
+                                <td class="rx-cell-rec">
+                                    @if (item.FactorConversion is > 0m)
+                                    {
+                                        <label>@item.PresentacionNombre
+                                            <input type="number" data-pack-count="@item.FactorConversion.Value.ToString(CultureInfo.InvariantCulture)" min="0" step="1" />
+                                        </label>
+                                        <small>Equivalente en @item.Unidad</small>
+                                    }
+                                    <div class="rx-stepper">
+                                        <button type="button" class="rx-step-btn" data-step-delta="-1" aria-label="Restar 1 a @item.Producto">−</button>
+                                        <input type="number" class="rx-qty-input" data-qty-received min="0" step="0.001" value="" placeholder="0" required aria-label="Cantidad recibida de @item.Producto" />
+                                        <button type="button" class="rx-step-btn" data-step-delta="1" aria-label="Sumar 1 a @item.Producto">+</button>
+                                    </div>
+                                </td>
+                                <td class="rx-cell-state">
+                                    <div class="rx-state-top">
+                                        <span class="ab-verify-badge is-waiting" data-verify-badge>Pendiente de contar</span>
+                                        <div class="rx-state-btns">
+                                            <button type="button" class="rx-report-btn" data-toggle-diff aria-expanded="false">⚠ Reportar</button>
+                                        </div>
+                                    </div>
+                                    <div class="rx-diff-box" data-diff-box hidden>
+                                        <div class="rx-diff-fields">
+                                            <label class="rx-mini-field">
+                                                <span>Dañado / mal estado</span>
+                                                <input type="number" class="rx-diff-num" data-manual-damaged min="0" max="@pendingStr" step="0.001" value="0" />
+                                            </label>
+                                            <label class="rx-mini-field" data-short-mode-wrap hidden>
+                                                <span>Unidades faltantes</span>
+                                                <select class="rx-diff-mode" data-short-mode aria-label="Cómo registrar el faltante de @item.Producto">
+                                                    <option value="faltante">Faltante (no llegó)</option>
+                                                    <option value="parcial">Pendiente (llega después)</option>
+                                                </select>
+                                            </label>
+                                        </div>
+                                        <input type="text" class="rx-reason-input" data-diff-reason name="Items[@index].MotivoDiferencia" maxlength="300" placeholder="Motivo (ej. llegó quebrado, dañado, faltó o sobró) *" />
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="rx-extras">
+                    <div class="po-field-group">
+                        <label class="po-field-label" for="rx-obs">OBSERVACIÓN DE LA ENTREGA (OPCIONAL)</label>
+                        <input id="rx-obs" name="Observacion" class="po-input" maxlength="300" placeholder="Ej. Todo llegó en buen estado o nota de entrega" />
+                    </div>
+                    <div class="po-field-group">
+                        <label class="po-field-label" for="rx-evidencia">FOTO O EVIDENCIA (OPCIONAL)</label>
+                        <input id="rx-evidencia" type="file" name="Evidencia" class="po-input rx-file-input" accept=".pdf,.jpg,.jpeg,.png,.webp" />
+                    </div>
+                </div>
+
+                <div class="ti-client-error" data-receive-error role="alert" hidden></div>
+
+                <div class="po-sheet-footer">
+                    <label class="ti-check-label">
+                        <input type="checkbox" name="CerrarConDiferencia" value="true" />
+                        <span>Cerrar traslado con diferencia (marcar solo si NO habrá otra entrega)</span>
+                    </label>
+                    <button class="po-confirm-btn" type="submit" data-receive-submit>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+                        <span>Confirmar recepción</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+        if (esEntregaAdicional)
+        {
+            @:</details>
+        }
+    }
+
+    @if (t.TienePendienteRecepcion && !puedeConfirmarRecepcion)
+    {
+        <div class="ti-notice" role="status">@(posBodega ? "Tu usuario puede consultar la entrega. Para confirmarla necesita permiso de recepción." : "El envío salió de esta sucursal y está pendiente de confirmación por parte de la sucursal destino.")</div>
+    }
+
+    @if (Model.CargosGenerados.Count > 0 && !esVistaSucursal)
+    {
+        <section class="cg-section-card ti-card ti-no-print">
+            <div class="ti-card-heading"><div><span class="eyebrow">CRÉDITO INTERNO</span><h2>Cargos generados a la sucursal</h2></div></div>
+            <div class="ti-table-wrap">
+                <table class="ti-items">
+                    <thead><tr><th>Folio</th><th>Fecha</th><th>Vencimiento</th><th>Cargo</th><th>Ajuste</th><th>Abonado</th><th>Saldo</th><th>Estado</th></tr></thead>
+                    <tbody>
+                    @foreach (var c in Model.CargosGenerados)
+                    {
+                        <tr>
+                            <td><strong>@c.Folio</strong></td>
+                            <td>@c.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td>@(c.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "Sin venc.")</td>
+                            <td>Q @c.MontoOriginal.ToString("N2", gt)</td>
+                            <td>Q @c.MontoAjustado.ToString("N2", gt)</td>
+                            <td>Q @c.MontoAbonado.ToString("N2", gt)</td>
+                            <td><strong>Q @c.SaldoPendiente.ToString("N2", gt)</strong></td>
+                            <td><span class="ti-status">@c.Estado</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</section>
+
+@* Modal profesional para acciones con motivo obligatorio (cancelar borrador, revertir, resolver sobrantes/faltantes) *@
+<dialog id="ti-reason-dialog" class="ti-dialog" aria-labelledby="ti-reason-dlg-title">
+    <form method="post" action="">
+        @Html.AntiForgeryToken()
+        <div class="ti-dialog-head">
+            <div>
+                <span class="eyebrow">CONFIRMACIÓN AUTORIZADA</span>
+                <h3 id="ti-reason-dlg-title" data-dialog-title>Confirmar operación</h3>
+            </div>
+            <button type="button" class="ti-dialog-close" data-close-dialog aria-label="Cerrar modal">✕</button>
+        </div>
+        <div class="ti-dialog-content">
+            <p class="ti-copy" data-dialog-desc></p>
+            <label>Motivo obligatorio *
+                <textarea name="motivo" rows="3" maxlength="300" required placeholder="Describe brevemente el motivo para dejar registro en bitácora"></textarea>
+            </label>
+        </div>
+        <div class="ti-dialog-footer">
+            <button type="button" class="secondary-link" data-close-dialog>Cancelar</button>
+            <button type="submit" class="primary-link">Confirmar acción</button>
+        </div>
+    </form>
+</dialog>
+
+<script src="~/inventario-traslados.js" asp-append-version="true" defer></script>

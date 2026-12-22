@@ -1,0 +1,25 @@
+@model ControlOperativo.Application.Abstractions.DashboardPreference
+<dialog class="dashboard-preferences-dialog" data-dashboard-dialog aria-labelledby="dashboard-preferences-title">
+    <form method="dialog" class="dashboard-preferences-card" data-dashboard-preferences-form>
+        @Html.AntiForgeryToken()
+        <header class="dashboard-preferences-header">
+            <div><span class="hp-eyebrow">ESPACIO DE TRABAJO</span><h2 id="dashboard-preferences-title">Personalizar dashboard</h2><p>Elige tus tarjetas y ordénalas para priorizar lo importante.</p></div>
+            <button class="dashboard-preferences-close" type="button" data-close-dashboard-settings aria-label="Cerrar">×</button>
+        </header>
+        <div class="dashboard-preferences-controls">
+            <label for="dashboard-visible-limit">Máximo de tarjetas visibles</label>
+            <select id="dashboard-visible-limit" data-dashboard-visible-limit>
+                <option value="4">4 tarjetas</option><option value="8">8 tarjetas</option><option value="12">12 tarjetas</option><option value="16">16 tarjetas</option>
+            </select>
+        </div>
+        <div class="dashboard-preferences-columns">
+            <section><h3>Tarjetas disponibles</h3><p>Activa las que quieres consultar.</p><div class="dashboard-preferences-checks" data-dashboard-widget-checks></div></section>
+            <section><h3>Orden y tamaño</h3><p>Arrastra o usa las flechas para cambiar el orden. En Bodega puedes ampliar cada tarjeta.</p><ol class="dashboard-preferences-order" data-dashboard-widget-order></ol></section>
+        </div>
+        <footer class="dashboard-preferences-footer">
+            <span data-dashboard-save-status role="status" aria-live="polite">Cambios guardados automáticamente.</span>
+            <button type="button" class="hp-button hp-button-secondary" data-restore-dashboard-defaults>Restaurar predeterminado</button>
+            <button type="button" class="hp-button hp-button-primary" data-close-dashboard-settings>Listo</button>
+        </footer>
+    </form>
+</dialog>

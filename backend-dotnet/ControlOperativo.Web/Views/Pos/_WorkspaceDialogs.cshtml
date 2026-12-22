@@ -1,0 +1,365 @@
+<div class="pos-modal-backdrop" id="opening-modal" hidden><section class="pos-auth-modal" role="dialog" aria-modal="true" aria-labelledby="opening-title">
+ <button class="pos-modal-close" type="button" data-close-dialog aria-label="Ver catálogo">×</button><h2 id="opening-title">Abrir caja</h2>
+ <p id="opening-description"></p><p>La apertura también inicia el turno. No se registrará hasta que confirmes.</p>
+ <form id="opening-form"><label class="pos-field">Turno<select id="opening-shift" required></select></label><label class="pos-field">Efectivo inicial (Q)<input id="opening-cash" type="number" min="0" max="999999999999.99" step="0.01" value="0" required/></label>
+ <div id="opening-error" class="pos-checkout-error" hidden role="alert"></div><button class="primary-button" type="submit">Abrir Caja e Iniciar Turno</button></form>
+</section></div>
+<div class="pos-modal-backdrop" id="closing-modal" hidden><section class="pos-auth-modal pos-wide-dialog" role="dialog" aria-modal="true" aria-labelledby="closing-title">
+ <button class="pos-modal-close" type="button" data-close-dialog aria-label="Cerrar resumen">×</button><h2 id="closing-title">Arqueo de caja</h2><p id="closing-person"></p><div id="closing-summary" class="pos-summary-grid" hidden></div>
+ <div id="closing-result" class="closing-report" hidden>
+  <strong id="closing-result-title" style="display:block;font-size:18px;margin-bottom:6px;"></strong>
+  <p id="closing-result-text" style="margin:0 0 16px;"></p>
+  <div id="closing-report-content"></div>
+  <button type="button" class="primary-button" id="closing-result-continue">Finalizar</button>
+ </div>
+ <form id="closing-form"><div id="closing-pending" class="pos-pending-order" hidden><strong>Hay una orden sin cobrar</strong><p id="closing-pending-description"></p><div class="pos-modal-actions"><button type="button" class="secondary-button" id="closing-return-order">Volver a la orden</button><button type="button" class="secondary-button" id="closing-discard-order">Descartar orden…</button></div><div id="closing-discard-confirm" hidden><p>Esta orden no se registrará como venta. ¿Confirmas que deseas descartarla?</p><button type="button" class="primary-button" id="closing-confirm-discard">Sí, descartar y continuar el cierre</button><button type="button" class="secondary-button" id="closing-keep-order">Conservar orden</button></div></div><input id="closing-opening-id" type="hidden"/>
+ <section class="closing-count-section" aria-labelledby="closing-count-title"><h3 id="closing-count-title">Cuenta los billetes y las monedas</h3><p>Registra las unidades físicas. Las ventas y el efectivo esperado se revisan después de confirmar el arqueo.</p><div id="closing-denominations" class="closing-denominations"></div><label class="pos-physical-confirm"><input id="closing-count-confirm" type="checkbox" required/> Conté físicamente todos los billetes y monedas de mi caja.</label></section>
+ <div class="pos-summary-grid"><label class="pos-field">Total de mi arqueo (Q)<input id="closing-counted" type="number" min="0" step="0.01" readonly required aria-live="polite"/></label><label class="pos-field">Fondo para el siguiente turno (Q)<input id="closing-fund" type="number" min="0" step="0.01" value="0" required/></label><label class="pos-field">Total facturado FEL (Q)<input id="closing-fel" type="number" min="0" step="0.01" value="0" required/></label></div>
+ <label class="pos-physical-confirm"><input id="closing-purchases" type="checkbox" required/> Revisé las compras del turno.</label><label class="pos-physical-confirm"><input id="closing-expenses" type="checkbox" required/> Revisé los gastos y salidas del turno.</label>
+ <p>El cierre bloquea nuevas ventas y conserva todos los movimientos. El fondo para el siguiente turno no sustituye el efectivo contado.</p><div id="closing-error" class="pos-checkout-error" hidden role="alert"></div>
+ <div class="pos-modal-actions"><button type="button" class="secondary-button" data-close-dialog>Cancelar</button><button type="submit" class="primary-button">Confirmar cierre de turno</button></div></form>
+</section></div>
+<div class="pos-modal-backdrop" id="entry-modal" hidden><section class="pos-auth-modal" role="dialog" aria-modal="true" aria-labelledby="entry-title" aria-describedby="entry-help"><button class="pos-modal-close" type="button" data-close-dialog aria-label="Cancelar entrada">×</button><h2 id="entry-title">Entrada de caja</h2><p id="entry-help">Un administrador o superadministrador de la sucursal debe autorizar el ingreso de efectivo.</p><form id="entry-form"><label class="pos-field">Monto (Q)<input id="entry-amount" type="number" min="0.01" step="0.01" required/></label><label class="pos-field">Descripción<input id="entry-description" maxlength="300" required/></label><label class="pos-field">Referencia<input id="entry-reference" maxlength="60"/></label><label class="pos-field">Usuario administrador<input id="entry-auth-user" autocomplete="username" maxlength="80" required/></label><label class="pos-field">Contraseña<input id="entry-auth-password" type="password" autocomplete="current-password" required/></label><label class="pos-field">Motivo<input id="entry-auth-reason" maxlength="300" required placeholder="Explica por qué entra este efectivo"/></label><div id="entry-error" class="pos-checkout-error" hidden role="alert"></div><div class="pos-modal-actions"><button type="button" class="secondary-button" data-close-dialog>Cancelar</button><button type="submit" class="primary-button">Autorizar y guardar</button></div></form></section></div>
+<div class="pos-modal-backdrop" id="clear-modal" hidden><section class="pos-auth-modal" role="dialog" aria-modal="true" aria-labelledby="clear-title"><h2 id="clear-title">¿Limpiar la orden?</h2><p>Se quitarán los productos y la nota de esta orden sin registrar una venta.</p><div class="pos-modal-actions"><button type="button" class="secondary-button" data-close-dialog>Conservar orden</button><button type="button" id="confirm-clear" class="primary-button">Limpiar orden</button></div></section></div>
+<div class="pos-modal-backdrop" id="discount-modal" hidden>
+    <section class="pos-auth-modal pos-discount-dialog" role="dialog" aria-modal="true" aria-labelledby="discount-modal-title">
+        <button class="pos-modal-close" type="button" id="close-discount-modal" data-close-dialog aria-label="Cerrar descuentos">×</button>
+        <header class="pos-discount-dialog-head">
+            <span class="pos-complement-eyebrow">PUNTO DE VENTA</span>
+            <h2 id="discount-modal-title">Aplicar descuento</h2>
+            <p>Ingresa el código asignado al empleado para aplicar el descuento o cortesía.</p>
+        </header>
+        <form id="discount-auth-form" class="pos-disc-form" autocomplete="off">
+            <div id="disc-pane-code" class="pos-disc-pane">
+                <label class="pos-field">
+                    <span>Código de descuento</span>
+                    <input id="disc-code-input" type="text" maxlength="32" autocomplete="off" placeholder="Ingresa el código" required />
+                </label>
+            </div>
+            <div id="disc-modal-error" class="pos-checkout-error" hidden role="alert"></div>
+            <div class="pos-modal-actions pos-disc-actions">
+                <button type="button" id="disc-remove-btn" class="secondary-button pos-disc-remove-btn" hidden>Quitar descuento</button>
+                <button type="button" id="disc-cancel-btn" class="secondary-button" data-close-dialog>Cancelar</button>
+                <button type="submit" id="disc-apply-btn" class="primary-button">Aplicar descuento</button>
+            </div>
+        </form>
+    </section>
+</div>
+<div class="pos-modal-backdrop" id="product-details-modal" hidden><section class="pos-auth-modal pos-product-details" role="dialog" aria-modal="true" aria-labelledby="product-details-title"><button type="button" class="pos-modal-close" data-close-dialog id="close-product-details" aria-label="Cerrar detalles">×</button><div id="product-details-content"></div><div class="pos-modal-actions"><button type="button" class="secondary-button" data-close-dialog>Cerrar</button><button type="button" id="product-details-add" class="primary-button">Agregar a la orden</button></div></section></div>
+<div class="pos-modal-backdrop" id="presentation-modal" hidden><section class="pos-auth-modal pos-presentation-dialog" role="dialog" aria-modal="true" aria-labelledby="presentation-modal-title"><button type="button" class="pos-modal-close" data-close-dialog id="close-presentation-modal" aria-label="Cerrar presentaciones">×</button><div id="presentation-modal-header" class="pos-presentation-head"></div><div id="presentation-options-list" class="pos-presentation-list"></div><div class="pos-modal-actions"><button type="button" class="secondary-button" data-close-dialog>Cerrar</button></div></section></div>
+<div class="pos-modal-backdrop" id="ready-orders-modal" hidden><section class="pos-auth-modal pos-ready-dialog" role="dialog" aria-modal="true" aria-labelledby="ready-orders-title"><header class="pos-ready-head"><div><h2 id="ready-orders-title">Comandas listas para entregar</h2><p>Confirma la entrega cuando el cliente reciba su pedido.</p></div><button type="button" class="secondary-button" data-close-dialog>Cerrar</button></header><p id="ready-orders-status" role="status">Cargando comandas…</p><div id="ready-orders-list" class="pos-ready-list"></div></section></div>
+<div class="pos-modal-backdrop" id="operation-modal" hidden><section class="pos-auth-modal pos-operation-dialog" role="dialog" aria-modal="true" aria-labelledby="operation-title"><div class="pos-operation-title"><h2 id="operation-title">Operaciones de caja</h2><button type="button" class="secondary-button" data-close-dialog>Volver a la venta</button></div><div id="operation-tabs" class="pos-operation-tabs" hidden><button type="button" data-operation-tab="compras" aria-selected="true">Compras</button><button type="button" data-operation-tab="gastos" aria-selected="false">Gastos</button></div><p id="operation-loading" role="status">Cargando…</p><iframe id="operation-frame" name="operation-editor" title="Formulario de operación" sandbox="allow-same-origin allow-scripts allow-forms allow-modals" src="about:blank"></iframe><div id="operation-history" hidden><h3>Historial de facturas y gastos</h3><iframe id="operation-history-frame" title="Historial de facturas y gastos" sandbox="allow-same-origin allow-scripts allow-forms allow-modals" src="about:blank"></iframe></div></section></div>
+<div class="pos-modal-backdrop" id="complement-modal" hidden>
+    <section class="pos-auth-modal pos-complement-dialog" role="dialog" aria-modal="true" aria-labelledby="complement-title" aria-describedby="complement-product complement-stock-message">
+        <header class="pos-complement-header"><div><span class="pos-complement-eyebrow">PUNTO DE VENTA</span><h2 id="complement-title">Selecciona un complemento</h2><p id="complement-product"></p></div><button type="button" class="pos-modal-close" data-close-dialog aria-label="Cerrar selector">×</button></header>
+        <input type="hidden" id="complement-choice" value="" />
+        <div id="complement-options" class="pos-complement-options" role="group" aria-label="Opciones de complemento"></div>
+        <p id="complement-stock-message" class="pos-complement-stock-message" role="status" aria-live="polite"></p>
+        <div class="pos-modal-actions">
+            <button type="button" id="complement-cancel" class="secondary-button" data-close-dialog>Cancelar</button>
+            <button type="button" id="complement-confirm" class="primary-button" disabled>Confirmar complemento</button>
+        </div>
+    </section>
+</div>
+
+<!-- Modal: Personalizar pantalla del POS (tablet / escritorio) -->
+<div class="pos-modal-backdrop" id="pos-customize-modal" hidden>
+    <section class="pos-auth-modal pos-customize-dialog" role="dialog" aria-modal="true" aria-labelledby="pos-customize-title">
+        <header class="pos-customize-head">
+            <div>
+                <span class="pos-complement-eyebrow">OPERACIONES · DISEÑO Y TÁCTIL</span>
+                <h2 id="pos-customize-title">Personalizar pantalla del POS</h2>
+                <p>Ajusta la distribución y el teclado de esta tablet. Los mensajes de guía se guardan para toda la sucursal.</p>
+            </div>
+            <button type="button" class="pos-modal-close" data-close-customize aria-label="Cerrar personalización">×</button>
+        </header>
+
+        <div class="pos-customize-body">
+            <div class="pos-editor-launch-card">
+                <div>
+                    <strong>Editor visual sobre el POS (arrastrar columnas)</strong>
+                    <small>Cierra este cuadro y ajusta el ancho o cambia de lado Categorías, Menú y Orden nueva viendo el POS en vivo.</small>
+                </div>
+                <button type="button" class="pos-editor-launch-btn" id="pos-launch-live-editor">↔ Editar arrastrando</button>
+            </div>
+
+            <div class="pos-customize-section">
+                <span class="pos-customize-label">Perfiles rápidos (1 toque)</span>
+                <div class="pos-customize-presets" id="pos-custom-presets">
+                    <button type="button" class="pos-preset-card" data-preset="tablet">
+                        <strong>Tablet táctil</strong>
+                        <small>Tarjetas compactas y teclado flotante</small>
+                    </button>
+                    <button type="button" class="pos-preset-card" data-preset="orden-amplia">
+                        <strong>Orden amplia · 3 cols</strong>
+                        <small>Agranda Orden nueva y adapta el menú a 3 columnas</small>
+                    </button>
+                    <button type="button" class="pos-preset-card" data-preset="catalogo-max">
+                        <strong>Menú al máximo</strong>
+                        <small>Categorías arriba y más productos visibles sin scroll</small>
+                    </button>
+                    <button type="button" class="pos-preset-card" data-preset="clasico">
+                        <strong>Estándar clásico</strong>
+                        <small>Diseño original con recuadros completos</small>
+                    </button>
+                </div>
+            </div>
+
+            <div class="pos-customize-grid">
+                <div class="pos-customize-section">
+                    <span class="pos-customize-label">Ancho de columna «Orden nueva»</span>
+                    <small class="pos-customize-help">Al agrandar la orden, el menú se adapta automáticamente (ej. 3 columnas).</small>
+                    <div class="pos-seg-group" data-pref-group="orderWidth">
+                        <button type="button" class="pos-seg-btn" data-pref-val="compacta">Compacta</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="normal">Normal</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="amplia">Amplia</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="extra">Extra amplia</button>
+                    </div>
+                </div>
+
+                <div class="pos-customize-section">
+                    <span class="pos-customize-label">Columnas del menú de productos</span>
+                    <small class="pos-customize-help">«Auto» ajusta las columnas según el tamaño de la orden y pantalla.</small>
+                    <div class="pos-seg-group" data-pref-group="menuCols">
+                        <button type="button" class="pos-seg-btn" data-pref-val="auto">Auto</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="2">2 cols</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="3">3 cols</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="4">4 cols</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="5">5 cols</button>
+                    </div>
+                </div>
+
+                <div class="pos-customize-section">
+                    <span class="pos-customize-label">Columna de categorías</span>
+                    <small class="pos-customize-help">En barra superior liberas espacio para más productos y una orden más cómoda.</small>
+                    <div class="pos-seg-group" data-pref-group="catLayout">
+                        <button type="button" class="pos-seg-btn" data-pref-val="normal">Normal</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="compacta">Compacta</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="superior">Barra superior</button>
+                    </div>
+                </div>
+
+                <div class="pos-customize-section">
+                    <span class="pos-customize-label">Tamaño de tarjetas del menú</span>
+                    <small class="pos-customize-help">Reduce espacios vacíos para ver más productos sin desplazarte.</small>
+                    <div class="pos-seg-group" data-pref-group="cardDensity">
+                        <button type="button" class="pos-seg-btn" data-pref-val="ultra">Ultra compacta</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="compacta">Compacta</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="estandar">Estándar</button>
+                    </div>
+                </div>
+
+                <div class="pos-customize-section">
+                    <span class="pos-customize-label">Teclado táctil flotante (bloquea teclado Android)</span>
+                    <small class="pos-customize-help">Bloquea el teclado del sistema operativo y abre el teclado flotante interno (números y texto) arrastrable.</small>
+                    <div class="pos-seg-group" data-pref-group="keypadMode">
+                        <button type="button" class="pos-seg-btn" data-pref-val="auto">Tablet (Auto)</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="always">Siempre flotante</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="numeric">Solo números</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="off">Sistema</button>
+                    </div>
+                    <small class="pos-customize-help" style="margin-top:6px;display:block;">Tamaño del teclado flotante:</small>
+                    <div class="pos-seg-group" data-pref-group="keypadSize">
+                        <button type="button" class="pos-seg-btn" data-pref-val="sm">Pequeño</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="md">Mediano</button>
+                        <button type="button" class="pos-seg-btn" data-pref-val="lg">Grande</button>
+                    </div>
+                </div>
+
+                <div class="pos-customize-section">
+                    <span class="pos-customize-label">Opciones visuales y ayuda</span>
+                    <div class="pos-toggle-stack">
+                        <label class="pos-switch-row">
+                            <input type="checkbox" id="pref-hide-no-photo" />
+                            <span><strong>Compactar tarjetas «Sin foto»</strong><small>Quita el recuadro gris grande en productos sin imagen.</small></span>
+                        </label>
+                        <label class="pos-switch-row">
+                            <input type="checkbox" id="pref-beginner-guides" />
+                            <span><strong>Mostrar mensajes de guía</strong><small>Configuración de esta sucursal. Las advertencias y validaciones permanecen activas.</small></span>
+                        </label>
+                        <label class="pos-switch-row pos-switch-row-warn" id="pref-allow-no-stock-row" hidden>
+                            <input type="checkbox" id="pref-allow-no-stock" />
+                            <span><strong>Permitir ventas sin existencias (modo pruebas)</strong><small>Quita alertas y bloqueos por falta de stock o receta en esta sucursal sin descontar inventario real.</small></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="pos-modal-actions pos-customize-foot">
+            <button type="button" id="pos-custom-reset" class="secondary-button">Restablecer recomendados</button>
+            <button type="button" data-close-customize class="primary-button">Listo, aplicar</button>
+        </footer>
+    </section>
+</div>
+
+<!-- Modal amigable: Enviar a cocina con incidencia (reemplaza prompt() nativo) -->
+<div class="pos-modal-backdrop pos-modal-top-layer" id="pos-incidence-modal" hidden>
+    <section class="pos-auth-modal pos-warn-dialog" role="dialog" aria-modal="true" aria-labelledby="pos-incidence-title" aria-describedby="pos-incidence-desc">
+        <button type="button" class="pos-modal-close" id="pos-incidence-close" aria-label="Cerrar">×</button>
+        <div class="pos-warn-head">
+            <span class="pos-warn-icon" aria-hidden="true">!</span>
+            <div>
+                <span class="pos-warn-eyebrow">ADVERTENCIA · CONFIRMACIÓN REQUERIDA</span>
+                <h2 id="pos-incidence-title">Confirmar envío con incidencia</h2>
+                <p id="pos-incidence-desc">Algunos productos del pedido tienen existencias insuficientes o receta pendiente en el sistema.</p>
+            </div>
+        </div>
+        <div class="pos-beginner-tip" data-beginner-tip>
+            <strong>Guía rápida:</strong> Pregunta en cocina si sí hay producto físico para preparar este pedido. Si te confirman que sí, toca un motivo rápido abajo y pulsa <b>Enviar con incidencia</b>. Si no hay, toca <b>Volver al pedido</b> para quitarlo.
+        </div>
+        <div class="pos-missing-list" id="pos-incidence-list"></div>
+        <div class="pos-quick-reasons" data-quick-reasons-for="pos-incidence-reason" aria-label="Motivos rápidos">
+            <span class="pos-quick-reasons-label">Toca un motivo rápido (sin usar teclado):</span>
+            <div class="pos-quick-reasons-grid">
+                <button type="button" class="pos-reason-chip" data-reason-text="Existencias físicas confirmadas en cocina">Existencias en cocina</button>
+                <button type="button" class="pos-reason-chip" data-reason-text="Receta pendiente de actualizar en sistema">Receta pendiente</button>
+                <button type="button" class="pos-reason-chip" data-reason-text="Compra o carga de inventario pendiente de ingresar">Inventario por ingresar</button>
+                <button type="button" class="pos-reason-chip" data-reason-text="Autorizado por encargado de turno">Autorizado por encargado</button>
+            </div>
+        </div>
+        <label class="pos-field">
+            <span class="pos-field-row"><span>Motivo para enviar con incidencia *</span><small id="pos-incidence-count">0 / 300</small></span>
+            <textarea id="pos-incidence-reason" rows="2" maxlength="300" placeholder="Toca una opción arriba o escribe el motivo aquí…" autocomplete="off"></textarea>
+        </label>
+        <div class="pos-checkout-error" id="pos-incidence-error" role="alert" hidden></div>
+        <div class="pos-modal-actions">
+            <button type="button" id="pos-incidence-cancel" class="secondary-button">Volver al pedido</button>
+            <button type="button" id="pos-incidence-confirm" class="primary-button">Enviar con incidencia</button>
+        </div>
+    </section>
+</div>
+
+<!-- Modal amigable: Confirmación general (reemplaza confirm() nativo) -->
+<div class="pos-modal-backdrop pos-modal-top-layer" id="pos-confirm-modal" hidden>
+    <section class="pos-auth-modal pos-warn-dialog pos-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="pos-confirm-title" aria-describedby="pos-confirm-message">
+        <button type="button" class="pos-modal-close" id="pos-confirm-close" aria-label="Cerrar">×</button>
+        <div class="pos-warn-head">
+            <span class="pos-warn-icon is-info" id="pos-confirm-icon" aria-hidden="true">!</span>
+            <div>
+                <span class="pos-warn-eyebrow" id="pos-confirm-eyebrow">CONFIRMACIÓN</span>
+                <h2 id="pos-confirm-title">Confirmar acción</h2>
+            </div>
+        </div>
+        <p id="pos-confirm-message" class="pos-confirm-message"></p>
+        <div class="pos-beginner-tip" id="pos-confirm-tip" data-beginner-tip hidden></div>
+        <div class="pos-modal-actions">
+            <button type="button" id="pos-confirm-cancel" class="secondary-button">Cancelar</button>
+            <button type="button" id="pos-confirm-ok" class="primary-button">Confirmar</button>
+        </div>
+    </section>
+</div>
+
+<!-- Teclado táctil flotante y arrastrable (Numérico + QWERTY · bloquea teclado del sistema en tablets) -->
+<aside class="pos-floating-keypad" id="pos-floating-keypad" data-fkp-mode="numpad" data-fkp-size="md" role="dialog" aria-label="Teclado táctil flotante" hidden>
+    <div class="pos-fkp-head" id="pos-fkp-drag" title="Arrastra para mover el teclado a cualquier lugar">
+        <div class="pos-fkp-drag-title">
+            <span class="pos-fkp-grip" aria-hidden="true">⋮⋮</span>
+            <strong id="pos-fkp-label">Teclado táctil</strong>
+        </div>
+        <div class="pos-fkp-head-btns">
+            <button type="button" class="pos-fkp-mini" id="pos-fkp-size-down" title="Hacer más pequeño" aria-label="Reducir tamaño del teclado">A-</button>
+            <button type="button" class="pos-fkp-mini" id="pos-fkp-size-up" title="Hacer más grande" aria-label="Aumentar tamaño del teclado">A+</button>
+            <button type="button" class="pos-fkp-mini" id="pos-fkp-dock-left" title="Colocar a la izquierda" aria-label="Mover a la izquierda">⬅</button>
+            <button type="button" class="pos-fkp-mini" id="pos-fkp-dock-center" title="Centrar abajo" aria-label="Centrar teclado">⬇</button>
+            <button type="button" class="pos-fkp-mini" id="pos-fkp-dock-right" title="Colocar a la derecha" aria-label="Mover a la derecha">➡</button>
+            <button type="button" class="pos-fkp-mini" id="pos-fkp-native" title="Usar teclado del dispositivo solo esta vez" aria-label="Usar teclado del sistema">⌨</button>
+            <button type="button" class="pos-fkp-mini" id="pos-fkp-close" title="Ocultar teclado" aria-label="Cerrar teclado">×</button>
+        </div>
+    </div>
+    <div class="pos-fkp-display">
+        <span id="pos-fkp-prefix">Q</span>
+        <output id="pos-fkp-value">0</output>
+    </div>
+
+    <!-- Vista 1: Teclado numérico rápido -->
+    <div class="pos-fkp-numpad-pane" id="pos-fkp-numpad-pane">
+        <div class="pos-fkp-bills" id="pos-fkp-bills" hidden>
+            <button type="button" data-fkp-bill="exact">Exacto</button>
+            <button type="button" data-fkp-bill="20">+20</button>
+            <button type="button" data-fkp-bill="50">+50</button>
+            <button type="button" data-fkp-bill="100">+100</button>
+            <button type="button" data-fkp-bill="200">+200</button>
+        </div>
+        <div class="pos-fkp-grid">
+            <button type="button" data-fkp-key="7">7</button>
+            <button type="button" data-fkp-key="8">8</button>
+            <button type="button" data-fkp-key="9">9</button>
+            <button type="button" data-fkp-key="4">4</button>
+            <button type="button" data-fkp-key="5">5</button>
+            <button type="button" data-fkp-key="6">6</button>
+            <button type="button" data-fkp-key="1">1</button>
+            <button type="button" data-fkp-key="2">2</button>
+            <button type="button" data-fkp-key="3">3</button>
+            <button type="button" data-fkp-key="." id="pos-fkp-dot">.</button>
+            <button type="button" data-fkp-key="0">0</button>
+            <button type="button" data-fkp-key="backspace" aria-label="Borrar dígito">⌫</button>
+        </div>
+        <div class="pos-fkp-foot">
+            <button type="button" class="pos-fkp-clear" data-fkp-key="clear">Limpiar</button>
+            <button type="button" class="pos-fkp-done" data-fkp-key="done">✓ Listo</button>
+        </div>
+    </div>
+
+    <!-- Vista 2: Teclado QWERTY español compacto (para buscar, NIT, cliente, notas, códigos) -->
+    <div class="pos-fkp-qwerty-pane" id="pos-fkp-qwerty-pane" hidden>
+        <div class="pos-fkp-quick-chips" id="pos-fkp-quick-chips" hidden>
+            <button type="button" data-fkp-text="CF">CF</button>
+            <button type="button" data-fkp-text="-">-</button>
+        </div>
+        <div class="pos-fkp-qrow">
+            <button type="button" data-fkp-char="1">1</button>
+            <button type="button" data-fkp-char="2">2</button>
+            <button type="button" data-fkp-char="3">3</button>
+            <button type="button" data-fkp-char="4">4</button>
+            <button type="button" data-fkp-char="5">5</button>
+            <button type="button" data-fkp-char="6">6</button>
+            <button type="button" data-fkp-char="7">7</button>
+            <button type="button" data-fkp-char="8">8</button>
+            <button type="button" data-fkp-char="9">9</button>
+            <button type="button" data-fkp-char="0">0</button>
+        </div>
+        <div class="pos-fkp-qrow" data-fkp-alpha-row="1">
+            <button type="button" data-fkp-char="q" data-fkp-sym="á">Q</button>
+            <button type="button" data-fkp-char="w" data-fkp-sym="é">W</button>
+            <button type="button" data-fkp-char="e" data-fkp-sym="í">E</button>
+            <button type="button" data-fkp-char="r" data-fkp-sym="ó">R</button>
+            <button type="button" data-fkp-char="t" data-fkp-sym="ú">T</button>
+            <button type="button" data-fkp-char="y" data-fkp-sym="/">Y</button>
+            <button type="button" data-fkp-char="u" data-fkp-sym="-">U</button>
+            <button type="button" data-fkp-char="i" data-fkp-sym="_">I</button>
+            <button type="button" data-fkp-char="o" data-fkp-sym="(">O</button>
+            <button type="button" data-fkp-char="p" data-fkp-sym=")">P</button>
+        </div>
+        <div class="pos-fkp-qrow" data-fkp-alpha-row="2">
+            <button type="button" data-fkp-char="a" data-fkp-sym="&#64;">A</button>
+            <button type="button" data-fkp-char="s" data-fkp-sym="#">S</button>
+            <button type="button" data-fkp-char="d" data-fkp-sym="%">D</button>
+            <button type="button" data-fkp-char="f" data-fkp-sym="+">F</button>
+            <button type="button" data-fkp-char="g" data-fkp-sym=":">G</button>
+            <button type="button" data-fkp-char="h" data-fkp-sym=";">H</button>
+            <button type="button" data-fkp-char="j" data-fkp-sym=",">J</button>
+            <button type="button" data-fkp-char="k" data-fkp-sym=".">K</button>
+            <button type="button" data-fkp-char="l" data-fkp-sym="?">L</button>
+            <button type="button" data-fkp-char="ñ" data-fkp-sym="!">Ñ</button>
+        </div>
+        <div class="pos-fkp-qrow pos-fkp-qrow-3">
+            <button type="button" class="pos-fkp-mod" id="pos-fkp-shift" data-fkp-key="shift" aria-pressed="true" title="Mayúsculas / minúsculas">⇧</button>
+            <button type="button" data-fkp-char="z" data-fkp-sym="ü">Z</button>
+            <button type="button" data-fkp-char="x" data-fkp-sym="&amp;">X</button>
+            <button type="button" data-fkp-char="c" data-fkp-sym="*">C</button>
+            <button type="button" data-fkp-char="v" data-fkp-sym="$">V</button>
+            <button type="button" data-fkp-char="b" data-fkp-sym="Q">B</button>
+            <button type="button" data-fkp-char="n" data-fkp-sym="&quot;">N</button>
+            <button type="button" data-fkp-char="m" data-fkp-sym="'">M</button>
+            <button type="button" class="pos-fkp-mod pos-fkp-bksp" data-fkp-key="backspace" aria-label="Borrar letra">⌫</button>
+        </div>
+        <div class="pos-fkp-qrow pos-fkp-qrow-bottom">
+            <button type="button" class="pos-fkp-mod" id="pos-fkp-sym" data-fkp-key="sym" aria-pressed="false" title="Tildes y símbolos">á/#</button>
+            <button type="button" class="pos-fkp-clear-sm" data-fkp-key="clear">Limpiar</button>
+            <button type="button" class="pos-fkp-space" data-fkp-char=" ">Espacio</button>
+            <button type="button" data-fkp-char="-">-</button>
+            <button type="button" class="pos-fkp-done-sm" data-fkp-key="done">✓ Listo</button>
+        </div>
+    </div>
+</aside>

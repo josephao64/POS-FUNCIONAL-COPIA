@@ -1,0 +1,38 @@
+@{
+    var areaName = ViewData["KitchenAreaName"] as string;
+    var headingTitle = string.IsNullOrWhiteSpace(areaName) || string.Equals(areaName, "Cocina", StringComparison.OrdinalIgnoreCase)
+        ? "Comandas de cocina"
+        : $"Comandas · {areaName}";
+    ViewData["Title"] = headingTitle;
+}
+<link rel="stylesheet" href="~/cocina.css" asp-append-version="true" />
+<section class="kitchen" id="kitchen-app">
+ @if (ViewData["KitchenPrintOnly"] is true)
+ {
+  <section class="kitchen-print-only" role="status">
+   <span class="kitchen-print-only-mark" aria-hidden="true">▣</span>
+   <div><h1>Recepción por impresora</h1><p>Las comandas de <strong>@(areaName ?? "esta área")</strong> se envían a la impresora configurada para @ViewData["KitchenBranchName"]. No es necesario mantener abierta una pantalla de preparación.</p></div>
+  </section>
+ }
+ else
+ {
+ <div class="kitchen-head">
+ <div><h1 id="kitchen-heading">@headingTitle</h1><p id="kitchen-subtitle">Pedidos de tu sucursal · Área: <strong>@(areaName ?? "Cocina")</strong></p></div>
+  <div class="kitchen-live-summary">
+   <p id="kitchen-connection" class="kitchen-connection-status" role="status" aria-live="polite">Conectando…</p>
+   <p id="kitchen-alert" class="kitchen-alert" role="status" aria-live="polite"></p>
+  </div>
+  <div class="kitchen-tools">
+   <span id="kitchen-mode-pill" class="kitchen-mode-pill">Modo: Pantalla</span>
+   <a class="kitchen-sound-btn" href="/cocina/historial"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 7M3 5v7h7M12 7v5l4 2"/></svg> Historial</a>
+   <button type="button" id="kitchen-sound-toggle" class="kitchen-sound-btn">🔊 Activar sonido</button>
+  </div>
+ </div>
+ <p id="kitchen-print-only-status" class="kitchen-print-only" role="status" hidden></p>
+ <div class="kitchen-grid" id="kitchen-grid"><section class="kitchen-column"><h2>Pendientes <span id="count-pending">0</span></h2><div id="pending"></div></section><section class="kitchen-column"><h2>En proceso <span id="count-process">0</span></h2><div id="process"></div></section></div>
+ <form id="kitchen-token" hidden>@Html.AntiForgeryToken()</form>
+ <script src="~/alertas-area.js" asp-append-version="true" defer></script>
+ <script src="~/cocina.js" asp-append-version="true" defer></script>
+ }
+</section>
+<div id="kitchen-print-area" class="kitchen-print-area" aria-hidden="true"></div>

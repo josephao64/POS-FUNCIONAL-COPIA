@@ -1,0 +1,120 @@
+@model ControlOperativo.Web.Models.ReporteMensualViewModel
+@{
+    ViewData["Title"] = "Reporte mensual";
+    var puedeExportar = ViewData["PuedeExportar"] is true;
+    var secciones = new[] {
+        ("control", "Control general"), ("ventas", "Ventas"), ("efectivo", "Efectivo"),
+        ("tarjetas", "Tarjetas"), ("pedidosya", "PedidosYa"), ("compras-generales", "Compras generales"),
+        ("compras-proveedores", "Compras a proveedores"), ("gastos", "Gastos operativos"), ("comparativo", "Comparativo mensual")
+    };
+}
+<link rel="stylesheet" href="~/reporte-mensual.css" asp-append-version="true" />
+<section class="monthly-report" id="monthly-report" data-month="@Model.Mes" data-branch="@Model.SucursalId">
+    <header class="monthly-heading">
+        <div>
+            <p class="monthly-eyebrow">FINANZAS · SISTEMI</p>
+            <h1>Reporte mensual</h1>
+            <p class="monthly-heading-description">Ventas, compras y gastos del restaurante en una misma consulta.</p>
+        </div>
+        <span class="monthly-readonly"><span aria-hidden="true">◉</span> Consulta financiera</span>
+    </header>
+
+    <form method="get" action="/finanzas/reporte-mensual" class="monthly-global-filters" id="monthly-global-filters">
+        <div class="monthly-company"><span>Empresa</span><strong>@Model.EmpresaNombre</strong></div>
+        <div class="monthly-month-picker" id="monthly-month-picker">
+            <label for="monthly-month">Mes y año</label>
+            <input type="month" name="mes" id="monthly-month" value="@Model.Mes" required />
+            <button type="button" class="monthly-month-trigger" id="monthly-month-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="monthly-month-panel" hidden>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+                <span id="monthly-month-label"></span><span class="monthly-month-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <div class="monthly-month-panel" id="monthly-month-panel" role="dialog" aria-label="Seleccionar mes y año" hidden>
+                <div class="monthly-month-panel-title">Seleccionar período</div>
+                <div class="monthly-month-year">
+                    <button type="button" id="monthly-year-prev" aria-label="Año anterior">‹</button>
+                    <strong id="monthly-year-label" aria-live="polite"></strong>
+                    <button type="button" id="monthly-year-next" aria-label="Año siguiente">›</button>
+                </div>
+                <div class="monthly-month-grid" id="monthly-month-grid"></div>
+                <button type="button" class="monthly-month-today" id="monthly-month-today">Este mes</button>
+            </div>
+        </div>
+        <label class="monthly-branch-filter">Sucursal<select name="sucursalId" id="monthly-branch" required>
+            @if (Model.PuedeConsolidar) { <option value="all" selected="@(Model.SucursalId == "all")">Todas las sucursales autorizadas</option> }
+            @foreach (var sucursal in Model.Sucursales) { <option value="@sucursal.Id" selected="@(Model.SucursalId == sucursal.Id)">@sucursal.Nombre</option> }
+        </select></label>
+        <button type="submit" class="monthly-button monthly-button-primary">Consultar mes</button>
+    </form>
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div asp-validation-summary="All" class="monthly-error" role="alert"></div>
+    }
+
+    <div class="monthly-period-heading">
+        <div><span class="monthly-eyebrow">PERIODO DE CONSULTA</span><h2 id="monthly-period-label">@Model.Mes · @Model.SucursalNombre</h2></div>
+        @if (puedeExportar)
+        {
+            <div class="monthly-export-actions" aria-label="Exportar reporte completo">
+                <a class="monthly-button" data-monthly-export="excel" href="/finanzas/reporte-mensual/excel?mes=@Model.Mes&amp;sucursalId=@Model.SucursalId">Excel completo</a>
+                <a class="monthly-button" data-monthly-export="pdf" href="/finanzas/reporte-mensual/pdf?mes=@Model.Mes&amp;sucursalId=@Model.SucursalId" target="_blank" rel="noopener">PDF completo</a>
+            </div>
+        }
+    </div>
+
+    <nav class="monthly-tabs" id="monthly-tabs" aria-label="Secciones del reporte mensual">
+        @foreach (var (clave, nombre) in secciones)
+        {
+            <button type="button" class="monthly-tab" data-monthly-section="@clave" aria-haspopup="dialog"><span>@nombre</span></button>
+        }
+    </nav>
+
+    <div class="monthly-summary-heading"><h2>Control general</h2><span>Importes expresados en quetzales (Q)</span></div>
+    <p class="monthly-status" id="monthly-summary-status" role="status" aria-live="polite">Cargando el resumen del mes…</p>
+    <div class="monthly-summary-content" id="monthly-summary-content" aria-busy="true"></div>
+    <p class="monthly-footer-note">El resultado mensual simplificado se calcula con ventas netas menos compras y gastos registrados. La consulta mantiene separados los documentos de compra y los pagos realizados.</p>
+
+    <dialog class="monthly-dialog" id="monthly-dialog" aria-labelledby="monthly-dialog-title">
+        <header class="monthly-dialog-heading">
+            <div><span class="monthly-eyebrow">REPORTE MENSUAL</span><h2 id="monthly-dialog-title">Detalle del periodo</h2><p id="monthly-dialog-period"></p></div>
+            <button type="button" class="monthly-close" id="monthly-dialog-close" aria-label="Cerrar detalle">×</button>
+        </header>
+        <nav class="monthly-tabs monthly-dialog-tabs" id="monthly-dialog-tabs" aria-label="Cambiar sección del reporte">
+            @foreach (var (clave, nombre) in secciones)
+            {
+                <button type="button" class="monthly-tab" data-monthly-section="@clave" aria-pressed="false">@nombre</button>
+            }
+        </nav>
+        <div class="monthly-dialog-scroll" id="monthly-dialog-scroll">
+            <form class="monthly-detail-filters" id="monthly-detail-filters">
+                <label class="monthly-search-field">Buscar<input type="search" name="buscar" maxlength="120" placeholder="Número, nombre o referencia" autocomplete="off" /></label>
+                <label data-sales-filter>Método de pago<select name="metodo"><option value="">Todos</option><option value="Efectivo">Efectivo</option><option value="Tarjeta">Tarjeta</option><option value="PedidosYa">PedidosYa</option><option value="Cortesia">Cortesía</option></select></label>
+                <label data-sales-filter>Modalidad<select name="modalidad"><option value="">Todas</option><option value="Mesa">Consumo en mesa</option><option value="ParaLlevar">Para llevar</option><option value="PedidosYa">PedidosYa</option></select></label>
+                <label data-sales-filter>Cajero<input type="search" name="cajero" maxlength="120" placeholder="Nombre del cajero" autocomplete="off" /></label>
+                <label data-sales-filter>Estado<select name="estado"><option value="">Todos</option><option value="Completada">Completada</option><option value="Anulada">Anulada</option></select></label>
+                <label data-sales-filter>Desde<input type="date" name="desde" /></label>
+                <label data-sales-filter>Hasta<input type="date" name="hasta" /></label>
+                <label data-purchase-filter>Proveedor<input type="search" name="proveedor" maxlength="120" placeholder="Nombre del proveedor" autocomplete="off" /></label>
+                <label data-expense-filter>Categoría<input type="search" name="categoria" maxlength="120" placeholder="Categoría del gasto" autocomplete="off" /></label>
+                <div class="monthly-filter-actions"><button type="submit" class="monthly-button monthly-button-primary">Aplicar filtros</button><button type="reset" class="monthly-button">Limpiar filtros</button></div>
+            </form>
+            <div class="monthly-detail-toolbar">
+                <p id="monthly-active-filters" class="monthly-filter-description"></p>
+                @if (puedeExportar)
+                {
+                    <div class="monthly-export-actions" aria-label="Exportar sección seleccionada">
+                        <a href="#" class="monthly-button" data-monthly-export="excel" data-section-export>Excel de esta sección</a>
+                        <a href="#" class="monthly-button" data-monthly-export="pdf" data-section-export target="_blank" rel="noopener">PDF de esta sección</a>
+                    </div>
+                }
+            </div>
+            <p class="monthly-status" id="monthly-detail-status" role="status" aria-live="polite"></p>
+            <div id="monthly-detail-content" aria-busy="false"></div>
+            <nav class="monthly-pagination" id="monthly-pagination" aria-label="Páginas del reporte" hidden>
+                <button type="button" class="monthly-button" id="monthly-previous">Anterior</button><span id="monthly-page-label"></span><button type="button" class="monthly-button" id="monthly-next">Siguiente</button>
+            </nav>
+        </div>
+    </dialog>
+</section>
+<script src="~/selector-mes.js" asp-append-version="true" defer></script>
+<script src="~/reporte-mensual.js" asp-append-version="true" defer></script>

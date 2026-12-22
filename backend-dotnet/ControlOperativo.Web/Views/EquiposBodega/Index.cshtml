@@ -1,0 +1,101 @@
+@using ControlOperativo.Application.Abstractions
+@using ControlOperativo.Domain.Entities
+@using ControlOperativo.Web.Controllers
+@model IReadOnlyList<EquipoAutorizadoFila>
+@{
+    ViewData["Title"] = "Equipos autorizados";
+    var sucursales = ViewData["Sucursales"] as IReadOnlyList<SucursalOpcion> ?? [];
+    var actual = ViewData["EquipoActual"] as EquipoAutorizadoFila;
+    var exigencias = ViewData["Exigencias"] as IReadOnlyDictionary<string, bool> ?? new Dictionary<string, bool>();
+    DateTime Guatemala(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).AddHours(-6);
+    string UsoTexto(string uso) => uso switch { "Recepcion" => "Recepción", "Ambos" => "Despacho y recepción", _ => uso };
+}
+<section class="page-header">
+    <div>
+        <h1>Equipos autorizados</h1>
+        <p>Cuando una ubicación exige equipo autorizado, solo despacha, recibe, devuelve o anula devoluciones desde sus equipos autorizados. Deshabilitar equipos no desactiva la exigencia; las ubicaciones sin exigencia operan como siempre.</p>
+    </div>
+    <a class="secondary-link" href="/inventario/traslados?tab=auditoria">Volver a configuración de Central</a>
+</section>
+@if (TempData["Success"] is string ok) { <div class="success-banner" role="status">@ok</div> }
+@if (TempData["Error"] is string error) { <div class="error-banner" role="alert" data-page-error>@error</div> }
+<p>Este navegador: @(actual is null ? "no autorizado" : $"{actual.Nombre} · {EquiposBodegaController.NombreUbicacion(actual.UbicacionId, sucursales)} · {UsoTexto(actual.Uso)}") · <a href="/inventario/equipos/autorizar">Autorizar este equipo</a></p>
+
+<details class="cg-section-card" open>
+    <summary>Exigencia por ubicación</summary>
+    <div class="ti-table-wrap"><table class="ti-items">
+        <thead><tr><th>Ubicación</th><th>Equipos activos</th><th>Exige equipo autorizado</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var (ubicacionId, nombreUbicacion) in new[] { (UbicacionInventario.BodegaCentralId, UbicacionInventario.BodegaCentralNombre) }.Concat(sucursales.Select(s => (s.Id, s.Nombre))))
+        {
+            var exige = exigencias.TryGetValue(ubicacionId, out var valor) && valor;
+            var activos = Model.Count(e => e.UbicacionId == ubicacionId && e.Activo && e.Autorizado);
+            <tr>
+                <td>@nombreUbicacion</td>
+                <td>@activos</td>
+                <td>@(exige ? "Sí" : "No")@(exige && activos == 0 ? " · sin equipos autorizados: la ubicación no podrá operar" : "")</td>
+                <td>
+                    <form method="post" action="/inventario/equipos/exigencia" style="display:inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="ubicacionId" value="@ubicacionId" />
+                        <input type="hidden" name="exigir" value="@((!exige).ToString().ToLowerInvariant())" />
+                        <button type="submit" class="@(exige ? "danger-link" : "secondary-link")">@(exige ? "Desactivar exigencia" : "Activar exigencia")</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+</details>
+
+<details class="cg-section-card" open="@(Model.Count == 0)">
+    <summary>Registrar equipo</summary>
+    <form method="post" action="/inventario/equipos" class="ti-filters">
+        @Html.AntiForgeryToken()
+        <label>Nombre<input name="nombre" required maxlength="80" placeholder="Ej. Tablet despacho 1" /></label>
+        <label>Ubicación
+            <select name="ubicacionId" required>
+                <option value="@UbicacionInventario.BodegaCentralId">@UbicacionInventario.BodegaCentralNombre</option>
+                @foreach (var s in sucursales) { <option value="@s.Id">@s.Nombre</option> }
+            </select>
+        </label>
+        <label>Uso
+            <select name="uso" required>
+                <option value="Ambos">Despacho y recepción</option>
+                <option value="Despacho">Despacho</option>
+                <option value="Recepcion">Recepción</option>
+            </select>
+        </label>
+        <button type="submit" class="primary-button">Registrar y generar código</button>
+    </form>
+</details>
+
+<div class="ti-table-wrap">
+    <table class="ti-items">
+        <thead><tr><th>Equipo</th><th>Ubicación</th><th>Uso</th><th>Estado</th><th>Último uso</th><th>Acciones</th></tr></thead>
+        <tbody>
+        @if (Model.Count == 0) { <tr><td colspan="6">No hay equipos registrados.</td></tr> }
+        @foreach (var e in Model)
+        {
+            <tr>
+                <td>@e.Nombre</td>
+                <td>@EquiposBodegaController.NombreUbicacion(e.UbicacionId, sucursales)</td>
+                <td>@UsoTexto(e.Uso)</td>
+                <td>@(!e.Activo ? "Deshabilitado" : e.Autorizado ? "Autorizado" : e.CodigoExpira is not null ? $"Código vigente hasta {Guatemala(e.CodigoExpira.Value):HH:mm}" : "Pendiente de autorizar")</td>
+                <td>@(e.UltimoUso is null ? "—" : Guatemala(e.UltimoUso.Value).ToString("dd/MM/yyyy HH:mm"))</td>
+                <td>
+                    @if (e.Activo)
+                    {
+                        <form method="post" action="/inventario/equipos/@e.Id/codigo" style="display:inline">@Html.AntiForgeryToken()<button type="submit" class="secondary-link">Generar código</button></form>
+                        <form method="post" action="/inventario/equipos/@e.Id/deshabilitar" style="display:inline">@Html.AntiForgeryToken()<button type="submit" class="danger-link">Deshabilitar</button></form>
+                    }
+                    else
+                    {
+                        <form method="post" action="/inventario/equipos/@e.Id/habilitar" style="display:inline">@Html.AntiForgeryToken()<button type="submit" class="secondary-link">Habilitar</button></form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,69 @@
+@model ControlOperativo.Application.Abstractions.ConciliacionVentasCierre
+@using ControlOperativo.Domain.Entities
+
+<section class="closure-card" id="ventas-turno" aria-labelledby="ventas-turno-titulo">
+    <header>
+        <div>
+            <h2 id="ventas-turno-titulo">Conciliación de ventas del turno</h2>
+            <p>Fecha del turno <strong>@Model.FechaTurno.ToString("dd/MM/yyyy")</strong> · @Model.TotalTickets tickets POS</p>
+        </div>
+        @if (Model.RevisadoAt is DateTime revisado)
+        {
+            <small>Revisado el @FechaOperativa.FormatearFechaHora(revisado)</small>
+        }
+    </header>
+    <div class="user-table-wrap">
+        <table class="admin-module-table user-table closure-table">
+            <thead><tr><th scope="col">Forma de pago</th><th scope="col">Total de tickets</th><th scope="col">Ventas del cierre</th><th scope="col">Diferencia (cierre − tickets)</th></tr></thead>
+            <tbody>
+                @foreach (var fila in Model.FormasPago)
+                {
+                    <tr>
+                        <th scope="row">@fila.FormaPago</th>
+                        <td class="money-cell">@(Model.TotalTickets > 0 ? $"Q {fila.TotalTickets:N2}" : "—")</td>
+                        <td class="money-cell">Q @fila.TotalCierre.ToString("N2")</td>
+                        <td class="@(fila.Diferencia == 0m ? "money-cell" : "money-overdue")">@(Model.TotalTickets > 0 ? $"Q {fila.Diferencia:+#,##0.00;-#,##0.00;0.00}" : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.TotalTickets == 0)
+    {
+        <p class="expense-empty">No hay tickets POS vinculados para comparar con este cierre.</p>
+    }
+    else
+    {
+        <p>La diferencia compara las ventas registradas. El faltante o sobrante de efectivo se calcula con el arqueo.</p>
+        <div class="user-table-wrap">
+            <table class="admin-module-table user-table closure-table" aria-label="Tickets vinculados al cierre">
+                <thead><tr><th scope="col">Ticket</th><th scope="col">Fecha y hora de venta (Guatemala)</th><th scope="col">Forma de pago</th><th scope="col">Total</th></tr></thead>
+                <tbody>
+                    @foreach (var ticket in Model.Tickets)
+                    {
+                        <tr>
+                            <th scope="row">#@ticket.Numero</th>
+                            <td>@FechaOperativa.FormatearFechaHora(ticket.FechaVentaUtc)</td>
+                            <td>@(ticket.FormaPago == "Cortesia" ? "Cortesía" : ticket.FormaPago)</td>
+                            <td class="money-cell">Q @ticket.Total.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav class="audit-pagination" aria-label="Paginación de tickets del turno">
+                @if (Model.Pagina > 1)
+                {
+                    <a asp-action="Cierre" asp-route-id="@Model.CierreId" asp-route-paginaVentas="@(Model.Pagina - 1)" asp-fragment="ventas-turno">Anterior</a>
+                }
+                <span>Página @Model.Pagina de @Model.TotalPaginas</span>
+                @if (Model.Pagina < Model.TotalPaginas)
+                {
+                    <a asp-action="Cierre" asp-route-id="@Model.CierreId" asp-route-paginaVentas="@(Model.Pagina + 1)" asp-fragment="ventas-turno">Siguiente</a>
+                }
+            </nav>
+        }
+    }
+</section>

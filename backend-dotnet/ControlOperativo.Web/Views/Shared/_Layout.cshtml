@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es-GT">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#172d34" />
+    <meta name="application-name" content="SISTEMI POS" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="SISTEMI POS" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/sistemi-icon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/sistemi-icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/sistemi-icon-180.png" />
+    <title>@ViewData["Title"] · Control Operativo</title>
+    @await RenderSectionAsync("Head", required: false)
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/dashboard-layout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/sidebar-navigation.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/login-brand.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/liquidaciones.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/pagos-administrativos.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/historial-pagos.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/resultados.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/recetas-produccion.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/recetas-dotnet.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/legacy-shell.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/reportes.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/dashboard-home.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/dashboard-preferences.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/menu-pos-dotnet.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/sucursal-form.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/closures-supervision.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/providers-dotnet.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/products-catalog.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/compras-gastos.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/compras-gastos-reporte.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/module-search.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/responsive.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/admin-modules.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/admin-density.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/list-view.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/pedido-modalidad.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/sistemi-select.css" asp-append-version="true" />
+    <script src="~/date-range-presets.js" asp-append-version="true" defer></script>
+    <script src="~/purchase-product-search.js" asp-append-version="true" defer></script>
+    <script src="~/quick-vendor.js" asp-append-version="true" defer></script>
+    <script src="~/module-search.js" asp-append-version="true" defer></script>
+    <script src="~/sidebar-groups.js" asp-append-version="true" defer></script>
+    @if (User.IsInRole("superadmin"))
+    {
+        <script src="~/sucursal-trabajo.js" asp-append-version="true" defer></script>
+    }
+    <script src="~/list-view.js" asp-append-version="true" defer></script>
+    <script src="~/dashboard-preferences.js" asp-append-version="true" defer></script>
+    <script src="~/sistemi-select.js" asp-append-version="true" defer></script>
+    <script src="~/pwa-install.js" asp-append-version="true" defer></script>
+</head>
+@{
+    var posHeader = ViewData.Model as ControlOperativo.Application.Abstractions.PosContexto;
+    var isAdminPanel = posHeader is null && ViewData["PosPanel"] is not true
+        && ViewData["StandaloneOpening"] is not true
+        && (User.IsInRole("admin") || User.IsInRole("superadmin") || User.IsInRole("inventario") || User.IsInRole("abastecimiento"));
+}
+<body class="@(posHeader is not null ? "pos-workspace" : User.IsInRole("cocina") ? "kitchen-workspace" : User.IsInRole("inventario") ? "inventory-workspace" : ViewData["PosPanel"] is true ? "pos-panel" : isAdminPanel ? "admin-panel" : "")">
+@if (User.Identity?.IsAuthenticated == true && ViewData["StandaloneOpening"] is not true)
+{
+    var path = Context.Request.Path.Value?.ToLowerInvariant() ?? "";
+    var tabQuery = (Context.Request.Query["tab"].ToString() ?? "").Trim().ToLowerInvariant();
+    var subtabQuery = (Context.Request.Query["subtab"].ToString() ?? "").Trim().ToLowerInvariant();
+    var isBodegaPedidos = (path == "/inventario/traslados" && (tabQuery == "pedidos" || (tabQuery == "traslados" && subtabQuery == "pedidos")))
+        || path.StartsWith("/inventario/traslados/pedidos/")
+        || path.StartsWith("/inventario/abastecimiento");
+    var isBodegaTraslados = ((path == "/inventario/traslados" && tabQuery == "traslados" && subtabQuery != "pedidos")
+        || (path.StartsWith("/inventario/traslados/") && !path.StartsWith("/inventario/traslados/pedidos/")));
+    var currentBranchQuery = (Context.Request.Query["sucursalId"].ToString() ?? "").Trim();
+    var branchSuffixAmp = !string.IsNullOrWhiteSpace(currentBranchQuery) && !string.Equals(currentBranchQuery, "BODEGA-CENTRAL", StringComparison.OrdinalIgnoreCase)
+        ? $"&sucursalId={Uri.EscapeDataString(currentBranchQuery)}" : "";
+    var branchSuffixQ = !string.IsNullOrWhiteSpace(currentBranchQuery) && !string.Equals(currentBranchQuery, "BODEGA-CENTRAL", StringComparison.OrdinalIgnoreCase)
+        ? $"?sucursalId={Uri.EscapeDataString(currentBranchQuery)}" : "";
+    var isBodegaTomas = path.StartsWith("/inventario/tomas") && string.Equals(Context.Request.Query["sucursalId"], "BODEGA-CENTRAL", StringComparison.OrdinalIgnoreCase);
+    var isBodegaMerma = path.StartsWith("/inventario/mermas") && Context.Request.Query["ubicacionId"] == "BODEGA-CENTRAL";
+    var isBodegaRecepcionCompras = (path == "/inventario/traslados" && (tabQuery == "compras" || (tabQuery == "cuentas-pagar" && subtabQuery == "compras"))) || path.StartsWith("/inventario/bodega/");
+    var isBodegaCuentasPagar = path == "/inventario/traslados" && tabQuery == "cuentas-pagar" && subtabQuery != "compras";
+    var isBodegaConfig = path.StartsWith("/inventario/equipos") || (path == "/inventario/traslados" && tabQuery == "auditoria");
+    var isBodegaArea = path.StartsWith("/inventario/traslados") || path.StartsWith("/inventario/bodega")
+        || path.StartsWith("/inventario/abastecimiento") || isBodegaTomas || isBodegaMerma || isBodegaConfig;
+
+    void MenuCentral(bool operador)
+    {
+        var inicio = path == "/inventario/traslados";
+        var productos = isBodegaTomas || isBodegaMerma || path == "/inventario/traslados/retenidos" || (inicio && (tabQuery is "productos" or "inventario" or "existencias"
+            || (tabQuery == "reportes" && subtabQuery == "valoracion")));
+        var distribucion = isBodegaPedidos || (isBodegaTraslados && !productos) || (inicio && tabQuery == "reportes" && !productos);
+        var ver = operador || User.PuedeAcceder("inventario", "ver");
+        var pedidos = operador || User.PuedeAcceder("inventario", "crear") || User.PuedeAcceder("inventario", "autorizar");
+        var reportes = ver || User.PuedeAcceder("inventario", "exportar");
+        var opciones = new (string Texto, string Icono, string Destino, bool Activo, bool Visible)[]
+        {
+            ("Dashboard", "grafica", "dashboard", inicio && (tabQuery is "" or "dashboard"), ver),
+            ("Movimientos", "transferencia", "movimientos", inicio && tabQuery == "movimientos", ver),
+            ("Productos e inventario", "expediente", "productos", productos, ver),
+            ("Compras y proveedores", "factura", "cuentas-pagar&subtab=compras", isBodegaRecepcionCompras || isBodegaCuentasPagar, operador || User.PuedeAcceder("bodega", "ver")),
+            ("Pedidos y distribución", "repartidor", pedidos ? "traslados&subtab=pedidos" : ver ? "traslados" : "reportes", distribucion, pedidos || reportes),
+            ("Cuentas de sucursales", "billetes-de-banco", "credito", inicio && tabQuery == "credito", ver),
+            ("Configuración", "reporte", "auditoria", isBodegaConfig, ver)
+        };
+        foreach (var opcion in opciones.Where(o => o.Visible))
+        {
+            var enlace = "/inventario/traslados?tab=" + opcion.Destino + branchSuffixAmp;
+            <li class="menu-item">
+                <a class="@(opcion.Activo ? "menu-link active" : "menu-link")" href="@enlace" aria-current="@(opcion.Activo ? "page" : null)">
+                    <span class="menu-icon menu-icon--@opcion.Icono" aria-hidden="true"></span><span>@opcion.Texto</span>
+                </a>
+            </li>
+        }
+    }
+    var isKardexQuery = path == "/productos" && string.Equals(Context.Request.Query["inventario"], "true", StringComparison.OrdinalIgnoreCase);
+    var isProductStockDetail = path.StartsWith("/productos/") && path.EndsWith("/inventario");
+    var isInventoryArea = (path.StartsWith("/inventario") && !isBodegaArea) || isKardexQuery || isProductStockDetail;
+    var openHome = path.StartsWith("/finanzas/dashboard");
+    var openManagement = path.StartsWith("/caja/turnos") || path.StartsWith("/caja/cierres");
+    var openPurchases = path.StartsWith("/compras") || path.StartsWith("/gastos") || path.StartsWith("/proveedores") || path.StartsWith("/finanzas/cuentas-por-pagar") || path.StartsWith("/finanzas/pagos-administrativos");
+    var openProducts = (!isInventoryArea && !isBodegaArea && path.StartsWith("/productos")) || path.StartsWith("/pos") || path.StartsWith("/ventas") || path.StartsWith("/historial-comandas") || path.StartsWith("/mesas") || path.StartsWith("/descuentos");
+    var openInventory = isInventoryArea;
+    var openBodega = isBodegaArea;
+    var openFinance = path.StartsWith("/finanzas") || path.StartsWith("/reportes") || path.StartsWith("/bancos");
+    var openAdministration = path.StartsWith("/clientes") || path.StartsWith("/cocina-configuracion") || path.StartsWith("/configuracion-comprobantes") || path.StartsWith("/sucursales") || path.StartsWith("/usuarios") || path.StartsWith("/bitacora");
+    <div class="admin-container">
+        @if (posHeader is null && ViewData["PosPanel"] is not true && !User.IsInRole("cocina"))
+        {
+        <aside class="sidebar" id="main-sidebar" aria-label="Navegación principal">
+            <div class="sb-header"><button type="button" class="menu-btn" id="close-sidebar" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><a class="brand" href="/" aria-label="SISTEMI Restaurante, inicio"><img src="/img/sistemi-restaurante-icon.png" alt="" class="sidebar-sistemi-logo" /><span class="sidebar-brand-copy"><strong>SISTEMI <em>POS</em> Restaurante</strong><small>Punto de venta e inventario</small></span></a></div>
+            @if (User.IsInRole("superadmin") || User.FindAll(SucursalTrabajo.SucursalAccesoClaim).Select(x => x.Value).Distinct().Count() > 1)
+            {
+                <vc:sucursal-switcher />
+            }
+            else if (User.FindFirst("sucursal_id")?.Value is string branchId)
+            {
+                <vc:sucursal-actual />
+            }
+            <div class="sidebar-search">
+                <label class="module-search-visually-hidden" for="sidebar-menu-search">Buscar sección o módulo</label>
+                <svg class="sidebar-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4.2 4.2"/></svg>
+                <input id="sidebar-menu-search" class="sidebar-search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar sección o módulo…" aria-controls="sidebar-menu-list" />
+                <button type="button" class="sidebar-search-clear" id="sidebar-menu-search-clear" aria-label="Limpiar búsqueda" hidden>×</button>
+            </div>
+            <nav class="menu-container" aria-label="Módulos"><ul class="menu" id="sidebar-menu-list">
+                @if (User.IsInRole("encargado"))
+                {
+                    <li class="menu-item"><a class="menu-link" asp-controller="Caja" asp-action="Cierres"><span>Cuadres de sucursal</span></a></li>
+                    <li class="menu-item"><a class="menu-link" asp-controller="Compras" asp-action="Index"><span>Compras</span></a></li>
+                    <li class="menu-item"><a class="menu-link" asp-controller="Gastos" asp-action="Index"><span>Gastos</span></a></li>
+                    <li class="menu-item"><a class="menu-link" asp-controller="Abastecimiento" asp-action="Index"><span>Abastecimiento de sucursal</span></a></li>
+                    <li class="menu-item"><a class="menu-link" asp-controller="CuentasPorPagar" asp-action="Index"><span>Cuentas por pagar</span></a></li>
+                    <li class="menu-item"><a class="menu-link" asp-controller="Ventas" asp-action="Index"><span>Ventas de sucursal</span></a></li>
+                    <li class="menu-item"><a class="menu-link" asp-controller="Reportes" asp-action="Index"><span>Reportes de sucursal</span></a></li>
+                    <li class="menu-item"><a class="menu-link" asp-controller="Usuarios" asp-action="Index"><span>Cajeros y cocina</span></a></li>
+                }
+                @if (User.IsInRole("produccion") || User.IsInRole("encargado"))
+                {
+                    <li class="menu-item"><a class="menu-link" asp-controller="Recetas" asp-action="Produccion"><span>Producción de insumos</span></a></li>
+                    <li class="menu-item"><a class="menu-link" asp-controller="Mermas" asp-action="Index"><span>Mermas de inventario</span></a></li>
+                }
+
+                @if (User.IsInRole("superadmin") || User.IsInRole("admin"))
+                {
+                    <li class="menu-group"><details class="menu-group-disclosure" open="@openHome"><summary class="menu-group-label" aria-controls="sidebar-group-home" aria-expanded="@(openHome ? "true" : "false")"><span>INICIO</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-home">
+                    @if (User.PuedeAcceder("dashboard", "ver")) { <li class="menu-item"><a class="@(openHome ? "menu-link active" : "menu-link")" href="/finanzas/dashboard"><span class="menu-icon menu-icon--grafica" aria-hidden="true"></span><span>Dashboard</span></a></li> }
+                    </ul></details></li>
+                    <li class="menu-group"><details class="menu-group-disclosure" open="@openManagement"><summary class="menu-group-label" aria-controls="sidebar-group-management" aria-expanded="@(openManagement ? "true" : "false")"><span>GESTIÓN</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-management">
+                    @if (User.IsInRole("superadmin")) { <li class="menu-item"><a class="@(path.StartsWith("/caja/turnos") ? "menu-link active" : "menu-link")" href="/caja/turnos"><span class="menu-icon menu-icon--pago-en-efectivo" aria-hidden="true"></span><span>Turnos de caja</span></a></li> }
+                    @if (User.PuedeAcceder("caja", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/caja/cierres") ? "menu-link active" : "menu-link")" href="/caja/cierres"><span class="menu-icon menu-icon--reporte" aria-hidden="true"></span><span>Cierres de caja</span></a></li> }
+                    </ul></details></li>
+                    <li class="menu-group"><details class="menu-group-disclosure" open="@openPurchases"><summary class="menu-group-label" aria-controls="sidebar-group-purchases" aria-expanded="@(openPurchases ? "true" : "false")"><span>COMPRAS Y GASTOS</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-purchases">
+                    @if (User.PuedeAcceder("compras-gastos", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/compras") || path.StartsWith("/gastos") ? "menu-link active" : "menu-link")" href="/compras"><span class="menu-icon menu-icon--repartidor" aria-hidden="true"></span><span>Compras y gastos</span></a></li> }
+                    @if (User.PuedeAcceder("proveedores", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/proveedores") ? "menu-link active" : "menu-link")" href="/proveedores"><span class="menu-icon menu-icon--repartidor" aria-hidden="true"></span><span>Proveedores</span></a></li> }
+                    @if (User.PuedeAcceder("cuentas-por-pagar", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/finanzas/cuentas-por-pagar") ? "menu-link active" : "menu-link")" href="/finanzas/cuentas-por-pagar"><span class="menu-icon menu-icon--factura" aria-hidden="true"></span><span>Cuentas por pagar</span></a></li> }
+                    @if (User.PuedeAcceder("pagos-administrativos", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/finanzas/pagos-administrativos") ? "menu-link active" : "menu-link")" href="/finanzas/pagos-administrativos"><span class="menu-icon menu-icon--pago-en-efectivo" aria-hidden="true"></span><span>Pagos administrativos</span></a></li> }
+                    </ul></details></li>
+                    <li class="menu-group"><details class="menu-group-disclosure" open="@openProducts"><summary class="menu-group-label" aria-controls="sidebar-group-products" aria-expanded="@(openProducts ? "true" : "false")"><span>PRODUCTOS Y VENTA</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-products">
+                    @if (User.PuedeAcceder("productos", "ver")) { <li class="menu-item"><a class="@(!isInventoryArea && path.StartsWith("/productos") && !path.StartsWith("/productos/recetas") && !path.StartsWith("/productos/menu-pos") ? "menu-link active" : "menu-link")" href="/productos"><span class="menu-icon menu-icon--expediente" aria-hidden="true"></span><span>Productos</span></a></li> }
+                    @if (User.PuedeAcceder("recetas", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/productos/recetas") ? "menu-link active" : "menu-link")" href="/productos/recetas"><span class="menu-icon menu-icon--grafica" aria-hidden="true"></span><span>Recetas</span></a></li> }
+                    @if (User.PuedeAcceder("productos", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/productos/menu-pos") ? "menu-link active" : "menu-link")" href="/productos/menu-pos"><span class="menu-icon menu-icon--factura" aria-hidden="true"></span><span>Menú del punto de venta</span></a></li> }
+                    @if (User.PuedeAcceder("mesas", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/mesas") ? "menu-link active" : "menu-link")" href="/mesas@(branchSuffixQ)"><span class="menu-icon menu-icon--expediente" aria-hidden="true"></span><span>Mesas</span></a></li> }
+                    @if (User.PuedeAcceder("descuentos", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/descuentos") ? "menu-link active" : "menu-link")" href="/descuentos@(branchSuffixQ)"><span class="menu-icon menu-icon--billetes-de-banco" aria-hidden="true"></span><span>Descuentos y cortesías</span></a></li> }
+                    @if ((User.IsInRole("superadmin") || User.IsInRole("viewer")) && User.PuedeAcceder("punto-venta", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/pos") ? "menu-link active" : "menu-link")" href="/pos"><span class="menu-icon menu-icon--factura" aria-hidden="true"></span><span>Punto de venta</span></a></li> }
+                    @if (User.PuedeAcceder("ventas", "ver") && (User.IsInRole("admin") || User.IsInRole("superadmin") || User.IsInRole("encargado"))) { <li class="menu-item"><a class="@(path.StartsWith("/historial-comandas") ? "menu-link active" : "menu-link")" href="/historial-comandas"><span class="menu-icon menu-icon--factura" aria-hidden="true"></span><span>Historial de comandas</span></a></li> }
+                    @if (User.PuedeAcceder("ventas", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/ventas") ? "menu-link active" : "menu-link")" href="/ventas"><span class="menu-icon menu-icon--factura" aria-hidden="true"></span><span>Ventas recientes</span></a></li> }
+                    </ul></details></li>
+                    <li class="menu-group"><details class="menu-group-disclosure" open="@openInventory"><summary class="menu-group-label" aria-controls="sidebar-group-inventory" aria-expanded="@(openInventory ? "true" : "false")"><span>INVENTARIO</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-inventory">
+                    @if (User.PuedeAcceder("productos", "ver")) { <li class="menu-item"><a class="@(isKardexQuery || isProductStockDetail ? "menu-link active" : "menu-link")" href="/productos?inventario=true"><span class="menu-icon menu-icon--expediente" aria-hidden="true"></span><span>Kardex</span></a></li> }
+                    @if (User.PuedeAcceder("recetas", "ver")) { <li class="menu-item"><a class="@(path == "/inventario/produccion" ? "menu-link active" : "menu-link")" href="/inventario/produccion@(branchSuffixQ)"><span class="menu-icon menu-icon--grafica" aria-hidden="true"></span><span>Producción</span></a></li> }
+                    @if (User.IsInRole("superadmin")) { <li class="menu-item"><a class="@(path.StartsWith("/inventario/mermas") && !isBodegaMerma ? "menu-link active" : "menu-link")" asp-controller="Mermas" asp-action="Index"><span class="menu-icon menu-icon--reporte" aria-hidden="true"></span><span>Mermas de inventario</span></a></li> }
+                    @if (User.PuedeAcceder("inventario", "ver") || User.PuedeAcceder("ajustes-inventario", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/inventario/movimientos") || path.StartsWith("/inventario/ajustes") ? "menu-link active" : "menu-link")" href="/inventario/movimientos"><span class="menu-icon menu-icon--transferencia" aria-hidden="true"></span><span>Movimientos de inventario</span></a></li> }
+                    @if (User.PuedeAcceder("inventario", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/inventario/tomas") && !isBodegaTomas ? "menu-link active" : "menu-link")" href="/inventario/tomas"><span class="menu-icon menu-icon--reporte" aria-hidden="true"></span><span>Tomas físicas</span></a></li> }
+                    @if (User.PuedeAcceder("cargas-inventario", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/inventario/cargas") ? "menu-link active" : "menu-link")" href="/inventario/cargas@(branchSuffixQ)"><span class="menu-icon menu-icon--expediente" aria-hidden="true"></span><span>Carga de inventario</span></a></li> }
+                    </ul></details></li>
+                    @if (User.IsInRole("superadmin") || User.IsInRole("inventario") || User.IsInRole("abastecimiento"))
+                    {
+                    <li class="menu-group"><details class="menu-group-disclosure" open="@openBodega"><summary class="menu-group-label" aria-controls="sidebar-group-bodega" aria-expanded="@(openBodega ? "true" : "false")"><span>BODEGA CENTRAL</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-bodega">
+                    @if (User.IsInRole("superadmin"))
+                    {
+                        MenuCentral(operador: false);
+                    }
+                    else if (User.IsInRole("abastecimiento"))
+                    {
+                        @if (User.PuedeAcceder("abastecimiento", "ver")) { <li class="menu-item"><a class="@(path == "/inventario/abastecimiento" && (tabQuery == "" || tabQuery == "pedidos") ? "menu-link active" : "menu-link")" href="/inventario/abastecimiento?tab=pedidos"><span class="menu-icon menu-icon--notificacion" aria-hidden="true"></span><span>Pedidos a bodega</span></a></li> }
+                        @if (User.PuedeAcceder("abastecimiento", "ver")) { <li class="menu-item"><a class="@((path == "/inventario/abastecimiento" && tabQuery == "recepciones") || path.StartsWith("/inventario/abastecimiento/traslados/") || path.StartsWith("/inventario/abastecimiento/pedidos/") ? "menu-link active" : "menu-link")" href="/inventario/abastecimiento?tab=recepciones"><span class="menu-icon menu-icon--repartidor" aria-hidden="true"></span><span>Recepciones y entregas</span></a></li> }
+                        @if (User.PuedeAcceder("abastecimiento", "ver")) { <li class="menu-item"><a class="@(path == "/inventario/abastecimiento" && tabQuery == "envios" ? "menu-link active" : "menu-link")" href="/inventario/abastecimiento?tab=envios"><span class="menu-icon menu-icon--transferencia" aria-hidden="true"></span><span>Envíos a sucursales</span></a></li> }
+                        @if (User.PuedeAcceder("abastecimiento", "ver")) { <li class="menu-item"><a class="@(path == "/inventario/abastecimiento" && tabQuery == "credito" ? "menu-link active" : "menu-link")" href="/inventario/abastecimiento?tab=credito"><span class="menu-icon menu-icon--billetes-de-banco" aria-hidden="true"></span><span>Estado de cuenta interno</span></a></li> }
+                    }
+                    </ul></details></li>
+                    }
+                    <li class="menu-group"><details class="menu-group-disclosure" open="@openFinance"><summary class="menu-group-label" aria-controls="sidebar-group-finance" aria-expanded="@(openFinance ? "true" : "false")"><span>FINANZAS</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-finance">
+                    @if (User.PuedeAcceder("reportes", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/reportes") ? "menu-link active" : "menu-link")" href="/reportes/compras"><span class="menu-icon menu-icon--reporte" aria-hidden="true"></span><span>Reportes operativos</span></a></li> }
+                    @if ((User.IsInRole("admin") || User.IsInRole("encargado") || User.IsInRole("superadmin")) && User.PuedeAcceder("reporte-mensual", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/finanzas/reporte-mensual") ? "menu-link active" : "menu-link")" href="/finanzas/reporte-mensual"><span class="menu-icon menu-icon--grafica" aria-hidden="true"></span><span>Reporte mensual</span></a></li> }
+                    @if (User.PuedeAcceder("bancos", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/bancos") ? "menu-link active" : "menu-link")" href="/bancos"><span class="menu-icon menu-icon--transferencia" aria-hidden="true"></span><span>Bancos</span></a></li> }
+                    @if (User.PuedeAcceder("depositos", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/finanzas/depositos") ? "menu-link active" : "menu-link")" href="/finanzas/depositos"><span class="menu-icon menu-icon--billetes-de-banco" aria-hidden="true"></span><span>Depósitos</span></a></li> }
+                    @if (User.PuedeAcceder("liquidaciones", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/finanzas/liquidaciones") ? "menu-link active" : "menu-link")" href="/finanzas/liquidaciones"><span class="menu-icon menu-icon--pago-en-efectivo" aria-hidden="true"></span><span>Liquidaciones</span></a></li> }
+                    @if (User.PuedeAcceder("historial-pagos", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/finanzas/historial-pagos") ? "menu-link active" : "menu-link")" href="/finanzas/historial-pagos"><span class="menu-icon menu-icon--reporte" aria-hidden="true"></span><span>Pagos registrados</span></a></li> }
+                    @if (User.PuedeAcceder("agenda", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/finanzas/agenda") ? "menu-link active" : "menu-link")" href="/finanzas/agenda"><span class="menu-icon menu-icon--notificacion" aria-hidden="true"></span><span>Agenda</span></a></li> }
+                    @if (User.PuedeAcceder("reportes", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/finanzas/resultados") ? "menu-link active" : "menu-link")" href="/finanzas/resultados"><span class="menu-icon menu-icon--grafica" aria-hidden="true"></span><span>Resultados</span></a></li> }
+                    </ul></details></li>
+                    <li class="menu-group"><details class="menu-group-disclosure" open="@openAdministration"><summary class="menu-group-label" aria-controls="sidebar-group-administration" aria-expanded="@(openAdministration ? "true" : "false")"><span>ADMINISTRACIÓN</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-administration">
+                    @if (User.PuedeAcceder("clientes", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/clientes") ? "menu-link active" : "menu-link")" href="/clientes"><span class="menu-icon menu-icon--agregaru" aria-hidden="true"></span><span>Clientes</span></a></li> }
+                    @if (User.PuedeAcceder("cocina-configuracion", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/cocina-configuracion") ? "menu-link active" : "menu-link")" href="/cocina-configuracion"><span class="menu-icon menu-icon--notificacion" aria-hidden="true"></span><span>Cocina, áreas e impresoras</span></a></li> }
+                    @if (User.PuedeAcceder("comprobantes", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/configuracion-comprobantes") ? "menu-link active" : "menu-link")" href="/configuracion-comprobantes"><span class="menu-icon menu-icon--factura" aria-hidden="true"></span><span>Configuración de comprobantes</span></a></li> }
+                    @if (User.IsInRole("superadmin")) { <li class="menu-item"><a class="@(path.StartsWith("/sucursales") ? "menu-link active" : "menu-link")" href="/sucursales"><span class="menu-icon menu-icon--casa" aria-hidden="true"></span><span>Sucursales</span></a></li> }
+                    @if (User.PuedeAcceder("usuarios", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/usuarios") ? "menu-link active" : "menu-link")" href="/usuarios"><span class="menu-icon menu-icon--agregaru" aria-hidden="true"></span><span>Usuarios</span></a></li> }
+                    @if (User.IsInRole("superadmin")) { <li class="menu-item"><a class="@(path.StartsWith("/bitacora") ? "menu-link active" : "menu-link")" href="/bitacora"><span class="menu-icon menu-icon--expediente" aria-hidden="true"></span><span>Bitácora</span></a></li> }
+                    </ul></details></li>
+                }
+                else if (User.IsInRole("abastecimiento"))
+                {
+                    <li class="menu-group"><details class="menu-group-disclosure" open><summary class="menu-group-label" aria-controls="sidebar-group-branch-supply" aria-expanded="true"><span>BODEGA CENTRAL</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-branch-supply">
+                    <li class="menu-item"><a class="@(path == "/inventario/abastecimiento" && (tabQuery == "" || tabQuery == "pedidos") ? "menu-link active" : "menu-link")" href="/inventario/abastecimiento?tab=pedidos"><span class="menu-icon menu-icon--notificacion" aria-hidden="true"></span><span>Pedidos a bodega</span></a></li>
+                    <li class="menu-item"><a class="@((path == "/inventario/abastecimiento" && tabQuery == "recepciones") || path.StartsWith("/inventario/abastecimiento/traslados/") || path.StartsWith("/inventario/abastecimiento/pedidos/") ? "menu-link active" : "menu-link")" href="/inventario/abastecimiento?tab=recepciones"><span class="menu-icon menu-icon--repartidor" aria-hidden="true"></span><span>Recepciones y entregas</span></a></li>
+                    <li class="menu-item"><a class="@(path == "/inventario/abastecimiento" && tabQuery == "envios" ? "menu-link active" : "menu-link")" href="/inventario/abastecimiento?tab=envios"><span class="menu-icon menu-icon--transferencia" aria-hidden="true"></span><span>Envíos a sucursales</span></a></li>
+                    </ul></details></li>
+                }
+                else if (User.IsInRole("inventario"))
+                {
+                    <li class="menu-group"><details class="menu-group-disclosure" open><summary class="menu-group-label" aria-controls="sidebar-group-inventory-operator" aria-expanded="true"><span>BODEGA CENTRAL</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-inventory-operator">
+                    @{ MenuCentral(operador: true); }
+                    </ul></details></li>
+                }
+                else if (User.IsInRole("cocina"))
+                {
+                    <li class="menu-group"><details class="menu-group-disclosure" open><summary class="menu-group-label" aria-controls="sidebar-group-kitchen" aria-expanded="true"><span>COCINA</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-kitchen"><li class="menu-item"><a class="menu-link active" id="kitchen-menu-orders" href="/cocina#comandas"><span class="menu-icon menu-icon--factura" aria-hidden="true"></span><span>Comandas</span></a></li></ul></details></li>
+                }
+                else
+                {
+                    <li class="menu-group"><details class="menu-group-disclosure" open><summary class="menu-group-label" aria-controls="sidebar-group-operation" aria-expanded="true"><span>OPERACIÓN</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary><ul class="menu-group-items" id="sidebar-group-operation">@if (User.PuedeAcceder("caja", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/caja") ? "menu-link active" : "menu-link")" href="/caja"><span class="menu-icon menu-icon--expediente" aria-hidden="true"></span><span>Caja</span></a></li> }@if (User.PuedeAcceder("punto-venta", "ver")) { <li class="menu-item"><a class="@(path.StartsWith("/pos") ? "menu-link active" : "menu-link")" href="/pos"><span class="menu-icon menu-icon--factura" aria-hidden="true"></span><span>Punto de venta</span></a></li> }</ul></details></li>
+                }
+            </ul><p class="sidebar-search-empty" id="sidebar-menu-search-empty" hidden>Sin secciones ni módulos que coincidan.</p></nav>
+            <footer class="sb-footer"><div class="sidebar-session-status"><span aria-hidden="true"></span>Sesión activa</div><a href="/cuenta/pin" style="display:block;font-size:.78rem;padding:2px 0 8px;color:inherit;opacity:.85">PIN único de acceso</a><div class="sidebar-account"><img class="sidebar-account-avatar" src="/img/perfilusuario.png" alt=""/><span class="sidebar-account-copy"><strong>@User.Identity.Name</strong><small>@(RolesUsuario.Etiqueta(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value))</small></span><form asp-controller="Cuenta" asp-action="Salir" method="post" class="sidebar-logout-form"><button type="submit" class="logout-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-8h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7"/></svg><span>Salir</span></button></form></div></footer>
+        </aside>
+        <button type="button" class="mobile-trigger" id="open-sidebar" aria-label="Abrir menú">☰</button>
+        <button type="button" class="backdrop" id="sidebar-backdrop" aria-label="Cerrar menú"></button>
+        }
+        <main class="admin-content">
+            @if (posHeader is not null)
+            {
+                <header class="pos-operation-bar" aria-label="Información de la caja">
+                    <div class="pos-bar-brand"><button type="button" id="pos-show-categories" aria-label="Abrir menú de operaciones" aria-controls="pos-operations-menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="pos-operations-backdrop" id="pos-operations-backdrop" hidden></div><div class="pos-account-menu pos-operations-menu" id="pos-operations-menu" role="dialog" aria-modal="true" aria-labelledby="pos-operations-title" hidden><div class="pos-operations-head"><strong id="pos-operations-title">Operaciones</strong><button type="button" class="pos-operations-close" data-operations-close aria-label="Cerrar menú de operaciones">×</button></div><a href="#" data-operation="mesas" id="pos-menu-mesas">Mesas</a>@if (User.PuedeAcceder("pedidos-pos", "ver")) { <a href="#" id="pos-menu-supply">Pedidos a bodega</a> }<a href="#" data-operation="personalizar" id="pos-menu-personalizar">Personalizar pantalla</a><a href="#" data-operation="cerrar">Cerrar turno</a><a href="#" data-operation="compras-gastos">Registrar compra o gasto</a></div><a href="/" aria-label="SISTEMI Restaurante · Inicio"><img src="/img/sistemi-restaurante-icon.png" alt=""/><span><strong>SISTEMI</strong><small>Restaurante · POS</small></span></a></div>
+                    <div class="pos-bar-branch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18l-2-5H5L3 9Zm1 0v11h16V9M9 20v-7h6v7M3 9v2a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 1 1 0 0 0 2 0V9"/></svg><strong>@posHeader.Sucursal</strong><button type="button" id="open-ready-orders" class="pos-ready-orders" data-operation="comandas" aria-label="Comandas listas para entregar">Comandas <span id="ready-orders-count" class="pos-ready-count" hidden></span></button><button type="button" id="open-pos-mesas" class="pos-ready-orders pos-mesas-btn" data-operation="mesas" hidden aria-label="Abrir módulo de mesas">Mesas <span id="pos-mesas-occupied-count" class="pos-ready-count" hidden></span></button>
+                        @if (User.PuedeAcceder("pedidos-pos", "ver"))
+                        {
+                            <button type="button" class="pos-ready-orders" id="pos-open-supply" aria-label="Pedidos a bodega"><span>Pedidos a </span>Bodega</button>
+                        }
+                    </div>
+                    <div class="pos-bar-status" role="status" aria-live="polite"><span class="pos-status-dot" aria-hidden="true"></span><span><strong id="pos-header-status">Caja abierta</strong><small id="pos-header-shift">Turno: @posHeader.Turno</small></span></div>
+                    <details class="pos-bar-account" id="pos-profile-menu"><summary class="pos-profile-display" aria-label="Opciones del perfil"><img src="/img/perfilusuario.png" alt=""/><span><strong>@User.Identity.Name</strong><small>@(User.IsInRole("superadmin") ? "Superadministrador" : "Cajero")</small></span><span aria-hidden="true">⌄</span></summary><div class="pos-account-menu">@if(User.IsInRole("admin") || User.IsInRole("encargado") || User.IsInRole("superadmin")){<a href="/cuenta/cambiar-contrasena">Cambiar contraseña</a>}<a href="/cuenta/pin">Mi PIN único</a><form asp-controller="Cuenta" asp-action="Salir" method="post"><button type="submit" class="pos-logout-action">Cerrar sesión</button></form></div></details>
+                    <div class="pos-bar-clock" aria-label="Fecha y hora de Guatemala"><time id="pos-header-date"></time><time id="pos-header-time"></time></div>
+                </header>
+            }
+            else if (User.IsInRole("cocina"))
+            {
+                <header class="kitchen-operation-bar" aria-label="Panel de preparación">
+                    <a class="kitchen-brand" href="/cocina" aria-label="SISTEMI Restaurante · Comandas"><img src="/img/sistemi-restaurante-icon.png" alt=""/><span><strong>SISTEMI</strong><small>Restaurante · Comandas</small></span></a>
+                    <div class="kitchen-branch"><span aria-hidden="true">▣</span><strong>@ViewData["KitchenBranchName"]</strong>@if(ViewData["KitchenAreaName"] is string areaLbl && !string.IsNullOrWhiteSpace(areaLbl)){<span style="padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.16);font-size:12px;font-weight:700;">@areaLbl</span>}</div>
+                    <details class="kitchen-account"><summary aria-label="Opciones del perfil"><img src="/img/perfilusuario.png" alt=""/><span><strong>@User.Identity.Name</strong><small>@(ViewData["KitchenAreaName"] ?? "Cocina")</small></span><span aria-hidden="true">⌄</span></summary><div><form asp-controller="Cuenta" asp-action="Salir" method="post"><button type="submit">Cerrar sesión</button></form></div></details>
+                </header>
+            }
+            else if (ViewData["PosPanel"] is not true)
+            {
+                var topbarTitle = ViewData["TopbarTitle"] as string;
+                var topbarEyebrow = ViewData["TopbarEyebrow"] as string;
+                var hasTopbarTitle = !string.IsNullOrWhiteSpace(topbarTitle);
+                <header class="@(hasTopbarTitle ? "userbar has-topbar-title" : "userbar")">
+                    @if (hasTopbarTitle)
+                    {
+                        <div class="userbar-title">
+                            @if (!string.IsNullOrWhiteSpace(topbarEyebrow))
+                            {
+                                <span class="userbar-eyebrow">@topbarEyebrow</span>
+                            }
+                            <h1 class="userbar-heading">@topbarTitle</h1>
+                        </div>
+                    }
+                    <div class="user-chip"><img src="/img/perfilusuario.png" alt=""/><div class="meta"><strong>@User.Identity.Name</strong><small>@(RolesUsuario.Etiqueta(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value))</small></div></div>
+                </header>
+            }
+            <div class="@(ViewData["CompactContentCard"] is true ? "content-card content-card--compact" : "content-card")">@RenderBody()</div>
+            @if (posHeader is null && ViewData["PosPanel"] is not true)
+            {
+                <dialog class="module-search-dialog" id="module-search-dialog" aria-labelledby="module-search-title">
+                    <section class="module-search-panel">
+                        <header class="module-search-heading">
+                            <div><span class="module-search-eyebrow">NAVEGACIÓN</span><h2 id="module-search-title">¿Qué módulo buscas?</h2><p>Escribe para filtrar los módulos disponibles para tu cuenta.</p></div>
+                            <button type="button" class="module-search-close" id="module-search-close" aria-label="Cerrar búsqueda">×</button>
+                        </header>
+                        <div class="module-search-field">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4.2 4.2"/></svg>
+                            <label class="module-search-visually-hidden" for="module-search-input">Buscar módulo</label>
+                            <input id="module-search-input" type="search" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="module-search-results" aria-expanded="false" aria-describedby="module-search-help module-search-status" autocomplete="off" spellcheck="false" placeholder="Ej. caja, ventas, proveedores…" />
+                            <kbd>ESC</kbd>
+                        </div>
+                        <p class="module-search-help" id="module-search-help">Usa ↑ y ↓ para recorrer; Enter abre el módulo.</p>
+                        <p class="module-search-status" id="module-search-status" role="status" aria-live="polite"></p>
+                        <ul class="module-search-results" id="module-search-results" role="listbox" aria-label="Módulos disponibles"></ul>
+                        <footer class="module-search-footer"><span>También puedes abrir la búsqueda con <kbd>Ctrl K</kbd></span><span>Disponible según tu rol</span></footer>
+                    </section>
+                </dialog>
+            }
+        </main>
+    </div>
+}
+else
+{
+    @RenderBody()
+}
+@await RenderSectionAsync("Scripts", required: false)
+<script>
+(()=>{const side=document.getElementById('main-sidebar'),back=document.getElementById('sidebar-backdrop');if(!side||!back)return;const close=()=>{side.classList.remove('open');back.classList.remove('show');document.documentElement.classList.remove('drawer-open')};document.getElementById('open-sidebar')?.addEventListener('click',()=>{side.classList.add('open');back.classList.add('show');document.documentElement.classList.add('drawer-open')});document.getElementById('close-sidebar')?.addEventListener('click',close);back.addEventListener('click',close);side.querySelectorAll('a').forEach(a=>a.addEventListener('click',close));document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})})();
+(()=>{const menu=document.querySelector('.menu-container');if(!menu)return;const key='sistemi-sidebar-scroll';const save=()=>{try{sessionStorage.setItem(key,String(menu.scrollTop));}catch{}};try{const saved=sessionStorage.getItem(key);if(saved!==null){const restore=()=>{menu.scrollTop=Number(saved)||0;};restore();requestAnimationFrame(restore);}}catch{}menu.querySelectorAll('a').forEach(link=>link.addEventListener('click',save));window.addEventListener('pagehide',save);})();
+</script>
+</body>
+</html>

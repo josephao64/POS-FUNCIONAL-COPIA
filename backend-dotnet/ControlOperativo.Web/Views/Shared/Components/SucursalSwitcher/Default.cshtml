@@ -1,0 +1,11 @@
+@model ControlOperativo.Web.Models.SucursalSwitcherViewModel
+<div class="sidebar-sucursal branch-switcher"><span class="sidebar-sucursal-label">Sucursal de trabajo</span>
+    <details class="sucursal-selector">
+        <summary class="sucursal-selector-btn"><span class="sucursal-selector-name">@Model.NombreActual</span><span class="sucursal-selector-chevron" aria-hidden="true">⌄</span></summary>
+        <div class="sucursal-selector-popover" role="listbox" aria-label="Seleccionar sucursal">
+            @if (Model.EsSuperadmin) { <a class="sucursal-selector-option @(Model.NombreActual=="Todas las sucursales"?"active":"")" href="@Model.TodasUrl" role="option" aria-selected="@(Model.NombreActual=="Todas las sucursales")"><span class="sucursal-option-icon" aria-hidden="true">▦</span><span>Todas las sucursales</span>@if(Model.NombreActual=="Todas las sucursales"){<span class="sucursal-option-check" aria-hidden="true">✓</span>}</a> }
+            @foreach(var branch in Model.Sucursales){<a class="sucursal-selector-option @(branch.Seleccionada?"active":"")" href="@branch.Url" role="option" aria-selected="@branch.Seleccionada"><span class="sucursal-option-icon" aria-hidden="true">⌂</span><span>@branch.Nombre</span>@if(branch.Seleccionada){<span class="sucursal-option-check" aria-hidden="true">✓</span>}</a>}
+            @if (Model.EsSuperadmin) { <a class="sucursal-selector-manage" href="@Model.AdministrarUrl">Ver y administrar sucursales <span aria-hidden="true">→</span></a> }
+        </div>
+    </details>
+</div>

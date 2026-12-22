@@ -1,0 +1,1869 @@
+/* Módulo de Mesas Configurables — Administración y POS (SISTEMI POS Restaurante) */
+
+.mesas-page [hidden],
+.mesas-card[hidden],
+.mesas-page[hidden],
+.mesas-modal-backdrop[hidden],
+.mesas-toolbar-group[hidden],
+.mesas-toast[hidden] {
+    display: none !important;
+}
+
+.mesas-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.mesas-status-toggle {
+    cursor: pointer;
+    transition: transform .12s, box-shadow .12s;
+}
+
+.mesas-status-toggle:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px rgba(15, 23, 42, .1);
+}
+
+.mesas-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid var(--border, #e2e8f0);
+}
+
+.mesas-header-copy h1 {
+    margin: .15rem 0 .25rem;
+    font-size: 1.5rem;
+    color: var(--ink, #0f172a);
+}
+
+.mesas-header-copy p {
+    margin: 0;
+    color: var(--muted, #64748b);
+    font-size: .9rem;
+}
+
+.mesas-eyebrow {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--brand, #006b6b);
+}
+
+.mesas-header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+}
+
+/* Selector de sucursal en línea (etiqueta a la izquierda, como en Ventas recientes) para alinear con los botones. */
+.mesas-header-controls > .mesas-field {
+    flex-direction: row;
+    align-items: center;
+    gap: .55rem;
+}
+
+.mesas-header-controls > .mesas-field[hidden] {
+    display: none;
+}
+
+.mesas-header-controls > .mesas-field select,
+.mesas-header-controls > button {
+    box-sizing: border-box;
+    height: 42px;
+    min-height: 42px;
+}
+
+.mesas-header-controls > .mesas-field select {
+    min-width: 210px;
+    padding-block: 0;
+}
+
+.mesas-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+}
+
+.mesas-kpi {
+    background: #fff;
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 12px;
+    padding: .85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+}
+
+.mesas-kpi span {
+    font-size: .78rem;
+    color: var(--muted, #64748b);
+    font-weight: 500;
+}
+
+.mesas-kpi strong {
+    font-size: 1.5rem;
+    line-height: 1.1;
+    color: var(--ink, #0f172a);
+}
+
+.mesas-kpi.is-free strong {
+    color: #0f766e;
+}
+
+.mesas-kpi.is-occupied strong {
+    color: #b45309;
+}
+
+.mesas-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    border-bottom: 1px solid var(--border, #e2e8f0);
+    padding-bottom: .5rem;
+}
+
+.mesas-tab {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted, #475569);
+    font-weight: 600;
+    font-size: .9rem;
+    padding: .55rem 1rem;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+
+.mesas-tab:hover {
+    background: #f1f5f9;
+    color: var(--ink, #0f172a);
+}
+
+.mesas-tab.active {
+    background: #ecfdf5;
+    border-color: #99f6e4;
+    color: var(--brand, #006b6b);
+}
+
+.mesas-card {
+    background: #fff;
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 14px;
+    padding: 1rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: .85rem;
+}
+
+.mesas-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+}
+
+.mesas-toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.mesas-zones-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+}
+
+.mesas-zone-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    border: 1px solid var(--border, #cbd5e1);
+    background: #fff;
+    color: #334155;
+    border-radius: 999px;
+    padding: .35rem .8rem;
+    font-size: .83rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mesas-zone-pill.active {
+    background: var(--brand, #006b6b);
+    border-color: var(--brand, #006b6b);
+    color: #fff;
+}
+
+.mesas-zone-pill.inactive {
+    opacity: .6;
+    border-style: dashed;
+}
+
+.mesas-zone-pill .pill-edit {
+    border: none;
+    background: rgba(15, 23, 42, .08);
+    color: inherit;
+    border-radius: 999px;
+    padding: .1rem .35rem;
+    font-size: .72rem;
+    cursor: pointer;
+}
+
+.mesas-zone-pill.active .pill-edit {
+    background: rgba(255, 255, 255, .22);
+}
+
+.mesas-table-wrap {
+    overflow-x: auto;
+}
+
+.mesas-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .86rem;
+}
+
+.mesas-table th,
+.mesas-table td {
+    text-align: left;
+    padding: .62rem .7rem;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+
+.mesas-table th {
+    font-size: .75rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #64748b;
+    background: #f8fafc;
+}
+
+.mesas-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .2rem .58rem;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.mesas-badge.free {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.mesas-badge.occupied {
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fde68a;
+}
+
+.mesas-badge.paid-pending {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+}
+
+.mesas-badge.inactive {
+    background: #f1f5f9;
+    color: #64748b;
+    border: 1px solid #cbd5e1;
+}
+
+.mesas-badge.cancelled {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+}
+
+.mesas-badge.draft {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+}
+
+/* ── Editor visual de plano ─────────────────────────────────────────────────── */
+
+.mesas-editor-grid {
+    display: grid;
+    grid-template-columns: clamp(290px, 26%, 330px) minmax(0, 1fr) clamp(258px, 21%, 280px);
+    gap: .85rem;
+    align-items: start;
+}
+
+.mesas-editor-panel {
+    min-width: 0;
+    background: #f8fafc;
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 12px;
+    padding: .85rem;
+    display: flex;
+    flex-direction: column;
+    gap: .65rem;
+}
+
+.mesas-editor-panel--tray,
+.mesas-editor-panel--inspector {
+    padding: .8rem .75rem;
+}
+
+.mesas-editor-panel h3 {
+    margin: 0;
+    font-size: .9rem;
+    color: #0f172a;
+}
+
+.mesas-tray-actions {
+    gap: .4rem;
+}
+
+.mesas-tray-list {
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+    max-height: clamp(320px, 56vh, 520px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 4px;
+    scrollbar-width: thin;
+}
+
+.mesas-tray-item {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    padding: .5rem .6rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .55rem;
+    font-size: .82rem;
+    flex-shrink: 0;
+    transition: border-color .12s, background-color .12s;
+}
+
+.mesas-tray-item.is-selected {
+    border-color: var(--brand, #006b6b);
+    background: #f0fdfa;
+}
+
+.mesas-tray-label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    margin: 0;
+    cursor: pointer;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.mesas-tray-label .tray-check {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
+}
+
+.mesas-tray-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: .82rem;
+    line-height: 1.35;
+    color: #334155;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.mesas-tray-code {
+    font-weight: 700;
+    color: #0f172a;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.mesas-tray-sep {
+    color: #94a3b8;
+}
+
+.mesas-tray-title {
+    color: #334155;
+}
+
+#mesas-admin-app .mesas-editor-panel--tray .pos-mini-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: .3rem .6rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #fff;
+    color: #334155;
+    font-size: .76rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    flex-shrink: 0;
+}
+
+#mesas-admin-app .mesas-editor-panel--tray .pos-mini-btn:hover {
+    border-color: var(--brand, #2F6F73);
+    background: #f0fdfa;
+    color: var(--brand-dark, #1F2D33);
+}
+
+#mesas-admin-app .mesas-editor-panel--tray .mesas-tray-btn {
+    min-width: 4.75rem;
+    padding: .28rem .58rem;
+}
+
+.mesas-canvas-shell {
+    min-width: 0;
+    background: #f8fafc;
+    border: 1px solid var(--border, #cbd5e1);
+    border-radius: 14px;
+    padding: .65rem;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.mesas-canvas-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1200 / 760;
+    background-color: #ffffff;
+    background-image:
+        linear-gradient(to right, rgba(148, 163, 184, .18) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, .18) 1px, transparent 1px);
+    background-size: 4% 6.315%;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
+}
+
+.mesas-canvas-stage.is-preview {
+    background-image: none;
+    background-color: #f1f5f9;
+    border-color: var(--brand, #006b6b);
+}
+
+.mesas-node {
+    position: absolute;
+    box-sizing: border-box;
+    border: 0;
+    background: transparent;
+    color: #064e3b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    cursor: grab;
+    overflow: visible;
+    user-select: none;
+    touch-action: none;
+    transition: filter .12s, transform .1s;
+}
+
+.mesas-node:active {
+    cursor: grabbing;
+}
+
+.mesas-node.is-dragging {
+    z-index: 25 !important;
+    filter: drop-shadow(0 12px 22px rgba(15, 23, 42, .22));
+    transition: none;
+}
+
+.mesas-node-surface {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border: 2px solid #0f766e;
+    background: linear-gradient(180deg, #f0fdfa 0%, #dcfce7 100%);
+    color: #064e3b;
+    border-radius: 13px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: .25rem .35rem;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, .1);
+    overflow: hidden;
+    transition: border-color .12s, background .12s, box-shadow .12s;
+}
+
+.mesas-node.shape-redonda .mesas-node-surface {
+    border-radius: 999px;
+}
+
+.mesas-node.shape-rectangular .mesas-node-surface {
+    border-radius: 11px;
+}
+
+.mesas-node.is-occupied .mesas-node-surface {
+    background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+    border-color: #d97706;
+    color: #78350f;
+}
+
+.mesas-node.is-paid-pending .mesas-node-surface {
+    background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+    border-color: #2563eb;
+    color: #1e3a8a;
+}
+
+.mesas-node.is-selected {
+    z-index: 10;
+}
+
+.mesas-node.is-selected .mesas-node-surface {
+    border-color: #0f172a;
+    box-shadow: 0 0 0 3px rgba(0, 107, 107, .35), 0 8px 20px rgba(15, 23, 42, .16);
+}
+
+.mesas-node.is-overlap {
+    z-index: 12;
+}
+
+.mesas-node.is-overlap .mesas-node-surface {
+    border-color: #dc2626 !important;
+    background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%) !important;
+    color: #991b1b !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, .35);
+}
+
+.mesas-chair {
+    position: absolute;
+    z-index: 1;
+    width: 14px;
+    height: 14px;
+    border-radius: 5px;
+    background: #99f6e4;
+    border: 1.5px solid #0f766e;
+    box-sizing: border-box;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+}
+
+.mesas-node.is-occupied .mesas-chair {
+    background: #fde68a;
+    border-color: #d97706;
+}
+
+.mesas-node.is-paid-pending .mesas-chair {
+    background: #bfdbfe;
+    border-color: #2563eb;
+}
+
+.mesas-node.is-overlap .mesas-chair {
+    background: #fecaca;
+    border-color: #dc2626;
+}
+
+.mesas-resize-handle {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    z-index: 5;
+    width: 18px;
+    height: 18px;
+    border-radius: 6px;
+    background: var(--brand, #006b6b);
+    color: #fff;
+    border: 2px solid #fff;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    line-height: 1;
+    cursor: nwse-resize;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .24);
+}
+
+.mesas-drag-badge {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 4px);
+    transform: translateX(-50%);
+    z-index: 30;
+    background: #0f172a;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, .24);
+}
+
+.mesas-editor-subbar {
+    padding-top: .55rem;
+    border-top: 1px solid #f1f5f9;
+}
+
+.mesas-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+}
+
+.mesas-panel-hint {
+    margin: 0;
+    font-size: .78rem;
+    color: #64748b;
+    line-height: 1.4;
+}
+
+.mesas-canvas-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: .4rem;
+    font-size: .78rem;
+    color: #475569;
+}
+
+.mesas-canvas-stage.is-drop-target {
+    border-color: var(--brand, #006b6b);
+    background-color: #f0fdfa;
+    box-shadow: inset 0 0 0 3px rgba(0, 107, 107, .16);
+}
+
+.mesas-canvas-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    text-align: center;
+    padding: 1.5rem;
+    color: #475569;
+}
+
+.mesas-canvas-empty-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
+    background: #edf7f6;
+    color: var(--brand, #006b6b);
+    display: grid;
+    place-items: center;
+    font-size: 28px;
+}
+
+.mesas-canvas-empty strong {
+    font-size: 1rem;
+    color: #0f172a;
+}
+
+.mesas-canvas-empty p {
+    margin: 0;
+    max-width: 420px;
+    font-size: .85rem;
+    color: #64748b;
+}
+
+.mesas-snap-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: .8rem;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+    user-select: none;
+}
+
+.mesas-inspector-controls {
+    display: flex;
+    flex-direction: column;
+    gap: .65rem;
+}
+
+.mesas-insp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+}
+
+#insp-title {
+    min-width: 0;
+    flex: 1 1 auto;
+    font-size: .86rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #0f172a;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+#mesas-admin-app .mesas-editor-panel--inspector .pos-mini-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    min-height: 30px;
+    padding: .28rem .58rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #fff;
+    color: #334155;
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    flex-shrink: 0;
+}
+
+#mesas-admin-app .mesas-editor-panel--inspector .pos-mini-btn:hover {
+    border-color: var(--brand, #2F6F73);
+    background: #f0fdfa;
+    color: var(--brand-dark, #1F2D33);
+}
+
+.mesas-shape-quick {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .35rem;
+}
+
+#mesas-admin-app .mesas-editor-panel--inspector .mesas-shape-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .2rem;
+    min-width: 0;
+    min-height: 48px;
+    padding: .42rem .22rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #fff;
+    color: #334155;
+    font-size: .72rem;
+    font-weight: 600;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    cursor: pointer;
+}
+
+.mesas-shape-pill .mesas-shape-icon {
+    font-size: .85rem;
+    line-height: 1;
+}
+
+#mesas-admin-app .mesas-editor-panel--inspector .mesas-shape-pill:hover {
+    border-color: var(--brand, #2F6F73);
+    background: #f8fafc;
+}
+
+#mesas-admin-app .mesas-editor-panel--inspector .mesas-shape-pill.active {
+    background: #ecfdf5;
+    border-color: var(--brand, #2F6F73);
+    color: var(--brand, #2F6F73);
+    box-shadow: inset 0 0 0 1px var(--brand, #2F6F73);
+}
+
+.mesas-inspector-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: .45rem;
+}
+
+#mesas-admin-app .mesas-editor-panel--inspector .pos-table-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    width: 100%;
+    min-height: 36px;
+    padding: .42rem .75rem;
+    border-radius: 8px;
+    font-size: .8rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.mesas-inspector-divider {
+    border: none;
+    border-top: 1px solid #e2e8f0;
+    margin: .15rem 0;
+}
+
+.mesas-editor-panel--inspector .mesas-field {
+    min-width: 0;
+    font-size: .78rem;
+}
+
+.mesas-editor-panel--inspector .mesas-field input,
+.mesas-editor-panel--inspector .mesas-field select {
+    width: 100%;
+    min-width: 0;
+    padding: .4rem .55rem;
+    font-size: .82rem;
+}
+
+.mesas-shape-picker {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .55rem;
+}
+
+.mesas-shape-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .4rem;
+    padding: .65rem .5rem;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    cursor: pointer;
+    color: #334155;
+    transition: border-color .12s, background .12s;
+}
+
+.mesas-shape-card:hover {
+    border-color: #99f6e4;
+    background: #f8fafc;
+}
+
+.mesas-shape-card.is-selected {
+    border-color: var(--brand, #006b6b);
+    background: #f0fdfa;
+    color: var(--brand, #006b6b);
+}
+
+.mesas-shape-card strong {
+    font-size: .78rem;
+}
+
+.mesas-shape-thumb {
+    display: block;
+    background: #ccfbf1;
+    border: 2px solid #0f766e;
+}
+
+.mesas-shape-thumb.is-cuadrada {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+}
+
+.mesas-shape-thumb.is-redonda {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+}
+
+.mesas-shape-thumb.is-rectangular {
+    width: 46px;
+    height: 26px;
+    border-radius: 7px;
+}
+
+.mesas-live-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 118px;
+    padding: .75rem;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+}
+
+.mesas-live-preview .mesas-node {
+    position: relative;
+    cursor: default;
+}
+
+.mesas-tray-item {
+    cursor: grab;
+}
+
+.mesas-tray-item:active {
+    cursor: grabbing;
+}
+
+.mesas-toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 1500;
+    max-width: min(420px, calc(100vw - 32px));
+    padding: .75rem 1.05rem;
+    border-radius: 12px;
+    background: #0f172a;
+    color: #fff;
+    font-size: .86rem;
+    font-weight: 600;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, .28);
+}
+
+.mesas-toast.is-ok {
+    background: #065f46;
+}
+
+.mesas-toast.is-error {
+    background: #991b1b;
+}
+
+.mesas-toast.is-info {
+    background: #1e40af;
+}
+
+.mesas-node-code {
+    font-weight: 700;
+    font-size: clamp(.72rem, 1.15vw, .95rem);
+    line-height: 1.1;
+}
+
+.mesas-node-name {
+    font-size: clamp(.62rem, .85vw, .76rem);
+    opacity: .9;
+    line-height: 1.15;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mesas-node-meta {
+    font-size: clamp(.58rem, .75vw, .7rem);
+    font-weight: 600;
+    margin-top: .12rem;
+}
+
+.mesas-inspector-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+}
+
+.mesas-field {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    font-size: .82rem;
+    font-weight: 500;
+    color: #334155;
+}
+
+.mesas-field input,
+.mesas-field select,
+.mesas-field textarea {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: .45rem .6rem;
+    font: inherit;
+    color: #0f172a;
+    background: #fff;
+}
+
+.mesas-policies-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: .65rem;
+}
+
+.mesas-policy-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: .75rem;
+}
+
+.mesas-policy-box strong {
+    display: block;
+    font-size: .84rem;
+    color: #0f172a;
+    margin-bottom: .2rem;
+}
+
+.mesas-policy-box p {
+    margin: 0;
+    font-size: .79rem;
+    color: #475569;
+}
+
+.mesas-batch-preview {
+    background: #f8fafc;
+    border: 1px dashed #94a3b8;
+    border-radius: 10px;
+    padding: .65rem .75rem;
+    font-size: .82rem;
+    color: #334155;
+}
+
+.mesas-batch-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    margin-top: .35rem;
+}
+
+.mesas-batch-chips span {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: .15rem .45rem;
+    font-weight: 600;
+    font-size: .76rem;
+}
+
+.mesas-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .52);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 1200;
+}
+
+.mesas-modal-backdrop[hidden] {
+    display: none;
+}
+
+.mesas-modal {
+    background: #fff;
+    border-radius: 16px;
+    width: min(560px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 1.2rem 1.35rem;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+    display: flex;
+    flex-direction: column;
+    gap: .85rem;
+}
+
+.mesas-modal.wide {
+    width: min(760px, 100%);
+}
+
+.mesas-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.mesas-modal-head h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.mesas-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .55rem;
+    margin-top: .35rem;
+}
+
+.mesas-alert {
+    padding: .65rem .85rem;
+    border-radius: 10px;
+    font-size: .85rem;
+    font-weight: 500;
+}
+
+.mesas-alert.error {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+}
+
+.mesas-alert.ok {
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+}
+
+.mesas-alert.info {
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+}
+
+/* ── Integración POS: Barra de cuenta activa, overlay de mesas y panel de enviados ── */
+
+.pos-mesas-btn {
+    margin-left: .35rem;
+}
+
+.pos-table-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    background: #f0fdfa;
+    border: 1px solid #5eead4;
+    border-radius: 12px;
+    padding: .55rem .85rem;
+    margin-bottom: .55rem;
+}
+
+.pos-table-banner.is-paid {
+    background: #eff6ff;
+    border-color: #93c5fd;
+}
+
+.pos-table-banner[hidden] {
+    display: none;
+}
+
+.pos-table-banner-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .55rem;
+    font-size: .88rem;
+}
+
+.pos-table-banner-info strong {
+    color: #0f172a;
+    font-size: .95rem;
+}
+
+.pos-table-banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+
+.pos-table-btn {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #0f172a;
+    border-radius: 8px;
+    padding: .38rem .7rem;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pos-table-btn:hover {
+    background: #f8fafc;
+}
+
+.pos-table-btn.primary {
+    background: var(--brand, #006b6b);
+    border-color: var(--brand, #006b6b);
+    color: #fff;
+}
+
+.pos-table-btn.warn {
+    background: #fffbeb;
+    border-color: #f59e0b;
+    color: #92400e;
+}
+
+.pos-table-btn.danger {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+.pos-mesas-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .56);
+    z-index: 1150;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: .75rem;
+}
+
+.pos-mesas-overlay[hidden] {
+    display: none;
+}
+
+.pos-mesas-sheet {
+    background: #fff;
+    border-radius: 16px;
+    width: min(1180px, 100%);
+    height: min(90vh, 860px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, .32);
+}
+
+.pos-mesas-sheet-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    padding: .9rem 1.15rem;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.pos-mesas-sheet-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: .85rem;
+}
+
+.pos-mesas-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: .75rem;
+}
+
+.pos-mesa-card {
+    border: 2px solid #a7f3d0;
+    background: #ecfdf5;
+    border-radius: 14px;
+    padding: .85rem;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+    transition: transform .1s, box-shadow .12s;
+}
+
+.pos-mesa-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, .1);
+}
+
+.pos-mesa-card.is-occupied {
+    background: #fffbeb;
+    border-color: #f59e0b;
+}
+
+.pos-mesa-card.is-paid-pending {
+    background: #eff6ff;
+    border-color: #3b82f6;
+}
+
+.pos-mesa-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+}
+
+.pos-mesa-card-code {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.pos-sent-section {
+    border-top: 1px dashed #cbd5e1;
+    margin-top: .5rem;
+    padding: .55rem .75rem;
+    background: #f8fafc;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: .45rem;
+    max-height: 230px;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.pos-sent-section.has-no-pending {
+    flex: 1 1 auto;
+    max-height: 310px;
+}
+
+.pos-sent-section[hidden] {
+    display: none;
+}
+
+.pos-sent-continue-hint {
+    margin: 0;
+    padding: .42rem .55rem;
+    border-radius: 8px;
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    color: #115e59;
+    font-size: .76rem;
+    line-height: 1.35;
+}
+
+.pos-payment-recorded-card {
+    padding: .5rem .65rem;
+    border-radius: 9px;
+    background: #eff6ff;
+    border: 1px solid #93c5fd;
+    color: #1e3a8a;
+    font-size: .78rem;
+    line-height: 1.35;
+}
+
+.pos-payment-recorded-card strong {
+    display: block;
+    font-size: .81rem;
+    margin-bottom: .15rem;
+}
+
+.pos-sent-send-group {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    padding: .45rem .6rem;
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+}
+
+.pos-sent-send-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    font-size: .78rem;
+    color: #475569;
+}
+
+.pos-sent-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    font-size: .8rem;
+    padding: .2rem 0;
+    border-top: 1px solid #f1f5f9;
+}
+
+.pos-sent-item-row.is-cancelled {
+    opacity: .55;
+    text-decoration: line-through;
+}
+
+.pos-sent-item-actions {
+    display: flex;
+    gap: .25rem;
+    flex-shrink: 0;
+}
+
+.pos-mini-btn {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #334155;
+    border-radius: 6px;
+    padding: .12rem .38rem;
+    font-size: .71rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pos-mini-btn.danger {
+    color: #b91c1c;
+    border-color: #fecaca;
+    background: #fef2f2;
+}
+
+.pos-mesa-send-btn {
+    width: 100%;
+    padding: .75rem 1rem;
+    border-radius: 12px;
+    border: 2px solid #0f766e;
+    background: #f0fdfa;
+    color: #0f766e;
+    font-weight: 700;
+    font-size: .92rem;
+    cursor: pointer;
+    margin-bottom: .45rem;
+}
+
+.pos-mesa-send-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+/* Imprimir (cuenta no pagada) junto a Pagar Venta. */
+.pos-pay-row {
+    display: flex;
+    gap: 6px;
+    align-items: flex-end;
+}
+
+.pos-pay-row > .pos-pay-wrap {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+}
+
+.pos-print-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid #94a3b8;
+    border-radius: 10px;
+    background: #fff;
+    color: #334155;
+    font: inherit;
+    font-size: .88rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.pos-print-btn[hidden] {
+    display: none;
+}
+
+@media (max-height: 780px) {
+    .pos-print-btn {
+        min-height: 42px;
+    }
+}
+
+.pos-print-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+/* Enviar y dejar abierta comparten fila para no restar espacio al detalle del pedido. */
+.pos-mesa-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.pos-mesa-actions:not(:has(> button:not([hidden]))) {
+    display: none;
+}
+
+#order-panel .pos-mesa-actions > .pos-mesa-send-btn {
+    flex: 1.25 1 0;
+    min-width: 0;
+    padding-inline: 6px;
+    line-height: 1.15;
+    font-size: .8rem;
+}
+
+#order-panel .pos-mesa-actions > .pos-mesa-hold-btn {
+    flex-grow: 1;
+}
+
+.pos-mesa-send-btn.pos-mesa-hold-btn {
+    border-color: #94a3b8;
+    background: #fff;
+    color: #334155;
+}
+
+/* ── Selector de modalidad inicial, indicador permanente en orden y bloqueo del catálogo ── */
+
+.pos-order-mode-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .55rem;
+    padding: .5rem .75rem;
+    margin: 0 0 .55rem;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+}
+
+.pos-order-mode-bar[hidden] {
+    display: none;
+}
+
+.pos-order-mode-bar.is-mesa {
+    background: #f0fdfa;
+    border-color: #5eead4;
+}
+
+.pos-order-mode-bar.is-llevar {
+    background: #f0f7f7;
+    border-color: #b7d7d8;
+}
+
+.pos-order-mode-bar.is-unset {
+    background: #fffbeb;
+    border-color: #fcd34d;
+}
+
+.pos-order-mode-info {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    min-width: 0;
+}
+
+.pos-order-mode-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    background: rgba(15, 118, 110, .12);
+    color: var(--brand, #2f6f73);
+}
+
+.pos-order-mode-bar.is-unset .pos-order-mode-icon {
+    background: rgba(217, 119, 6, .14);
+    color: #b45309;
+}
+
+.pos-order-mode-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.pos-order-mode-text small {
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #5b6b73;
+    line-height: 1.2;
+}
+
+.pos-order-mode-text strong {
+    font-size: .86rem;
+    color: #0f172a;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pos-mode-lock-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .75rem 1rem;
+    margin-bottom: .75rem;
+    border-radius: 12px;
+    background: #fffbeb;
+    border: 1px solid #f59e0b;
+    color: #78350f;
+}
+
+.pos-mode-lock-banner[hidden] {
+    display: none;
+}
+
+.pos-mode-lock-copy {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    font-size: .84rem;
+}
+
+.pos-mode-lock-copy strong {
+    font-size: .92rem;
+    color: #0f172a;
+}
+
+.pos-catalog-panel.is-mode-locked .pos-search-row,
+.pos-catalog-panel.is-mode-locked .pos-catalog-summary,
+.pos-catalog-panel.is-mode-locked .pos-products,
+.pos-category-panel.is-mode-locked .pos-categories {
+    opacity: .45;
+    filter: grayscale(.25);
+    transition: opacity .15s;
+}
+
+.pos-modality-picker {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .7rem;
+}
+
+.pos-modality-card {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .7rem;
+    padding: .8rem .95rem;
+    border-radius: 13px;
+    border: 2px solid #d5e2e4;
+    background: #fff;
+    color: #0f172a;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, box-shadow .15s;
+}
+
+.pos-modality-card:hover {
+    border-color: var(--brand, #2f6f73);
+    background: #f5fbfa;
+}
+
+.pos-modality-card.is-selected {
+    border-color: var(--brand, #2f6f73);
+    background: #edf7f6;
+    box-shadow: 0 0 0 3px rgba(47, 111, 115, .14);
+}
+
+.pos-modality-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    background: #e8f3f2;
+    color: var(--brand, #2f6f73);
+}
+
+.pos-modality-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.pos-modality-copy strong {
+    font-size: .95rem;
+    color: #0f172a;
+}
+
+.pos-modality-copy small {
+    font-size: .78rem;
+    color: #5b6b73;
+    line-height: 1.3;
+}
+
+.pos-modality-check {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    background: var(--brand, #2f6f73);
+    color: #fff;
+    font-size: .8rem;
+    font-weight: 800;
+    opacity: 0;
+    transition: opacity .15s;
+}
+
+.pos-modality-card.is-selected .pos-modality-check {
+    opacity: 1;
+}
+
+button.mesas-node:hover .mesas-node-surface {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, .16);
+}
+
+.pos-mesa-card.is-current-mesa,
+.mesas-node.is-current-mesa .mesas-node-surface {
+    box-shadow: 0 0 0 3px rgba(47, 111, 115, .38);
+    border-color: var(--brand, #2f6f73) !important;
+}
+
+@media (max-width: 1320px) {
+    .mesas-editor-grid {
+        grid-template-columns: clamp(285px, 32%, 330px) minmax(0, 1fr);
+    }
+
+    .mesas-editor-panel--inspector {
+        grid-column: 1 / -1;
+    }
+
+    .mesas-inspector-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1024px) {
+    .mesas-editor-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .mesas-editor-panel--inspector {
+        grid-column: auto;
+    }
+
+    .mesas-tray-list {
+        max-height: 300px;
+    }
+
+    .mesas-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 720px) {
+    #mesas-admin-app .mesas-editor-panel--tray .pos-mini-btn,
+    #mesas-admin-app .mesas-editor-panel--inspector .pos-mini-btn {
+        min-height: 34px !important;
+        white-space: nowrap;
+    }
+
+    #mesas-admin-app .mesas-editor-panel--inspector .mesas-shape-pill {
+        min-height: 48px !important;
+        white-space: nowrap;
+    }
+
+    #mesas-admin-app .mesas-editor-panel--inspector .pos-table-btn {
+        min-height: 38px !important;
+        white-space: nowrap;
+    }
+}
+
+@media (max-height: 760px) {
+    .pos-table-banner {
+        flex-wrap: nowrap;
+        padding: .35rem .6rem;
+        margin-bottom: .35rem;
+        gap: .45rem;
+    }
+
+    .pos-table-banner-info {
+        flex-wrap: nowrap;
+        min-width: 0;
+        gap: .4rem;
+        font-size: .8rem;
+        white-space: nowrap;
+    }
+
+    .pos-table-banner-actions {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        gap: .3rem;
+        min-width: 0;
+    }
+
+    .pos-table-banner-actions::-webkit-scrollbar {
+        display: none;
+    }
+
+    .pos-table-banner .pos-table-btn {
+        padding: .28rem .55rem;
+        font-size: .75rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .pos-order-mode-bar {
+        padding: .32rem .55rem;
+        margin-bottom: .35rem;
+        gap: .45rem;
+    }
+
+    .pos-order-mode-icon {
+        width: 26px;
+        height: 26px;
+    }
+
+    .pos-order-mode-text small {
+        font-size: .64rem;
+    }
+
+    .pos-order-mode-text strong {
+        font-size: .8rem;
+    }
+
+    .pos-sent-section {
+        max-height: 120px;
+        padding: .4rem .55rem;
+    }
+
+    .pos-sent-section.has-no-pending {
+        max-height: 200px;
+    }
+
+    .pos-mesa-send-btn {
+        padding: .45rem .75rem;
+        font-size: .82rem;
+        margin-bottom: .2rem;
+        border-radius: 10px;
+    }
+
+    .pos-mesas-sheet {
+        height: calc(100dvh - 16px);
+    }
+
+    .pos-mesas-sheet-head {
+        padding: .6rem .9rem;
+    }
+
+    .pos-mesas-sheet-body {
+        padding: .7rem .9rem;
+        gap: .6rem;
+    }
+
+    .pos-modality-card {
+        padding: .55rem .75rem;
+    }
+}
+
+@media (pointer: coarse) {
+    .pos-table-banner .pos-table-btn,
+    .pos-order-mode-bar .pos-table-btn,
+    .pos-mesas-sheet-head .pos-table-btn {
+        min-height: 38px;
+    }
+}
+
+@media (max-width: 640px) {
+    .pos-mesas-sheet {
+        height: 96vh;
+        border-radius: 12px;
+    }
+
+    .pos-mesas-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .mesas-inspector-grid,
+    .pos-modality-picker {
+        grid-template-columns: 1fr;
+    }
+}

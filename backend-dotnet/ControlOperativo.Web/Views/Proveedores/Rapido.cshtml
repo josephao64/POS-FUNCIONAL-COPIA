@@ -1,0 +1,10 @@
+@model ControlOperativo.Web.Models.ProveedorRapidoViewModel
+@{ ViewData["Title"] = "Proveedor rápido"; }
+<section class="purchase-form-page cg-quick-vendor-page admin-module admin-module-form">
+    <a class="back-link" asp-controller="Compras" asp-action="Nueva" asp-route-sucursalId="@Model.SucursalId">← Volver a la compra</a>
+    <header class="purchase-heading admin-module-heading"><div><span class="eyebrow">COMPRAS · ALTA RÁPIDA</span><h1>Registrar proveedor rápido</h1><p>Guarda el nombre ahora y completa NIT, contacto y teléfono después desde el directorio.</p></div></header>
+    <form asp-controller="Proveedores" asp-action="Rapido" method="post" class="purchase-form cg-quick-vendor-form">
+        <div asp-validation-summary="All" class="error-banner"></div>
+        <partial name="~/Views/Proveedores/_RapidoForm.cshtml" model="Model" />
+    </form>
+</section>

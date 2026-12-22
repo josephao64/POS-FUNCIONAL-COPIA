@@ -1,0 +1,48 @@
+/* Bitácora: filtros compactos arriba, la tabla ocupa el resto. */
+.bitacora-header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:12px}
+.bitacora-header h1{font-size:clamp(24px,3.4vw,34px);margin:0;font-weight:800}
+.bitacora-sub{margin:2px 0 0;font-size:12.5px;color:var(--ink-muted)}
+.bitacora-card{display:flex;flex-direction:column;gap:12px}
+
+/* 1. Periodo */
+.bitacora-periodo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.bitacora-chips{display:flex;gap:6px;flex-wrap:wrap}
+.bitacora-chips .fx-btn{min-height:36px;padding:7px 14px;white-space:nowrap}
+.bitacora-rango{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bitacora-rango label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink-muted)}
+
+/* 2. Filtros y 3. búsqueda */
+.bitacora-filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.bitacora-filtros label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--ink-muted);min-width:0}
+.bitacora .bitacora-filtros select,.bitacora .bitacora-rango input,.bitacora .bitacora-busqueda input{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--line-strong);background:#fff;color:var(--ink);border-radius:8px;padding:7px 9px;min-height:38px;font:inherit;font-size:14px;font-weight:400}
+.bitacora .bitacora-rango input{width:auto}
+.bitacora-busqueda{display:flex;gap:10px;align-items:center}
+.bitacora-busqueda input{flex:1}
+.bitacora-busqueda .fx-btn{min-height:38px;white-space:nowrap}
+
+/* Contador y tabla */
+.bitacora-resumen{display:flex;align-items:baseline;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.bitacora-resumen strong{font-size:15px}.bitacora-resumen span{font-size:13px;color:var(--ink-muted)}
+.bitacora-error{margin:0;color:#9a3b26}
+.bitacora-tabla td{font-size:14px}.bitacora-tabla td:first-child{white-space:nowrap}
+.bitacora-desc{min-width:240px}
+.bitacora-vacio{text-align:center;color:var(--ink-muted);padding:28px 10px!important}
+.bitacora-fila{cursor:pointer}.bitacora-fila:hover,.bitacora-fila:focus-visible{background:var(--brand-soft);outline:none}
+.usuarios-badge.warn{background:#fdf1d8;color:#8a5a00}
+.bitacora-paginas{display:flex;align-items:center;justify-content:center;gap:12px}
+
+/* Detalle */
+.bitacora-valores h3{font-size:16px;margin:16px 0 6px}
+.bitacora-valores dl{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:4px 12px;margin:0}
+.bitacora-valores dt{font-weight:700;color:var(--ink-muted)}.bitacora-valores dd{margin:0;overflow-wrap:anywhere}
+
+@media(max-width:1000px){.bitacora-filtros{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+  .bitacora-header{align-items:center}
+  .bitacora-chips{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px;scrollbar-width:thin}
+  .bitacora-rango{width:100%}.bitacora-rango label{flex:1}.bitacora .bitacora-rango input{flex:1}
+  .bitacora-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bitacora-busqueda{flex-direction:column;align-items:stretch}
+  .bitacora-desc{min-width:0}
+}
+@media(max-width:420px){.bitacora-filtros{grid-template-columns:1fr}}

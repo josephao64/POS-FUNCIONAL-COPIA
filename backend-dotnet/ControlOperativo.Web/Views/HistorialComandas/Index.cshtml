@@ -1,0 +1,90 @@
+@model HistorialComandasModel
+@{
+    ViewData["Title"] = "Historial de comandas";
+    string Fecha(DateTime? value) => value.HasValue ? value.Value.HoraGuatemala().ToString("dd/MM/yyyy HH:mm:ss") : "No registrado";
+    string Duracion(long? segundos) => segundos.HasValue ? $"{segundos.Value / 60} min {segundos.Value % 60} s" : "No registrado";
+    string Enlace(int pagina, string? id = null) => Url.Action("Index", "HistorialComandas", new {
+        Model.Numero, Model.SucursalId, Model.Mesa, Model.Desde, Model.Hasta, Model.Estado, Model.Usuario, Model.Area, pagina, id
+    }) ?? "";
+}
+<section class="hp-page report-page admin-module">
+    <header class="hp-head admin-module-heading">
+        <div><p class="hp-eyebrow">ADMINISTRACIÓN · COMANDAS</p><h1>Historial de comandas</h1>
+        <p>Consulta de solo lectura de los eventos registrados por orden y estación. Horas de Guatemala.</p></div>
+    </header>
+    @if (TempData["Success"] is string success) { <p role="status">@success</p> }
+    @if (TempData["Error"] is string error) { <p role="alert">@error</p> }
+    <form method="get" class="admin-module-filter hp-filters">
+        <label>Orden<input name="numero" value="@Model.Numero" placeholder="Número de orden" inputmode="numeric" /></label>
+        @if (Model.PuedeElegirSucursal) {
+            <label>Sucursal<select name="sucursalId"><option value="">Todas</option>
+            @foreach (var s in Model.Sucursales) { <option value="@s.Id" selected="@(Model.SucursalId == s.Id)">@s.Nombre</option> }
+            </select></label>
+        }
+        <label>Mesa<input name="mesa" value="@Model.Mesa" placeholder="Código de mesa" /></label>
+        <label>Estación<select name="area"><option value="">Todas</option>
+        @foreach (var a in Model.Areas) { <option value="@a.Id" selected="@(Model.Area == a.Id)">@a.Nombre</option> }
+        </select></label>
+        <label>Desde<input type="date" name="desde" value="@Model.Desde" /></label>
+        <label>Hasta<input type="date" name="hasta" value="@Model.Hasta" /></label>
+        <label>Estado<select name="estado"><option value="">Todos</option>
+        @foreach (var estado in HistorialComandasModel.Estados) { <option value="@estado" selected="@(Model.Estado == estado)">@estado</option> }
+        </select></label>
+        <label>Usuario responsable<input name="usuario" value="@Model.Usuario" placeholder="Usuario" /></label>
+        <button class="hp-button hp-primary" type="submit">Consultar</button>
+        <a class="hp-button" href="/historial-comandas">Limpiar</a>
+    </form>
+    @if (Model.PuedeConfigurar) {
+        <details class="report-summary">
+            <summary>Configurar historial de la sucursal</summary>
+            <form method="post" asp-controller="HistorialComandasConfiguracion" asp-action="EditarConfiguracion" class="admin-module-filter hp-filters">
+                <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                <label>Periodo<select name="periodo">
+                    <option value="Dia" selected="@(Model.Config.Periodo == "Dia")">Día actual</option>
+                    <option value="Horas" selected="@(Model.Config.Periodo == "Horas")">Últimas horas</option>
+                </select></label>
+                <label>Horas (12, 24, 48 o personalizadas)<input name="horas" type="number" min="1" max="8760" value="@Model.Config.Horas" required list="horas-historial" /></label>
+                <datalist id="horas-historial"><option value="12"></option><option value="24"></option><option value="48"></option></datalist>
+                <label>Conservación mínima en días<input name="conservacionDias" type="number" min="1" max="36500" value="@Model.Config.ConservacionDias" placeholder="Indefinida" /></label>
+                <button type="submit" class="hp-button hp-primary">Guardar configuración</button>
+            </form>
+            <p><small>La conservación es independiente del periodo visible. Sin límite definido, se conserva indefinidamente. No se eliminan registros automáticamente.</small></p>
+        </details>
+    } else if (Model.PuedeElegirSucursal) {
+        <p><small>Selecciona una sucursal y consulta para configurar su historial.</small></p>
+    }
+    <p><small>Sin fechas explícitas se aplica el periodo configurado de la sucursal. Para todas las sucursales se muestra el día actual.</small></p>
+    @if (Model.Seleccionada is { } selected) {
+        <section class="report-summary">
+            <h2>Eventos de la comanda · Orden #@selected.Numero</h2>
+            <p>@selected.Sucursal · @(selected.Modalidad == "Mesa" ? "Mesa " + selected.Mesa : selected.Modalidad) · @selected.Estacion · @selected.Estado</p>
+            <p>Productos: @(string.IsNullOrEmpty(selected.Productos) ? "—" : selected.Productos)</p>
+            <small>Identificador: @selected.Id</small>
+            <div class="hp-table-wrap"><table class="admin-module-table hp-table">
+                <thead><tr><th>Evento</th><th>Fecha y hora</th><th>Usuario</th></tr></thead>
+                <tbody>@foreach (var e in Model.Eventos) {
+                    <tr><td>@e.Tipo</td><td>@Fecha(e.Fecha)</td><td>@e.Usuario</td></tr>
+                }</tbody>
+            </table></div>
+            <a class="hp-button" href="@Enlace(Model.Pagina)">Cerrar detalle</a>
+        </section>
+    }
+    <div class="hp-table-wrap"><table class="admin-module-table hp-table">
+        <thead><tr><th>Orden</th><th>Sucursal</th><th>Mesa / modalidad</th><th>Estación</th><th>Productos</th><th>Enviada a estación</th><th>Recepción</th><th>Marcada como lista</th><th>Duración</th><th>Entregada</th><th>Estado</th><th>Responsable</th><th>Detalle</th></tr></thead>
+        <tbody>
+        @foreach (var c in Model.Comandas) {
+            <tr><td>#@c.Numero</td><td>@c.Sucursal</td><td>@(c.Modalidad == "Mesa" ? "Mesa " + c.Mesa : c.Modalidad)</td>
+                <td>@c.Estacion</td><td>@c.Productos</td><td>@Fecha(c.Enviada)</td><td>@(c.Recibida.HasValue ? Fecha(c.Recibida) : "Sin confirmar")</td>
+                <td>@Fecha(c.Lista)</td><td>@Duracion(c.DuracionSegundos)</td><td>@Fecha(c.Entregada)</td><td>@c.Estado</td><td>@(string.IsNullOrEmpty(c.Responsable) ? "—" : c.Responsable)</td>
+                <td><a href="@Enlace(Model.Pagina, c.Id)">Ver eventos</a></td></tr>
+        }
+        @if (Model.Comandas.Count == 0) { <tr><td colspan="13" class="hp-empty">No hay comandas para estos filtros.</td></tr> }
+        </tbody>
+    </table></div>
+    <nav aria-label="Paginación" class="report-actions">
+        @if (Model.Pagina > 1) { <a class="hp-button" href="@Enlace(Model.Pagina - 1)">Anterior</a> }
+        <span>Página @Model.Pagina</span>
+        @if (Model.HayMas) { <a class="hp-button" href="@Enlace(Model.Pagina + 1)">Siguiente</a> }
+    </nav>
+    <p><small>Sin confirmar indica que la pantalla de cocina no registró recepción. Las comandas históricas pueden carecer de eventos anteriores a esta función.</small></p>
+</section>

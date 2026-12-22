@@ -1,0 +1,143 @@
+@model ControlOperativo.Web.Models.CierresCajaViewModel
+@using System.Globalization
+@using ControlOperativo.Domain.Entities
+@{
+    ViewData["Title"] = "Cuadres de caja";
+    var cultura = CultureInfo.GetCultureInfo("es-GT");
+    var faltantes = Model.Cierres.Where(c => c.DiferenciaCaja <= -0.005m).ToArray();
+    var sobrantes = Model.Cierres.Where(c => c.DiferenciaCaja >= 0.005m).ToArray();
+    string Monto(decimal importe) => $"Q {importe.ToString("N2", cultura)}";
+    string Diferencia(decimal importe) => $"Q {importe.ToString("+#,##0.00;−#,##0.00;0.00", cultura)}";
+    string ReviewState(ControlOperativo.Application.Abstractions.CierreCajaItem x) => x.Estado == "Corrección" ? "En corrección" : x.DiferenciaCaja is null ? "Por revisar" : Math.Abs(x.DiferenciaCaja.Value) < .005m ? "Cuadrado" : x.DiferenciaCaja < 0 ? "Faltante" : "Sobrante";
+    string StatusClass(string state) => state switch { "Cuadrado" => "closure-status-ok", "En corrección" => "closure-status-correction", "Faltante" => "closure-status-short", "Sobrante" => "closure-status-over", _ => "closure-status-review" };
+}
+<section class="branch-page closures-supervision admin-module">
+    <header class="branch-heading closure-heading admin-module-heading">
+        <div class="closure-heading-copy"><h1>Cuadres de caja</h1><p>Revisa arqueos y liquidaciones por turno.</p></div>
+        <nav class="closure-heading-actions" aria-label="Acciones de caja">
+            <a href="/caja/turnos" class="secondary-button" data-closure-modal-open data-modal-title="Turnos abiertos">Turnos abiertos</a>
+            <a href="/reportes/liquidaciones?desde=@Model.Desde?.ToString("yyyy-MM-dd")&hasta=@Model.Hasta?.ToString("yyyy-MM-dd")&sucursalId=@Model.SucursalId" class="primary-link" data-closure-modal-open data-modal-title="Reporte de liquidaciones">Reporte de liquidaciones</a>
+        </nav>
+    </header>
+    <form method="get" action="/caja/cierres" class="admin-module-filter branch-filter closure-filters @(Model.EsSuperadmin ? "closure-filters-super" : "closure-filters-admin")">
+        @if(Model.EsSuperadmin){<div class="closure-filter-field"><label for="closure-branch">Sucursal</label><select id="closure-branch" name="sucursalId"><option value="all" selected="@(Model.SucursalId=="all")">Todas</option>@foreach(var b in Model.Sucursales){<option value="@b.Id" selected="@(Model.SucursalId==b.Id)">@b.Nombre</option>}</select></div>}
+        <div class="closure-date-range" role="group" aria-label="Rango de fechas">
+            <div class="closure-filter-field"><label for="closure-from">Desde</label><input id="closure-from" type="date" name="desde" value="@Model.Desde?.ToString("yyyy-MM-dd")" max="@Model.Hoy.ToString("yyyy-MM-dd")" /></div>
+            <div class="closure-filter-field"><label for="closure-to">Hasta</label><input id="closure-to" type="date" name="hasta" value="@Model.Hasta?.ToString("yyyy-MM-dd")" min="@Model.Desde?.ToString("yyyy-MM-dd")" max="@Model.Hoy.ToString("yyyy-MM-dd")" /></div>
+        </div>
+        <div class="closure-filter-field"><label for="closure-state">Estado del cuadre</label><select id="closure-state" name="estadoCuadre"><option value="todos" selected="@(Model.EstadoCuadre=="todos")">Todos</option><option value="revisar" selected="@(Model.EstadoCuadre=="revisar")">Por revisar</option><option value="diferencia" selected="@(Model.EstadoCuadre=="diferencia")">Con diferencia</option><option value="correccion" selected="@(Model.EstadoCuadre=="correccion")">En corrección</option></select></div>
+        <div class="closure-filter-field"><label for="closure-cashier">Cajero</label><select id="closure-cashier" name="cajero"><option value="">Todos</option>@foreach(var name in Model.Cajeros){<option value="@name" selected="@(Model.Cajero==name)">@name</option>}</select></div>
+        <button class="filter-button" type="submit">Aplicar filtros</button>
+    </form>
+    <div asp-validation-summary="ModelOnly" class="error-banner"></div>
+    @if (Model.Cierres.Count > 0)
+    {
+        <dl class="closure-overview" aria-label="Resumen de los cuadres filtrados">
+            <div><dt>Cierres encontrados</dt><dd>@Model.Cierres.Count</dd></div>
+            <div><dt>Faltantes <span>(@faltantes.Length)</span></dt><dd class="closure-amount-short">@Monto(-faltantes.Sum(c => c.DiferenciaCaja ?? 0m))</dd></div>
+            <div><dt>Sobrantes <span>(@sobrantes.Length)</span></dt><dd class="closure-amount-over">@Monto(sobrantes.Sum(c => c.DiferenciaCaja ?? 0m))</dd></div>
+        </dl>
+        <p class="closure-difference-note" id="closure-difference-note">La diferencia de efectivo se calcula restando el efectivo esperado al efectivo contado.</p>
+    }
+    <div class="user-table-wrap" role="region" aria-label="Cuadres de caja" tabindex="0">
+        <table class="admin-module-table user-table closure-table">
+            <thead>
+                <tr>
+                    <th scope="col">Fecha del turno</th>
+                    <th scope="col">Sucursal · turno</th>
+                    <th scope="col">Cajero</th>
+                    <th scope="col" class="closure-amount">Ventas</th>
+                    <th scope="col" class="closure-amount">Efectivo a liquidar</th>
+                    <th scope="col" class="closure-amount" aria-describedby="@(Model.Cierres.Count > 0 ? "closure-difference-note" : null)">Diferencia de efectivo</th>
+                    <th scope="col">Cuadre</th>
+                    <th scope="col">Liquidación</th>
+                    <th scope="col" class="closure-actions-heading">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Cierres.Count == 0)
+                {
+                    <tr><td colspan="9" class="expense-empty">No hay cuadres para estos filtros.</td></tr>
+                }
+                @foreach (var cierre in Model.Cierres)
+                {
+                    var estado = ReviewState(cierre);
+                    var liquidacion = Model.LiquidacionPorCierre.GetValueOrDefault(cierre.Id);
+                    var estiloLiquidacion = liquidacion switch { "Liquidado" => "closure-status-ok", "Parcial" => "closure-status-correction", _ => "" };
+                    var horaCierre = cierre.CierreAt.HoraGuatemala();
+                    var textoCierre = horaCierre is DateTime hora
+                        ? hora.ToString(DateOnly.FromDateTime(hora) == cierre.Fecha ? "HH:mm" : "dd/MM/yyyy HH:mm", cultura)
+                        : null;
+                    var url = Url.Action("Cierre", new { id = cierre.Id })!;
+                    // El superadmin opera con una sucursal de trabajo explícita. Al abrir una fila
+                    // desde el listado global, cambiar el contexto a la sucursal de ese cierre.
+                    if (Model.EsSuperadmin) url += $"?{SucursalTrabajo.Selector}={Uri.EscapeDataString(cierre.SucursalId)}";
+                    <tr>
+                        <td class="closure-date-cell">
+                            <span class="closure-date-value">@cierre.Fecha.ToString("dd/MM/yyyy", cultura)</span>
+                            @if (textoCierre is not null) { <small>Cierre @textoCierre</small> }
+                        </td>
+                        <td class="closure-identity"><strong>@cierre.SucursalNombre</strong><small>@cierre.TurnoNombre</small></td>
+                        <td class="closure-identity">@cierre.Username</td>
+                        <td class="closure-amount money-cell">@Monto(cierre.EfectivoVentas + cierre.TarjetaVentas + cierre.PedidosYaVentas)</td>
+                        <td class="closure-amount money-cell">@(cierre.EfectivoLiquidar is decimal efectivo ? Monto(efectivo) : "—")</td>
+                        <td class="closure-amount money-cell">
+                            @if (cierre.DiferenciaCaja is decimal diferencia)
+                            {
+                                <span class="@(diferencia < 0 ? "closure-amount-short" : diferencia > 0 ? "closure-amount-over" : "")">@Diferencia(diferencia)</span>
+                            }
+                            else { <span aria-label="Sin arqueo">—</span> }
+                        </td>
+                        <td><span class="closure-status @StatusClass(estado)">@estado</span></td>
+                        <td>
+                            @if (liquidacion is not null) { <span class="closure-status @estiloLiquidacion">@liquidacion</span> }
+                            else { <span>—</span> }
+                        </td>
+                        <td>
+                            <div class="closure-row-actions">
+                                <a class="secondary-button" href="@url" data-closure-modal-open data-modal-title="Detalle del cierre">Ver detalle</a>
+                                @if (liquidacion is "Pendiente" or "Parcial")
+                                {
+                                    <a class="primary-link" href="@(url + "#liquidacion")" data-closure-modal-open data-modal-title="Liquidar cierre">Liquidar</a>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+<div class="closure-modal-notice success-banner" data-closure-modal-notice role="status" hidden></div>
+<dialog class="closure-action-dialog" data-closure-action-dialog aria-labelledby="closure-action-title" data-liquidation-report-modal="false">
+    <header><h2 id="closure-action-title">Detalle del cierre</h2><button type="button" data-closure-action-close aria-label="Cerrar modal">×</button></header>
+    <div class="closure-action-content is-initial-loading" data-closure-action-content>
+        <p class="closure-action-loading" data-closure-action-loading role="status" aria-live="polite"><span class="closure-action-loading-indicator" aria-hidden="true"></span><span>Cargando contenido…</span></p>
+        <div class="closure-action-skeleton" data-closure-action-skeleton aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <iframe data-closure-action-frame data-frame-slot="a" name="closure-action-frame-a" title="Detalle del cierre" src="about:blank"></iframe>
+        <iframe data-closure-action-frame data-frame-slot="b" name="closure-action-frame-b" title="Vista previa" src="about:blank" hidden aria-hidden="true" tabindex="-1"></iframe>
+    </div>
+</dialog>
+<script src="~/closures-modal.js" asp-append-version="true" defer></script>
+<script>
+(() => {
+    const from = document.getElementById('closure-from');
+    const to = document.getElementById('closure-to');
+    if (!from || !to) return;
+    const today = from.max;
+    const syncRange = (changed) => {
+        from.max = to.value && to.value < today ? to.value : today;
+        to.min = from.value || '';
+        to.max = today;
+        if (from.value > today) from.value = today;
+        if (to.value > today) to.value = today;
+        if (from.value && to.value && from.value > to.value) {
+            if (changed === from) to.value = from.value;
+            else from.value = to.value;
+        }
+    };
+    from.addEventListener('input', () => syncRange(from));
+    to.addEventListener('input', () => syncRange(to));
+    syncRange();
+})();
+</script>

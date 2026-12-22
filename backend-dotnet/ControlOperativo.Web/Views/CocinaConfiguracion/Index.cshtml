@@ -1,0 +1,675 @@
+@model ControlOperativo.Web.Controllers.CocinaConfiguracionController.CocinaConfiguracionViewModel
+@using ControlOperativo.Application.Abstractions
+@using ControlOperativo.Domain.Entities
+@{
+    ViewData["Title"] = "Configuración de cocina, áreas e impresoras";
+    var cfg = Model.Config;
+    var isSuperadmin = User.IsInRole("superadmin");
+    var hasKnownPrinter = Model.ImpresorasDisponibles.Any(p => string.Equals(p, cfg.ImpresoraCocina, StringComparison.OrdinalIgnoreCase));
+
+    string FormatDestination(DestinoImpresoraResuelto d)
+    {
+        var label = d.Modo == "Navegador"
+            ? "Navegador"
+            : string.IsNullOrWhiteSpace(d.Impresora)
+                ? "Sin impresora"
+                : $"{d.Impresora} ({d.Modo})";
+        var source = d.Origen switch
+        {
+            "ProductoSucursal" => "Por producto",
+            "ProductoGlobal" => "Producto global",
+            "Area" => "Por área",
+            _ => "General"
+        };
+        return $"{label} · {source}";
+    }
+}
+<style>
+    .kc-grid { display: grid; gap: 20px; margin-bottom: 24px; }
+    .kc-card { background: #fff; border: 1px solid #dce6e9; border-radius: 14px; padding: 20px; box-shadow: 0 4px 18px rgba(23, 49, 66, .04); }
+    .kc-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+    .kc-card-head h2 { margin: 0 0 4px; font-size: 18px; color: #173142; }
+    .kc-card-head p { margin: 0; font-size: 13px; color: #5d747a; }
+    .kc-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .kc-form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .kc-field { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: #344956; }
+    .kc-field small { font-weight: 400; color: #6c7d87; font-size: 11px; }
+    .kc-field select, .kc-field input[type="text"], .kc-field input[type="number"] { height: 40px; padding: 0 11px; border: 1px solid #d4dfe3; border-radius: 9px; background: #fff; color: #173142; font: inherit; font-size: 13px; width: 100%; box-sizing: border-box; }
+    .kc-switch-card { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1px solid #d9ebe5; border-radius: 12px; background: #f3faf7; }
+    .kc-switch-card strong { display: block; font-size: 14px; color: #173142; }
+    .kc-switch-card span { font-size: 12px; color: #526c70; }
+    .kc-switch-controls { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .kc-switch-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #176b4a; cursor: pointer; }
+    .kc-switch-label input { width: 18px; height: 18px; accent-color: #267879; }
+    .kc-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid #edf1f2; }
+    .kc-actions-right { display: flex; gap: 10px; flex-wrap: wrap; }
+    .kc-printer-row { display: grid; gap: 8px; }
+    .kc-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .kc-toolbar input, .kc-toolbar select { height: 38px; padding: 0 11px; border: 1px solid #d4dfe3; border-radius: 9px; font: inherit; font-size: 13px; background: #fff; color: #173142; }
+    .kc-toolbar input[type="search"] { min-width: 230px; }
+    .kc-badge-on { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #e8f5ed; color: #1d6b44; font-size: 11px; font-weight: 700; }
+    .kc-badge-off { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #f2f4f6; color: #647783; font-size: 11px; font-weight: 700; }
+    .kc-badge-custom { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #e6f2fb; color: #145388; font-size: 11px; font-weight: 700; }
+    .kc-badge-area { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #fef4e3; color: #8c5206; font-size: 11px; font-weight: 700; }
+    .kc-areas-list { display: grid; gap: 14px; margin-top: 16px; }
+    .kc-area-item { border: 1px solid #dce6e9; border-radius: 12px; padding: 16px; background: #fafdfd; }
+    .kc-area-item.is-inactive { opacity: .72; background: #f6f7f8; }
+    .kc-area-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+    .kc-area-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .kc-area-title h3 { margin: 0; font-size: 15px; color: #173142; }
+    .kc-area-stats { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: #526c70; }
+    .kc-create-box { border: 1px dashed #9cc3c5; border-radius: 12px; padding: 16px; background: #f3faf9; }
+    .kc-create-box h3 { margin: 0 0 12px; font-size: 15px; color: #145b5d; }
+    .kc-inline-cell { display: grid; gap: 6px; min-width: 175px; }
+    .kc-inline-cell select, .kc-inline-cell input[type="text"] { height: 34px; padding: 0 9px; border: 1px solid #d4dfe3; border-radius: 7px; font: inherit; font-size: 12px; background: #fff; color: #173142; width: 100%; box-sizing: border-box; }
+    .kc-prod-check { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .kc-prod-check input { width: 16px; height: 16px; accent-color: #267879; }
+    .kc-row-status { display: block; font-size: 11px; margin-top: 4px; color: #1d6b44; font-weight: 600; }
+    .kc-row-status.is-error { color: #b42318; }
+    .kc-hierarchy-note { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 14px; border-radius: 10px; background: #f4f8fa; border: 1px solid #dde7eb; font-size: 12px; color: #36505b; margin-bottom: 14px; }
+    @@media (max-width: 860px) { .kc-form-grid, .kc-form-grid-3 { grid-template-columns: 1fr; } .kc-switch-card { flex-direction: column; align-items: flex-start; } .kc-toolbar input[type="search"] { width: 100%; min-width: 0; } }
+</style>
+
+<section class="branch-page admin-module">
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <span class="eyebrow">OPERACIÓN · COMANDAS, ÁREAS E IMPRESORAS</span>
+            <h1>Configuración de cocina, áreas e impresoras</h1>
+            <p>Configura el método de recepción de comandas por sucursal y área, además de las impresoras y el enrutamiento de productos.</p>
+        </div>
+        <div class="heading-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <a class="secondary-button" href="/usuarios?rol=cocina">Usuarios de cocina / áreas</a>
+            @if (isSuperadmin && Model.Sucursales.Count > 1)
+            {
+                <form method="get" class="branch-filter" style="margin:0;">
+                    <label for="kc-branch-select">Sucursal</label>
+                    <select id="kc-branch-select" name="sucursalId" asp-items="Model.Sucursales" onchange="this.form.submit()"></select>
+                </form>
+            }
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string success)
+    {
+        <div class="success-banner" role="status">@success</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="error-banner" role="alert">@error</div>
+    }
+
+    <div class="kc-hierarchy-note" role="note">
+        <strong>Configuración editable por sucursal</strong>
+        <span>Administra el método en esta página. Define un valor general y, si lo necesitas, reemplázalo en cada área. Los cambios se guardan para esta sucursal y se aplican a los nuevos envíos.</span>
+    </div>
+
+    <div class="kc-grid">
+        <!-- SECCIÓN 1: CONFIGURACIÓN GENERAL DE IMPRESORA DE COMANDAS -->
+        <section class="kc-card" aria-labelledby="kc-settings-title">
+            <div class="kc-card-head">
+                <div>
+                    <h2 id="kc-settings-title">1. Configuración general de comandas e impresora predeterminada (@Model.SucursalNombre)</h2>
+                    <p>Impresora y comportamiento por defecto donde salen todas las comandas que no tienen una impresora específica por área o por producto.</p>
+                </div>
+            </div>
+
+            <form method="post" action="/cocina-configuracion/preferencias" id="kc-preferences-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+
+                <div class="kc-form-grid">
+                    <div class="kc-switch-card">
+                        <div>
+                            <strong>Sonido automático al caer una orden</strong>
+                            <span>Suena en el monitor de preparación cuando entra una comanda nueva pendiente.</span>
+                        </div>
+                        <div class="kc-switch-controls">
+                            <label class="kc-switch-label">
+                                <input type="checkbox" name="sonidoNuevaOrden" value="true" checked="@cfg.SonidoNuevaOrden" />
+                                <span>Encendido</span>
+                            </label>
+                            <button type="button" class="secondary-button" data-test-alert>Probar sonido</button>
+                        </div>
+                    </div>
+
+                    <label class="kc-field">
+                        <span>Método de salida general</span>
+                        <select name="metodoEntrega" id="kc-delivery-method">
+                            <option value="Pantalla" selected="@(cfg.MetodoEntrega == "Pantalla")">Pantalla digital</option>
+                            <option value="Impresion" selected="@(cfg.MetodoEntrega == "Impresion")">Impresora de comandas</option>
+                            <option value="Ambos" selected="@(cfg.MetodoEntrega == "Ambos")">Pantalla e impresora</option>
+                        </select>
+                        <small>En pantalla digital, el personal toma y entrega órdenes desde Cocina. Impresora envía automáticamente sin exigir esa pantalla. Pantalla e impresora realiza ambas acciones.</small>
+                    </label>
+
+                    <label class="kc-field">
+                        <span>Desde dónde se imprime automáticamente</span>
+                        <select name="origenImpresion" id="kc-print-origin">
+                            <option value="Pos" selected="@(cfg.OrigenImpresion == "Pos")">Al cobrar o enviar desde el Punto de Venta (POS)</option>
+                            <option value="Cocina" selected="@(cfg.OrigenImpresion == "Cocina")">Desde la pantalla de preparación (/cocina)</option>
+                        </select>
+                        <small>Usa POS si las impresoras están en red o conectadas al equipo servidor/caja.</small>
+                    </label>
+
+                    <label class="kc-field">
+                        <span>Modo de conexión (impresora general)</span>
+                        <select name="impresoraCocinaModo" id="kc-printer-mode">
+                            <option value="Windows" selected="@(cfg.ImpresoraCocinaModo == "Windows")">Impresora Windows directa (controlador local)</option>
+                            <option value="EscPosRaw" selected="@(cfg.ImpresoraCocinaModo == "EscPosRaw")">Térmica ESC/POS directa (RAW Windows)</option>
+                            <option value="Tcp9100" selected="@(cfg.ImpresoraCocinaModo == "Tcp9100")">Impresora de red ESC/POS (IP:9100)</option>
+                            <option value="Navegador" selected="@(cfg.ImpresoraCocinaModo == "Navegador")">Navegador (diálogo de impresión)</option>
+                        </select>
+                        <small>@(Model.SoportaImpresionWindows ? "Impresión directa Windows habilitada en este equipo." : "En servidor remoto/Linux usa Red IP:9100 o Navegador.")</small>
+                    </label>
+
+                    <div class="kc-field">
+                        <label for="kc-printer-select">Impresora general de comandas</label>
+                        <div class="kc-printer-row">
+                            <select id="kc-printer-select" aria-label="Seleccionar impresora general detectada">
+                                <option value="">— Elegir de impresoras detectadas o escribir abajo —</option>
+                                @foreach (var p in Model.ImpresorasDisponibles)
+                                {
+                                    <option value="@p" selected="@string.Equals(p, cfg.ImpresoraCocina, StringComparison.OrdinalIgnoreCase)">@p</option>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(cfg.ImpresoraCocina) && !hasKnownPrinter)
+                                {
+                                    <option value="@cfg.ImpresoraCocina" selected>@cfg.ImpresoraCocina (configurada)</option>
+                                }
+                            </select>
+                            <input type="text" id="kc-printer-input" name="impresoraCocina" value="@cfg.ImpresoraCocina" maxlength="200" placeholder="Nombre de impresora o IP:9100 (ej. 192.168.1.50:9100)" />
+                        </div>
+                        <small>Destino por defecto cuando ni el producto ni el área definen una impresora propia.</small>
+                    </div>
+                </div>
+
+                <div class="kc-actions">
+                    <button type="submit" formaction="/cocina-configuracion/probar-impresion" class="secondary-button">Imprimir comanda de prueba</button>
+                    <div class="kc-actions-right">
+                        <button type="submit" class="primary-button">Guardar configuración general</button>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <!-- SECCIÓN 2: ÁREAS DE PREPARACIÓN -->
+        <section class="kc-card" aria-labelledby="kc-areas-title">
+            <div class="kc-card-head">
+                <div>
+                    <h2 id="kc-areas-title">2. Áreas de preparación y estaciones de comandas</h2>
+                    <p>Crea áreas adicionales como <strong>Barra de preparación</strong> (bebidas), <strong>Parrilla</strong> o <strong>Postres</strong>. Cada área recibe únicamente sus productos en pantalla y puede usar su propia impresora en @Model.SucursalNombre.</p>
+                </div>
+                <a class="secondary-button" href="/usuarios/nuevo">+ Crear usuario para un área</a>
+            </div>
+
+            <form method="post" action="/cocina-configuracion/areas/guardar" class="kc-create-box">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                <input type="hidden" name="activa" value="true" />
+                <h3>+ Nueva área de preparación</h3>
+                <div class="kc-form-grid-3">
+                    <label class="kc-field">
+                        <span>Nombre del área *</span>
+                        <input type="text" name="nombre" required minlength="2" maxlength="80" placeholder="Ej. Barra de preparación" />
+                    </label>
+                    <label class="kc-field">
+                        <span>Descripción <small>Opcional</small></span>
+                        <input type="text" name="descripcion" maxlength="240" placeholder="Ej. Bebidas frías, cafés y licuados" />
+                    </label>
+                    <label class="kc-field">
+                        <span>Orden</span>
+                        <input type="number" name="orden" min="0" max="9999" value="@((Model.Areas.Count + 1) * 10)" />
+                    </label>
+                    <label class="kc-field">
+                        <span>Modo de impresora en @Model.SucursalNombre</span>
+                        <select name="impresoraModoSucursal" class="js-area-mode">
+                            <option value="">Usar impresora general de comandas</option>
+                            <option value="Windows">Windows directa</option>
+                            <option value="EscPosRaw">Térmica ESC/POS (RAW)</option>
+                            <option value="Tcp9100">Red ESC/POS (IP:9100)</option>
+                            <option value="Navegador">Navegador</option>
+                        </select>
+                    </label>
+                    <label class="kc-field">
+                        <span>Impresora del área (opcional)</span>
+                        <input type="text" name="impresoraSucursal" list="kc-printers-datalist" maxlength="200" placeholder="Nombre o IP:9100" />
+                    </label>
+                    <label class="kc-field">
+                        <span>Método de salida en @Model.SucursalNombre</span>
+                        <select name="metodoEntregaSucursal">
+                            <option value="">Heredar general (@cfg.MetodoEntrega)</option>
+                            <option value="Pantalla">Pantalla digital</option>
+                            <option value="Impresion">Impresora de comandas</option>
+                            <option value="Ambos">Pantalla e impresora</option>
+                        </select>
+                    </label>
+                    <label class="kc-field">
+                        <span>Origen de impresión automática</span>
+                        <select name="origenImpresionSucursal">
+                            <option value="">Heredar general (@cfg.OrigenImpresion)</option>
+                            <option value="Pos">Desde POS al cobrar o enviar</option>
+                            <option value="Cocina">Desde la pantalla del área</option>
+                        </select>
+                        <small>Para el modo solo impresora se requiere el envío automático desde POS.</small>
+                    </label>
+                </div>
+                <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+                    <button type="submit" class="primary-button">Crear área de preparación</button>
+                </div>
+            </form>
+
+            <datalist id="kc-printers-datalist">
+                @foreach (var p in Model.ImpresorasDisponibles)
+                {
+                    <option value="@p"></option>
+                }
+            </datalist>
+
+            <div class="kc-areas-list">
+                @foreach (var area in Model.Areas)
+                {
+                    var areaHasCustomPrinter = !string.IsNullOrWhiteSpace(area.ImpresoraModoSucursal);
+                    <article class="kc-area-item @(area.Activa ? "" : "is-inactive")">
+                        <div class="kc-area-head">
+                            <div class="kc-area-title">
+                                <h3>@area.Nombre</h3>
+                                @if (area.EsPredeterminada)
+                                {
+                                    <span class="kc-badge-on">Predeterminada</span>
+                                }
+                                else if (area.Activa)
+                                {
+                                    <span class="kc-badge-area">Activa</span>
+                                }
+                                else
+                                {
+                                    <span class="kc-badge-off">Inactiva</span>
+                                }
+                                @if (areaHasCustomPrinter)
+                                {
+                                    <span class="kc-badge-custom">Impresora propia: @(area.ImpresoraModoSucursal == "Navegador" ? "Navegador" : area.ImpresoraSucursal)</span>
+                                }
+                                else
+                                {
+                                    <span class="kc-badge-off">Hereda impresora general</span>
+                                }
+                            </div>
+                            <div class="kc-area-stats">
+                                <span><strong>@area.CantidadProductos</strong> producto(s)</span>
+                                <span>· <strong>@area.CantidadUsuarios</strong> usuario(s) en @Model.SucursalNombre</span>
+                                <span>· <strong>@area.ComandasActivas</strong> comanda(s) activa(s)</span>
+                            </div>
+                        </div>
+
+                        <form method="post" action="/cocina-configuracion/areas/guardar">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                            <input type="hidden" name="id" value="@area.Id" />
+                            <input type="hidden" name="activa" value="@(area.Activa ? "true" : "false")" />
+
+                            <div class="kc-form-grid-3">
+                                <label class="kc-field">
+                                    <span>Nombre</span>
+                                    <input type="text" name="nombre" value="@area.Nombre" required minlength="2" maxlength="80" />
+                                </label>
+                                <label class="kc-field">
+                                    <span>Descripción</span>
+                                    <input type="text" name="descripcion" value="@area.Descripcion" maxlength="240" />
+                                </label>
+                                <label class="kc-field">
+                                    <span>Orden</span>
+                                    <input type="number" name="orden" min="0" max="9999" value="@area.Orden" />
+                                </label>
+                                <label class="kc-field">
+                                    <span>Impresora en @Model.SucursalNombre (modo)</span>
+                                    <select name="impresoraModoSucursal">
+                                        <option value="" selected="@(string.IsNullOrEmpty(area.ImpresoraModoSucursal))">Heredar general (@(cfg.ImpresoraCocinaModo == "Navegador" ? "Navegador" : (string.IsNullOrWhiteSpace(cfg.ImpresoraCocina) ? "sin impresora" : cfg.ImpresoraCocina)))</option>
+                                        <option value="Windows" selected="@(area.ImpresoraModoSucursal == "Windows")">Windows directa</option>
+                                        <option value="EscPosRaw" selected="@(area.ImpresoraModoSucursal == "EscPosRaw")">Térmica ESC/POS (RAW)</option>
+                                        <option value="Tcp9100" selected="@(area.ImpresoraModoSucursal == "Tcp9100")">Red ESC/POS (IP:9100)</option>
+                                        <option value="Navegador" selected="@(area.ImpresoraModoSucursal == "Navegador")">Navegador</option>
+                                    </select>
+                                </label>
+                                <label class="kc-field">
+                                    <span>Nombre o IP:9100 del área</span>
+                                    <input type="text" name="impresoraSucursal" list="kc-printers-datalist" value="@area.ImpresoraSucursal" maxlength="200" placeholder="Vacío = hereda impresora general" />
+                                </label>
+                                <label class="kc-field">
+                                    <span>Método de salida del área</span>
+                                    <select name="metodoEntregaSucursal">
+                                        <option value="" selected="@(string.IsNullOrEmpty(area.MetodoEntregaSucursal))">Heredar general (@cfg.MetodoEntrega)</option>
+                                        <option value="Pantalla" selected="@(area.MetodoEntregaSucursal == "Pantalla")">Pantalla digital</option>
+                                        <option value="Impresion" selected="@(area.MetodoEntregaSucursal == "Impresion")">Impresora de comandas</option>
+                                        <option value="Ambos" selected="@(area.MetodoEntregaSucursal == "Ambos")">Pantalla e impresora</option>
+                                    </select>
+                                    <small>Esta selección solo cambia el método de esta área. Déjala en herencia para usar el método general de @Model.SucursalNombre.</small>
+                                </label>
+                                <label class="kc-field">
+                                    <span>Origen de impresión automática</span>
+                                    <select name="origenImpresionSucursal">
+                                        <option value="" selected="@(string.IsNullOrEmpty(area.OrigenImpresionSucursal))">Heredar general (@cfg.OrigenImpresion)</option>
+                                        <option value="Pos" selected="@(area.OrigenImpresionSucursal == "Pos")">Desde POS al cobrar / enviar</option>
+                                        <option value="Cocina" selected="@(area.OrigenImpresionSucursal == "Cocina")">Desde pantalla del área (/cocina)</option>
+                                    </select>
+                                </label>
+                                <label class="kc-field">
+                                    <span>Sonido de nueva orden</span>
+                                    <select name="sonidoSucursal">
+                                        <option value="" selected="@(area.SonidoSucursal is null)">Heredar general (@(cfg.SonidoNuevaOrden ? "Encendido" : "Silenciado"))</option>
+                                        <option value="true" selected="@(area.SonidoSucursal == true)">Encendido</option>
+                                        <option value="false" selected="@(area.SonidoSucursal == false)">Silenciado</option>
+                                    </select>
+                                </label>
+                                <label class="kc-field">
+                                    <span>Tono de alerta</span>
+                                    <select name="tonoAlerta">
+                                        <option value="Clasico" selected="@(area.TonoAlerta == "Clasico")">Clásico</option>
+                                        <option value="Campana" selected="@(area.TonoAlerta == "Campana")">Campana</option>
+                                        <option value="Ascendente" selected="@(area.TonoAlerta == "Ascendente")">Ascendente</option>
+                                    </select>
+                                </label>
+                                <label class="kc-field">
+                                    <span>Volumen (%)</span>
+                                    <input type="number" name="volumenAlerta" min="0" max="100" required value="@area.VolumenAlerta" />
+                                </label>
+                                <label class="kc-field">
+                                    <span>Repetir mientras haya pendientes</span>
+                                    <select name="intervaloMs">
+                                        @foreach (var ms in new[] { 1000, 2200, 5000, 10000, 15000, 30000, 60000 }.Append(area.IntervaloMs).Distinct().Order())
+                                        {
+                                            <option value="@ms" selected="@(area.IntervaloMs == ms)">Cada @(ms / 1000m) s</option>
+                                        }
+                                    </select>
+                                </label>
+                                <button type="button" class="secondary-button" data-test-alert>Probar sonido</button>
+                            </div>
+
+                            <div class="kc-actions" style="margin-top:12px;padding-top:12px;">
+                                <div class="kc-actions-right">
+                                    <button type="submit" formaction="/cocina-configuracion/areas/@Uri.EscapeDataString(area.Id)/probar-impresion" class="secondary-button">Probar impresión</button>
+                                    @if (!area.EsPredeterminada)
+                                    {
+                                        <button type="submit"
+                                                formaction="/cocina-configuracion/areas/@Uri.EscapeDataString(area.Id)/estado"
+                                                name="nuevoEstado"
+                                                value="@(area.Activa ? "false" : "true")"
+                                                class="secondary-button">
+                                            @(area.Activa ? "Desactivar área" : "Activar área")
+                                        </button>
+                                    }
+                                </div>
+                                <button type="submit" class="primary-button">Guardar área</button>
+                            </div>
+                        </form>
+                    </article>
+                }
+            </div>
+        </section>
+
+        <!-- SECCIÓN 3: ENRUTAMIENTO E IMPRESORA INDIVIDUAL POR PRODUCTO -->
+        <section class="kc-card" aria-labelledby="kc-products-title">
+            <div class="kc-card-head">
+                <div>
+                    <h2 id="kc-products-title">3. Configuración individual por producto (Área e Impresora en @Model.SucursalNombre)</h2>
+                    <p>Elige qué productos generan comanda, a qué área de preparación se envían y si deben imprimirse en una impresora específica distinta de la general o del área.</p>
+                </div>
+            </div>
+
+            <div class="kc-hierarchy-note">
+                <strong>Orden de prioridad de impresora:</strong>
+                <span>1) Impresora individual del producto</span>
+                <span>→ 2) Impresora del área de preparación</span>
+                <span>→ 3) Impresora general de comandas</span>
+            </div>
+
+            <div class="kc-toolbar" style="margin-bottom:14px;">
+                <input type="search" id="kc-product-filter" placeholder="Buscar producto o categoría…" aria-label="Filtrar productos" />
+                <select id="kc-filter-kitchen" aria-label="Filtrar por estado de comanda">
+                    <option value="">Todos los productos (@Model.Productos.Count)</option>
+                    <option value="on">Solo con comanda activa</option>
+                    <option value="off">Sin comanda</option>
+                    <option value="custom-printer">Con impresora individual</option>
+                </select>
+                <select id="kc-filter-area" aria-label="Filtrar por área de preparación">
+                    <option value="">Todas las áreas</option>
+                    @foreach (var area in Model.AreasActivas)
+                    {
+                        <option value="@area.Id">@area.Nombre</option>
+                    }
+                </select>
+                <span id="kc-products-visible-count" style="font-size:12px;color:#526c70;margin-left:auto;"></span>
+            </div>
+
+            <div class="user-table-wrap">
+                <table class="admin-module-table user-table" id="kc-products-table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Comanda</th>
+                            <th>Área de preparación</th>
+                            <th>Impresora individual (@Model.SucursalNombre)</th>
+                            <th>Destino efectivo</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var product in Model.Productos)
+                        {
+                            var selectedMode = !product.UsarHerenciaSucursal && (!string.IsNullOrEmpty(product.ImpresoraSucursalModo) || !string.IsNullOrEmpty(product.ImpresoraSucursal))
+                                ? product.ImpresoraSucursalModo
+                                : (!product.UsarHerenciaSucursal && (!string.IsNullOrEmpty(product.ImpresoraGlobalModo) || !string.IsNullOrEmpty(product.ImpresoraGlobal))
+                                    ? product.ImpresoraGlobalModo
+                                    : "");
+                            var selectedPrinter = !product.UsarHerenciaSucursal && !string.IsNullOrEmpty(product.ImpresoraSucursal)
+                                ? product.ImpresoraSucursal
+                                : (!product.UsarHerenciaSucursal && !string.IsNullOrEmpty(product.ImpresoraGlobal)
+                                    ? product.ImpresoraGlobal
+                                    : "");
+                            var hasIndividual = product.DestinoEfectivo.Origen is "ProductoSucursal" or "ProductoGlobal";
+                            var formId = "prod-route-" + product.Id.Replace("-", "");
+                            <tr data-product-name="@($"{product.Nombre} {product.Categoria}".ToLowerInvariant())"
+                                data-kitchen="@(product.RequiereCocina ? "on" : "off")"
+                                data-area="@product.AreaId"
+                                data-custom-printer="@(hasIndividual ? "true" : "false")">
+                                <td>
+                                    <strong>@product.Nombre</strong>
+                                    <div style="font-size:11px;color:#647783;">
+                                        @(string.IsNullOrWhiteSpace(product.Categoria) ? "Sin categoría" : product.Categoria)
+                                        @(product.TiempoEstimadoMinutos is int mins ? $" · ⏱ {mins} min" : "")
+                                    </div>
+                                </td>
+                                <td>
+                                    <label class="kc-prod-check">
+                                        <input type="checkbox" form="@formId" name="requiereCocina" value="true" checked="@product.RequiereCocina" class="js-prod-req" />
+                                        <span>@(product.RequiereCocina ? "Activa" : "No")</span>
+                                    </label>
+                                </td>
+                                <td>
+                                    <div class="kc-inline-cell" style="min-width:160px;">
+                                        <select form="@formId" name="areaPreparacionId" class="js-prod-area" aria-label="Área de preparación de @product.Nombre">
+                                            @foreach (var area in Model.AreasActivas)
+                                            {
+                                                <option value="@area.Id" selected="@(string.Equals(product.AreaId, area.Id, StringComparison.Ordinal))">@area.Nombre</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="kc-inline-cell" style="min-width:220px;">
+                                        <select form="@formId" name="impresoraModo" class="js-prod-mode" aria-label="Modo de impresora de @product.Nombre">
+                                            <option value="" selected="@(string.IsNullOrEmpty(selectedMode))">Heredar (área / general)</option>
+                                            <option value="Windows" selected="@(selectedMode == "Windows")">Windows directa</option>
+                                            <option value="EscPosRaw" selected="@(selectedMode == "EscPosRaw")">ESC/POS RAW (Windows)</option>
+                                            <option value="Tcp9100" selected="@(selectedMode == "Tcp9100")">Red TCP (IP:9100)</option>
+                                            <option value="Navegador" selected="@(selectedMode == "Navegador")">Navegador</option>
+                                        </select>
+                                        <input type="text"
+                                               form="@formId"
+                                               name="impresora"
+                                               class="js-prod-printer"
+                                               list="kc-printers-datalist"
+                                               value="@selectedPrinter"
+                                               maxlength="200"
+                                               placeholder="Nombre de impresora o IP:9100"
+                                               hidden="@(string.IsNullOrEmpty(selectedMode) || selectedMode == "Navegador")" />
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="@(hasIndividual ? "kc-badge-custom" : product.DestinoEfectivo.Origen == "Area" ? "kc-badge-area" : "kc-badge-off") js-prod-effective">
+                                        @FormatDestination(product.DestinoEfectivo)
+                                    </span>
+                                </td>
+                                <td>
+                                    <form id="@formId" method="post" action="/cocina-configuracion/productos/@Uri.EscapeDataString(product.Id)/enrutamiento" class="js-prod-route-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                                        <button type="submit" class="secondary-button">Guardar</button>
+                                        <span class="kc-row-status" aria-live="polite"></span>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</section>
+
+@section Scripts {
+<script src="~/alertas-area.js" asp-append-version="true"></script>
+<script>
+(() => {
+  const select = document.getElementById('kc-printer-select');
+  const input = document.getElementById('kc-printer-input');
+  const mode = document.getElementById('kc-printer-mode');
+  select?.addEventListener('change', () => {
+    if (select.value) {
+      input.value = select.value;
+      if (mode && mode.value === 'Navegador') mode.value = 'Windows';
+    }
+  });
+
+  const filterText = document.getElementById('kc-product-filter');
+  const filterKitchen = document.getElementById('kc-filter-kitchen');
+  const filterArea = document.getElementById('kc-filter-area');
+  const countLabel = document.getElementById('kc-products-visible-count');
+  const rows = [...document.querySelectorAll('#kc-products-table tbody tr')];
+
+  function applyProductFilters() {
+    const q = (filterText?.value || '').trim().toLowerCase();
+    const k = filterKitchen?.value || '';
+    const a = filterArea?.value || '';
+    let visible = 0;
+    for (const tr of rows) {
+      const matchName = !q || (tr.dataset.productName || '').includes(q);
+      const matchKitchen = !k
+        || (k === 'on' && tr.dataset.kitchen === 'on')
+        || (k === 'off' && tr.dataset.kitchen === 'off')
+        || (k === 'custom-printer' && tr.dataset.customPrinter === 'true');
+      const matchArea = !a || tr.dataset.area === a;
+      const show = matchName && matchKitchen && matchArea;
+      tr.hidden = !show;
+      if (show) visible++;
+    }
+    if (countLabel) countLabel.textContent = `Mostrando ${visible} de ${rows.length} producto(s)`;
+  }
+
+  filterText?.addEventListener('input', applyProductFilters);
+  filterKitchen?.addEventListener('change', applyProductFilters);
+  filterArea?.addEventListener('change', applyProductFilters);
+  applyProductFilters();
+
+  function formatEffective(d) {
+    if (!d) return '';
+    const label = d.modo === 'Navegador'
+      ? 'Navegador'
+      : (!d.impresora ? 'Sin impresora' : `${d.impresora} (${d.modo})`);
+    const src = d.origen === 'ProductoSucursal' ? 'Por producto'
+      : d.origen === 'ProductoGlobal' ? 'Producto global'
+      : d.origen === 'Area' ? 'Por área' : 'General';
+    return `${label} · ${src}`;
+  }
+
+  for (const tr of rows) {
+    const reqCb = tr.querySelector('.js-prod-req');
+    const reqSpan = reqCb?.nextElementSibling;
+    const areaSel = tr.querySelector('.js-prod-area');
+    const modeSel = tr.querySelector('.js-prod-mode');
+    const printerInput = tr.querySelector('.js-prod-printer');
+    const form = tr.querySelector('.js-prod-route-form');
+    const statusEl = tr.querySelector('.kc-row-status');
+    const effBadge = tr.querySelector('.js-prod-effective');
+
+    const syncRowUi = () => {
+      if (reqSpan && reqCb) reqSpan.textContent = reqCb.checked ? 'Activa' : 'No';
+      if (modeSel && printerInput) {
+        const showPrinter = modeSel.value !== '' && modeSel.value !== 'Navegador';
+        printerInput.hidden = !showPrinter;
+      }
+    };
+    reqCb?.addEventListener('change', syncRowUi);
+    areaSel?.addEventListener('change', () => {
+      if (reqCb && areaSel.value !== '@AreaPreparacionConstantes.CocinaGeneralId') {
+        reqCb.checked = true;
+        syncRowUi();
+      }
+    });
+    modeSel?.addEventListener('change', () => {
+      if (reqCb && modeSel.value !== '') reqCb.checked = true;
+      syncRowUi();
+    });
+    syncRowUi();
+
+    form?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      if (statusEl) { statusEl.textContent = 'Guardando…'; statusEl.classList.remove('is-error'); }
+      try {
+        const fd = new FormData(form);
+        if (!reqCb?.checked) fd.set('requiereCocina', 'false');
+        const res = await fetch(form.action, {
+          method: 'POST',
+          headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' },
+          body: fd
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.ok) {
+          if (statusEl) { statusEl.textContent = json.message || 'No se pudo guardar.'; statusEl.classList.add('is-error'); }
+          return;
+        }
+        const p = json.producto;
+        if (p) {
+          tr.dataset.kitchen = p.requiereCocina ? 'on' : 'off';
+          tr.dataset.area = p.areaId || '';
+          const custom = p.destinoEfectivo?.origen === 'ProductoSucursal' || p.destinoEfectivo?.origen === 'ProductoGlobal';
+          tr.dataset.customPrinter = custom ? 'true' : 'false';
+          if (effBadge && p.destinoEfectivo) {
+            effBadge.textContent = formatEffective(p.destinoEfectivo);
+            effBadge.className = (custom ? 'kc-badge-custom' : p.destinoEfectivo.origen === 'Area' ? 'kc-badge-area' : 'kc-badge-off') + ' js-prod-effective';
+          }
+        }
+        if (statusEl) statusEl.textContent = '✓ Guardado';
+      } catch {
+        if (statusEl) { statusEl.textContent = 'Error de conexión.'; statusEl.classList.add('is-error'); }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
+  let preview;
+  document.querySelectorAll('[data-test-alert]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const fields = button.form.elements;
+      if (fields.volumenAlerta && !fields.volumenAlerta.reportValidity()) return;
+      try {
+        preview ||= new (window.AudioContext || window.webkitAudioContext)();
+        await preview.resume();
+        AlertasArea.play(preview, fields.tonoAlerta?.value, fields.volumenAlerta?.valueAsNumber);
+      } catch { alert('No se pudo reproducir el sonido en este navegador.'); }
+    });
+  });
+})();
+</script>
+}

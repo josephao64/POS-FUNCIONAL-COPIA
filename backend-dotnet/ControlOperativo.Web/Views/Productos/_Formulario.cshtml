@@ -1,0 +1,152 @@
+@model ControlOperativo.Web.Models.ProductoFormViewModel
+@{
+    var editing = Model.Id is not null;
+    var modal = ViewData["ProductModal"] is true;
+    var photoUrl = editing && !Model.QuitarFoto && Model.FotoActualizadaAt is DateTime updated
+        ? $"/producto-fotos/{Uri.EscapeDataString(Model.Id!)}?v={updated.Ticks}"
+        : null;
+}
+<section class="product-editor-page admin-module admin-module-form">
+    @if(!modal){
+    <a class="back-link" asp-action="Index">← Volver al catálogo</a>
+    <header class="product-editor-heading admin-module-heading"><div><span class="eyebrow">CATÁLOGO · INVENTARIO</span><h1>@(editing?"Configurar producto":"Agregar producto")</h1><p>Define precio, proveedor, disponibilidad y receta según el tipo de producto.</p></div></header>
+    }
+    @if(TempData["Error"] is string error){<div class="error-banner">@error</div>}
+    @if (editing && Model.Tipo != "Insumo" && User.IsInRole("superadmin"))
+    {
+        <p><a class="secondary-button" asp-controller="Complementos" asp-action="Index" asp-route-id="@Model.Id">Configurar complementos</a></p>
+    }
+    <form asp-action="@(editing?"Editar":"Nuevo")" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" id="product-editor-form" class="product-editor-form">
+        @Html.AntiForgeryToken()<input asp-for="Id" type="hidden"/>
+        <div class="product-editor-fields">
+        <div asp-validation-summary="All" class="error-banner product-form-errors" tabindex="-1" role="alert"></div>
+        <section class="product-editor-section"><header><span>01</span><div><h2>Identificación</h2><p>Nombre y clasificación del catálogo.</p></div></header>
+            <div class="product-editor-grid">
+                <label class="wide"><span>Nombre del producto</span><input asp-for="Nombre" maxlength="200" required placeholder="Ej. Bebida de 600 ml"/><span asp-validation-for="Nombre" class="field-error"></span></label>
+                <label><span>Tipo de producto</span><select asp-for="Tipo"><option value="NoTransformado">Producto directo</option><option value="Transformado">Producto preparado</option><option value="Insumo">Insumo</option></select></label>
+                <label><span>Categoría</span><select asp-for="Categoria"><option value="">Sin categoría</option>@foreach(var c in Model.Categorias){<option value="@c.Nombre" selected="@(string.Equals(Model.Categoria, c.Nombre, StringComparison.OrdinalIgnoreCase))">@c.Nombre</option>}@if(!string.IsNullOrWhiteSpace(Model.Categoria) && !Model.Categorias.Any(c => string.Equals(c.Nombre, Model.Categoria, StringComparison.OrdinalIgnoreCase))){<option value="@Model.Categoria" selected>@Model.Categoria</option>}</select><small>Las categorías se administran en <a href="/productos/categorias">Categorías</a> y en el menú del POS.</small></label>
+                <label><span>Unidad de medida</span><select asp-for="Unidad"><option>Unidad</option><option>Libra</option><option>Kilogramo</option><option>Litro</option><option>Galón</option><option>Caja</option><option>Paquete</option><option>Docena</option><option>Otro</option><option>Por confirmar</option><option>oz</option><option>ml</option><option>g</option><option>cucharada</option><option>bolsa</option><option>bolsa 15 g</option><option>bolsas 15 g</option><option>porción</option><option>pizca</option></select></label>
+                <div class="form-row wide"><label><span>Código interno <small>Opcional</small></span><input asp-for="Codigo" maxlength="60" placeholder="Ej. BEB-001"/></label><label><span>Código de barras <small>Opcional</small></span><input asp-for="CodigoBarras" maxlength="100" placeholder="Escanea o escribe el código"/></label></div>
+            </div>
+        </section>
+        <section class="product-editor-section product-photo-section" aria-labelledby="product-photo-title">
+            <header>
+                <span aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 5-4 4 3 3-4 4 5"/></svg></span>
+                <div><h2 id="product-photo-title">Fotografía del producto</h2><p>Opcional · Se muestra en el punto de venta.</p></div>
+            </header>
+            <div class="product-photo-controls">
+                <div class="product-photo-preview">
+                    <img id="product-photo-preview" data-persisted="@(Model.FotoActualizadaAt is not null ? "true" : "false")" alt="Vista previa del producto" hidden="@(photoUrl is null)" src="@photoUrl"/>
+                    <span id="product-photo-empty" hidden="@(photoUrl is not null)">Sin fotografía</span>
+                </div>
+                <div>
+                    <input asp-for="Foto" type="file" accept="image/jpeg,image/png,image/webp" class="product-photo-input" aria-describedby="product-photo-help"/>
+                    <label class="secondary-button product-photo-picker" for="Foto" id="product-photo-picker">@(photoUrl is null ? "Seleccionar imagen" : "Cambiar imagen")</label>
+                    <input asp-for="QuitarFoto" type="hidden"/>
+                    <button type="button" class="product-photo-remove" id="product-photo-remove" hidden="@(photoUrl is null)">Quitar fotografía</button>
+                    <small id="product-photo-help">JPG, PNG o WEBP · máximo 5 MB.</small>
+                    <span asp-validation-for="Foto" class="field-error"></span>
+                </div>
+            </div>
+        </section>
+        <section id="product-sale-section" class="product-editor-section"><header><span>02</span><div><h2>Datos de venta, área de preparación e impresora</h2><p>Precio, presencia en caja, estación de preparación y destino individual de comanda.</p></div></header>
+            <div class="product-editor-grid">
+                <label><span>Precio de venta (Q)</span><input asp-for="PrecioVenta" type="number" min="0" step="0.01" required/></label>
+                <label><span>Tiempo estimado de preparación (min) <small>Opcional</small></span><input asp-for="TiempoEstimadoMinutos" type="number" min="1" max="1440" step="1" placeholder="Ej. 15"/><small>Tiempo disponible cuando la comanda entra en proceso; si se excede mostrará advertencia.</small><span asp-validation-for="TiempoEstimadoMinutos" class="field-error"></span></label>
+                <label class="product-editor-check"><input asp-for="Vendible"/><span>Mostrar en caja</span></label>
+                @if (Model.SucursalesDisponibles.Count > 0)
+                {
+                    <div class="wide product-branches-box" id="product-branches-wrap">
+                        <input type="hidden" name="ConfigurarSucursales" value="true" />
+                        <div class="product-branches-head">
+                            <div>
+                                <strong>Sucursales donde estará habilitado</strong>
+                                <small>@(Model.PuedeElegirTodasSucursales
+                                    ? "Marca solo las sucursales donde se venderá este producto. En las no marcadas quedará oculto en POS, Menú POS, Productos y Recetas."
+                                    : "Indica si este producto estará disponible para la venta en tu sucursal.")</small>
+                            </div>
+                            @if (Model.PuedeElegirTodasSucursales && Model.SucursalesDisponibles.Count > 1)
+                            {
+                                <div class="product-branches-actions">
+                                    <button type="button" class="product-branches-btn" id="product-branches-all">Todas</button>
+                                    <button type="button" class="product-branches-btn" id="product-branches-none">Ninguna</button>
+                                </div>
+                            }
+                        </div>
+                        <div class="product-branches-list">
+                            @foreach (var suc in Model.SucursalesDisponibles)
+                            {
+                                var isChecked = Model.Vendible && Model.SucursalesHabilitadas.Contains(suc.Id, StringComparer.Ordinal);
+                                <label class="product-branch-chip">
+                                    <input type="checkbox" name="SucursalesHabilitadas" value="@suc.Id" checked="@isChecked" />
+                                    <span>@suc.Nombre</span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                }
+                <label><span>Modalidad de preparación</span><select asp-for="RequiereCocina"><option value="false">Entrega directa</option><option value="true">Requiere preparación en cocina</option></select></label>
+                <label>
+                    <span>Área de preparación</span>
+                    <select asp-for="AreaPreparacionId" id="AreaPreparacionId">
+                        <option value="">Cocina (predeterminada)</option>
+                        @foreach (var area in Model.AreasPreparacion.Where(a => !a.EsPredeterminada))
+                        {
+                            <option value="@area.Id" selected="@(string.Equals(Model.AreaPreparacionId, area.Id, StringComparison.Ordinal))">@area.Nombre</option>
+                        }
+                    </select>
+                    <small>Estación donde aparecerá la orden (ej. Cocina, Barra de preparación). Se administran en <a href="/cocina-configuracion">Configuración de cocina</a>.</small>
+                </label>
+                <label>
+                    <span>Impresora de comandas (individual)</span>
+                    <select asp-for="ImpresoraComandaModo" id="ImpresoraComandaModo">
+                        <option value="">Heredar del área o configuración general</option>
+                        <option value="Windows">Windows directa (controlador local)</option>
+                        <option value="EscPosRaw">Térmica ESC/POS directa (RAW Windows)</option>
+                        <option value="Tcp9100">Impresora de red ESC/POS (IP:9100)</option>
+                        <option value="Navegador">Navegador (diálogo de impresión)</option>
+                    </select>
+                    <small>Si se deja en "Heredar", la comanda saldrá por la impresora del área o la impresora general.</small>
+                    <span asp-validation-for="ImpresoraComandaModo" class="field-error"></span>
+                </label>
+                <div class="wide" id="product-comanda-printer-wrap" hidden="@(string.IsNullOrWhiteSpace(Model.ImpresoraComandaModo) || Model.ImpresoraComandaModo == "Navegador")">
+                    <label>
+                        <span>Nombre o IP:9100 de la impresora para este producto</span>
+                        @if (Model.ImpresorasDisponibles.Count > 0)
+                        {
+                            <select id="product-comanda-printer-picker" aria-label="Elegir impresora detectada">
+                                <option value="">— Elegir de impresoras detectadas o escribir abajo —</option>
+                                @foreach (var p in Model.ImpresorasDisponibles)
+                                {
+                                    <option value="@p" selected="@string.Equals(p, Model.ImpresoraComanda, StringComparison.OrdinalIgnoreCase)">@p</option>
+                                }
+                            </select>
+                        }
+                        <input asp-for="ImpresoraComanda" id="ImpresoraComanda" maxlength="200" placeholder="Nombre de impresora o IP:9100 (ej. 192.168.1.60:9100)" />
+                        <span asp-validation-for="ImpresoraComanda" class="field-error"></span>
+                    </label>
+                </div>
+            </div>
+        </section>
+        <section id="product-stock-section" class="product-editor-section" hidden="@(Model.Tipo == "Transformado")"><header><span>03</span><div><h2>Compras e inventario</h2><p>Asigna el proveedor habitual para facilitar las compras.</p></div></header>
+            <div class="product-editor-grid"><label class="wide"><span>Proveedor habitual</span><select asp-for="ProveedorId"><option value="">Sin proveedor vinculado</option>@foreach(var provider in Model.Proveedores){<option value="@provider.Id">@provider.Nombre</option>}</select></label><label><span>Costo unitario de compra (Q)</span><input asp-for="CostoUnitario" type="number" min="0" step="0.0001"/></label><label><span>Aviso de stock bajo</span><input asp-for="StockMinimo" type="number" min="0" step="0.001"/></label></div>
+        </section>
+        <section id="product-recipe-section" class="product-editor-section"><header><span>04</span><div><h2>Receta del preparado</h2><p>Los ingredientes se consumen al vender o al completar producción.</p></div></header>
+            <div class="product-editor-grid"><label><span>Rendimiento por lote</span><input asp-for="Rendimiento" type="number" min="0.001" step="0.001"/></label><label><span>Momento de consumo</span><select asp-for="ModoConsumo"><option value="venta">Al vender</option><option value="produccion">Al producir</option></select></label>
+                <label class="wide"><span>Datos por confirmar <small>Una pendiente por línea</small></span><textarea asp-for="PendientesTexto" rows="3" placeholder="Ej. Confirmar cantidad de queso"></textarea><small>Una receta con pendientes se guarda como borrador hasta que se completen.</small></label>
+            </div>
+            <div class="product-ingredients"><div class="product-ingredients-heading">
+                    <div><strong>Ingredientes y productos del combo</strong><small>Elige Al vender y rendimiento 1 para combos. Agrega cada producto una sola vez.</small></div>
+                    <div class="combo-actions"><button type="button" id="add-product-ingredient" class="secondary-button">+ Ingrediente</button>
+                    <button type="button" id="add-combo-component" class="primary-button">+ Producto del combo</button></div>
+                </div>
+                <div id="product-ingredient-list">@for(var i=0;i<Model.Ingredientes.Count;i++){<div class="product-ingredient-row"><div class="ingredient-picker"><input class="ingredient-search" type="search" autocomplete="off" placeholder="Buscar ingrediente…" aria-label="Buscar ingrediente" role="combobox" aria-autocomplete="list" aria-expanded="false"/><select data-native-select class="ingredient-product-select" name="Ingredientes[@i].ProductoId" aria-hidden="true" tabindex="-1" hidden><option value="">Selecciona un ingrediente</option>@foreach(var p in Model.IngredientesDisponibles){<option data-sin-receta="@(Model.PreparadosSinReceta.Contains(p.Id) ? "1" : "0")" data-tipo="@p.Tipo" data-area="@p.AreaPreparacionNombre" data-codigo="@p.Codigo @p.CodigoBarras" value="@p.Id" selected="@(Model.Ingredientes[i].ProductoId==p.Id)">@(string.IsNullOrWhiteSpace(p.GrupoNombre) ? "" : p.GrupoNombre + " · ")@p.Nombre @(p.PresentacionNombre) · @p.Unidad @p.Codigo</option>}</select><div class="ingredient-options" role="listbox" hidden></div></div><input class="ingredient-quantity" name="Ingredientes[@i].Cantidad" type="number" min="0.001" step="0.001" value="@Model.Ingredientes[i].Cantidad.ToString("0.###",System.Globalization.CultureInfo.InvariantCulture)" aria-label="Cantidad del ingrediente"/><input class="ingredient-modality" type="hidden" name="Ingredientes[@i].ModalidadConsumo" value="@Model.Ingredientes[i].ModalidadConsumo"/><select data-native-select class="ingredient-optional" name="Ingredientes[@i].EsOpcional" aria-label="Personalización en POS"><option value="false" selected="@(!Model.Ingredientes[i].EsOpcional)">Obligatorio</option><option value="true" selected="@Model.Ingredientes[i].EsOpcional">Opcional</option></select><button type="button" class="remove-product-ingredient" aria-label="Quitar ingrediente">×</button><label class="combo-route"><span>Destino</span><select data-native-select class="combo-destino" style="width:100%"><option value="">Ingrediente de receta</option><option value="auto" selected="@(Model.Ingredientes[i].DestinoCombo == "auto")">Según producto</option><option value="directo" selected="@(Model.Ingredientes[i].DestinoCombo == "directo")">Entrega directa</option>@foreach(var area in Model.AreasPreparacion){<option value="@area.Id" selected="@(Model.Ingredientes[i].DestinoCombo == area.Id)">@area.Nombre</option>}</select></label></div>}</div>
+                <label class="product-editor-check recipe-active"><input asp-for="RecetaActiva"/><span>Activar receta</span></label><span asp-validation-for="Ingredientes" class="field-error"></span><span asp-validation-for="PendientesTexto" class="field-error"></span>
+            </div>
+        </section>
+        <section class="product-editor-section product-editor-status"><header><span>05</span><div><h2>Estado del producto</h2><p>Los productos inactivos no estarán disponibles para vender.</p></div></header><label class="product-editor-check"><input asp-for="Activo"/><span>Producto activo</span></label></section>
+        </div>
+        <footer class="product-editor-footer"><a class="secondary-button" asp-action="Index" data-product-cancel>Cancelar</a><button class="primary-button" type="submit">@(editing?"Guardar configuración":"Crear producto")</button></footer>
+    </form>
+</section>
+<template id="product-ingredient-template"><div class="product-ingredient-row"><div class="ingredient-picker"><input class="ingredient-search" type="search" autocomplete="off" placeholder="Buscar ingrediente…" aria-label="Buscar ingrediente" role="combobox" aria-autocomplete="list" aria-expanded="false"/><select data-native-select class="ingredient-product-select" data-field="product" aria-hidden="true" tabindex="-1" hidden><option value="">Selecciona un ingrediente</option>@foreach(var p in Model.IngredientesDisponibles){<option data-sin-receta="@(Model.PreparadosSinReceta.Contains(p.Id) ? "1" : "0")" data-tipo="@p.Tipo" data-area="@p.AreaPreparacionNombre" data-codigo="@p.Codigo @p.CodigoBarras" value="@p.Id">@(string.IsNullOrWhiteSpace(p.GrupoNombre) ? "" : p.GrupoNombre + " · ")@p.Nombre @(p.PresentacionNombre) · @p.Unidad @p.Codigo</option>}</select><div class="ingredient-options" role="listbox" hidden></div></div><input class="ingredient-quantity" data-field="quantity" type="number" min="0.001" step="0.001" value="1" aria-label="Cantidad del ingrediente"/><input class="ingredient-modality" type="hidden" data-field="modality" value="insumo"/><select data-native-select class="ingredient-optional" data-field="optional" aria-label="Personalización en POS"><option value="false" selected>Obligatorio</option><option value="true">Opcional</option></select><button type="button" class="remove-product-ingredient" aria-label="Quitar ingrediente">×</button><label class="combo-route"><span>Destino</span><select data-native-select class="combo-destino" style="width:100%"><option value="">Ingrediente de receta</option><option value="auto">Según producto</option><option value="directo">Entrega directa</option>@foreach(var area in Model.AreasPreparacion){<option value="@area.Id">@area.Nombre</option>}</select></label></div></template>

@@ -1,0 +1,6 @@
+@model ListaVacia
+@* Estado vacío de la vista de listas. SoloFiltro = se muestra cuando los filtros del navegador no dejan filas. *@
+<div class="lv-empty" @(Model.SoloFiltro ? "data-lv-empty hidden" : "") role="status">
+    <strong>@Model.Titulo</strong>
+    <span>@Model.Detalle</span>
+</div>

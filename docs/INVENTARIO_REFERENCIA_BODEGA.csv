@@ -1,0 +1,14 @@
+﻿Producto;Unidad base;Empaque;Factor;Cantidad de ejemplo en base;Nota
+Bolsa Gabacha Bolsamiga;Bolsa;Paquete;100;13500;135 paquetes
+Bolsa Gabacha Bolsamiga;Bolsa;Fardo;5000;;50 paquetes del mismo producto
+Bandeja BIO 7x7;Paquete;Fardo;4;90;
+Tostitos verde;Unidad;Caja;50;450;
+Takis fuego;Unidad;Caja;40;;
+Vaso tarro No.16;Paquete;Caja;40;;
+Bandeja rectangular 2P;Paquete;Fardo;10;;
+Mayonesa McCormick;Bote;Caja;4;;Confirmar si corresponde a presentación 3.4 kg
+Mayonesa 3.4 kg;Bote;;;32;Verificar marca antes de vincular
+Saborín;Libra;Saco;50;32;
+Coca-Cola 600 ml;Unidad;Paquete;12;36;
+Papel de baño Jumbo;Rollo;Caja;6;;
+Ajo;Red;Fardo;;;80 a 90 redes variables. Contar y registrar redes reales

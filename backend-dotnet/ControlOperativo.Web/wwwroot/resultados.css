@@ -1,0 +1,84 @@
+.result-page{max-width:1400px;margin:28px auto;padding:0 22px;color:#172b3a}.result-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}.result-head h1{margin:4px 0;font-size:30px}.result-head p,.result-period{color:#687a88}.result-eyebrow{color:#28777a;font-size:11px;font-weight:800;letter-spacing:.14em}.result-button{border:1px solid #cbdadd;border-radius:9px;background:#fff;color:#235d66;padding:10px 15px;font-weight:700;cursor:pointer}.result-primary{background:#28777a;color:#fff}.result-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:16px;background:#fff;border:1px solid #dce6e9;border-radius:13px;margin-bottom:14px}.result-filters label{display:grid;gap:5px;color:#596d7a;font-size:12px;font-weight:700}.result-filters input,.result-filters select{height:39px;min-width:150px;padding:0 9px;border:1px solid #d0dcdf;border-radius:8px;background:#fff}.result-filters [hidden]{display:none}.result-period{margin:0 0 0 auto;font-size:13px}.result-hero{display:grid;gap:5px;padding:22px 25px;margin:14px 0;background:#eaf6f0;border:1px solid #c9e8d6;border-radius:13px;color:#176b4a}.result-hero strong{font-size:28px}.result-hero small{font-size:14px}.result-hero.is-loss{background:#fff0ee;border-color:#f2cfca;color:#a33d32}.result-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:14px}.result-kpis article,.result-card{padding:16px;background:white;border:1px solid #dce6e9;border-radius:12px}.result-kpis span{display:block;font-size:12px;color:#687a88;margin-bottom:7px}.result-kpis b{font-size:19px}.result-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.result-card{margin-bottom:14px}.result-card h2{font-size:17px;margin:0 0 14px}.result-card h2 small{color:#6b7d89;font-weight:400}.result-card dl{margin:0}.result-card dl>div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #edf1f2}.result-card dd{margin:0;font-variant-numeric:tabular-nums;font-weight:600}.result-card .result-total{border:0;border-top:2px solid #dce6e9;margin-top:4px;padding-top:13px;font-weight:800}.result-scroll{overflow:auto}.result-card table{width:100%;border-collapse:collapse;font-size:13px}.result-card th,.result-card td{text-align:left;padding:10px;border-bottom:1px solid #e8eef0;white-space:nowrap}.result-card th{font-size:11px;text-transform:uppercase;color:#617582;background:#f6f9fa}.result-card tfoot{font-weight:800;background:#f6f9fa}.result-note{padding:10px 14px;background:#fff8e8;color:#88621b;border-radius:8px}@media(max-width:950px){.result-kpis{grid-template-columns:repeat(3,1fr)}}@media(max-width:650px){.result-head{align-items:flex-start;gap:12px;flex-direction:column}.result-kpis{grid-template-columns:repeat(2,1fr)}.result-columns{grid-template-columns:1fr}.result-period{width:100%;margin:0}}@media print{.app-header,.result-filters,.result-button{display:none!important}.result-page{margin:0;padding:0}.result-hero,.result-card,.result-kpis article{break-inside:avoid}.result-scroll{overflow:visible}}
+
+.result-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--ink-muted, #5b6b73);
+  font-size: .875rem;
+}
+.result-context strong { color: var(--brand, #2f6f73); }
+.result-head p { margin: 8px 0 0; }
+.result-page .result-filters [hidden] { display: none !important; }
+.result-period-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.result-period-presets .result-button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--brand, #2f6f73);
+  border-color: var(--brand, #2f6f73);
+}
+.result-page .result-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); }
+.result-page .result-kpis b { font-variant-numeric: tabular-nums; }
+.result-columns > .result-card { margin-bottom: 0; }
+.result-page table :is(th, td):nth-child(n+2) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.result-page .result-daily :is(th, td):nth-child(2),
+.result-page .result-types :is(th, td):nth-child(2) { text-align: left; }
+
+@media print {
+  @page resultado-operativo { margin: 12mm; }
+
+  html:has(.result-page), body:has(.result-page),
+  body:has(.result-page) :is(.admin-container, .admin-content, .content-card) {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: #fff;
+  }
+
+  body:has(.result-page) { page: resultado-operativo; }
+
+  .result-page.admin-module {
+    margin: 0;
+    padding: 0;
+    font-size: 9pt;
+    line-height: 1.35;
+  }
+
+  .result-page .result-head { margin: 0 0 8pt; padding: 0 0 6pt; }
+  .result-page .result-head h1 { font-size: 18pt; }
+  .result-page .result-context { font-size: 9pt; }
+  .result-page .result-hero { margin: 0 0 6pt; padding: 6pt 8pt; gap: 2pt; }
+  .result-page .result-hero strong { font-size: 14pt; }
+  .result-page .result-hero small { font-size: 8pt; }
+  .admin-content .result-page .result-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4pt;
+    margin-bottom: 8pt;
+  }
+  .result-page .result-kpis article, .result-page .result-card { padding: 5pt 7pt; }
+  .result-page .result-kpis span { margin-bottom: 2pt; font-size: 8pt; }
+  .result-page .result-kpis b { font-size: 10pt; }
+  .admin-content .result-page .result-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6pt; margin-bottom: 8pt; }
+  .result-page .result-card { break-inside: auto; margin-bottom: 6pt; }
+  .result-page .result-columns .result-card { margin-bottom: 0; }
+  .result-page .result-card h2 { break-after: avoid; margin-bottom: 4pt; font-size: 10pt; }
+  .result-page .result-card dl > div { padding: 2pt 0; gap: 4pt; }
+  .result-page .result-card table { font-size: 8pt; min-width: 0; }
+  .result-page .result-card :is(th, td) { padding: 3pt 4pt; white-space: normal; }
+  .result-page .result-card th { font-size: 7pt; text-transform: none; }
+  .result-page thead { display: table-header-group; }
+  .result-page tfoot { display: table-row-group; }
+  .result-page tr { break-inside: avoid; }
+}

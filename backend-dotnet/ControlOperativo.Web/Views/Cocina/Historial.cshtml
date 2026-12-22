@@ -1,0 +1,20 @@
+@{
+    ViewData["Title"] = "Historial de comandas";
+}
+<link rel="stylesheet" href="~/cocina.css" asp-append-version="true" />
+<section class="kh-page" id="kitchen-history-page">
+ <header class="kh-head"><div><h1>Historial de comandas</h1><p>Comandas listas y cerradas · Hora de Guatemala</p></div><a class="kh-link" href="/cocina">← Volver a comandas</a></header>
+ <form class="kh-filters" id="kh-filters">
+  <label>Periodo<select name="modo" id="kh-mode"><option value="dia">Día específico</option><option value="horas">Últimas horas</option></select></label>
+  <label id="kh-date-field">Día<input type="date" name="fecha" id="kh-date" required /></label>
+  <label id="kh-hours-field" hidden>Horas a consultar<input type="number" name="horas" id="kh-hours" required disabled min="1" max="720" value="24" /></label>
+  <label>Estado<select name="estado" id="kh-state"><option value="">Todos</option><option value="Listo para entregar">Lista</option><option value="Entregada">Entregada</option><option value="Completado">Completada</option><option value="Cancelado">Cancelada</option></select></label>
+  <label class="kh-product-search">Producto<input type="search" name="producto" id="kh-product" maxlength="120" placeholder="Nombre o parte del nombre" autocomplete="off" /></label>
+  <button class="kh-submit" type="submit">Buscar</button>
+  <button class="kh-link" type="reset">Limpiar</button>
+ </form>
+ <p class="kh-status" id="kh-status" role="status" aria-live="polite"></p>
+ <section class="kh-results" id="kh-results" aria-live="polite" aria-busy="false"></section>
+ <nav class="kh-pages" hidden aria-label="Páginas del historial"><button type="button" id="kh-prev" class="kh-link">Anterior</button><span id="kh-page"></span><button type="button" id="kh-next" class="kh-link">Siguiente</button></nav>
+</section>
+<script src="~/cocina-historial.js" asp-append-version="true" defer></script>

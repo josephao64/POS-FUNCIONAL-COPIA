@@ -1,0 +1,9 @@
+@model IReadOnlyList<ControlOperativo.Application.Abstractions.CierreCajaItem>
+@{ ViewData["Title"]="Mis cierres"; }
+<section class="branch-page">
+    <header class="branch-heading"><div><h1>Mis cierres</h1><p>Cuadres de los turnos que registraste.</p></div><a href="/caja" class="secondary-button">Volver a caja</a></header>
+    <div class="user-table-wrap"><table class="user-table closure-table"><thead><tr><th>Fecha</th><th>Sucursal · turno</th><th>Estado</th><th>Resultado</th><th></th></tr></thead><tbody>
+    @if(Model.Count==0){<tr><td colspan="5" class="expense-empty">Todavía no has cerrado turnos.</td></tr>}
+    @foreach(var c in Model){var cuadro=c.DiferenciaCaja is decimal d && Math.Abs(d)<0.005m;<tr><td>@c.Fecha.ToString("dd/MM/yyyy")</td><td><strong>@c.SucursalNombre</strong><small>@c.TurnoNombre</small></td><td><span class="role-pill">@c.Estado</span></td><td><strong>@(cuadro?"Caja cuadrada":"Caja no cuadrada")</strong></td><td><a class="text-link" href="/caja/cierres/@c.Id">Ver / corregir</a></td></tr>}
+    </tbody></table></div>
+</section>

@@ -1,0 +1,423 @@
+@using System.Globalization
+@using ControlOperativo.Application.Abstractions
+@model ControlOperativo.Web.Models.AjustesInventarioPageViewModel
+@{
+    ViewData["Title"] = "Movimientos de inventario";
+    var inv = CultureInfo.InvariantCulture;
+    var activeBranchName = Model.Sucursales.FirstOrDefault(s => s.Id == Model.SucursalRegistroId)?.Nombre ?? Model.SucursalRegistroId;
+    var historial = Model.Historial;
+    var totalRegistros = historial?.TotalRegistros ?? 0;
+    var totalPaginas = historial is null ? 1 : Math.Max(1, (int)Math.Ceiling(historial.TotalRegistros / (double)historial.TamanoPagina));
+    var paginaActual = historial?.Pagina ?? Model.Pagina;
+    var desdeRegistro = totalRegistros == 0 || historial is null ? 0 : ((paginaActual - 1) * historial.TamanoPagina) + 1;
+    var hastaRegistro = totalRegistros == 0 || historial is null ? 0 : Math.Min(totalRegistros, paginaActual * historial.TamanoPagina);
+    var defaultDesde = new DateOnly(Model.Hoy.Year, Model.Hoy.Month, 1).ToString("yyyy-MM-dd", inv);
+    var defaultHasta = Model.Hoy.ToString("yyyy-MM-dd", inv);
+    var defaultFilterBranch = Model.EsSuperadmin ? "all" : Model.SucursalRegistroId;
+    var tieneError = !string.IsNullOrWhiteSpace(Model.ErrorConsulta);
+    var tieneFilas = !tieneError && historial is not null && historial.Filas.Count > 0;
+    string SortState(string col) => Model.OrdenarPor == col ? (Model.Direccion == "asc" ? "ascending" : "descending") : "none";
+}
+<link rel="stylesheet" href="~/inventario-ajustes.css" asp-append-version="true" />
+<section class="branch-page admin-module aj-page"
+         data-ajustes-page
+         data-search-url="@Url.Action("Productos", "AjustesInventario")"
+         data-history-url="@Url.Action("Historial", "AjustesInventario")"
+         data-index-url="@Url.Action("Index", "AjustesInventario")"
+         data-default-branch="@Model.SucursalRegistroId"
+         data-default-desde="@defaultDesde"
+         data-default-hasta="@defaultHasta"
+         data-default-filter-branch="@defaultFilterBranch"
+         data-default-page-size="@ReglasAjusteInventario.TamanoPaginaPorDefecto">
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <span class="eyebrow">INVENTARIO · MOVIMIENTOS</span>
+            <h1>Movimientos de inventario</h1>
+            <p>Registra entradas y salidas manuales con control de existencias, kardex y auditoría@(Model.EsSuperadmin ? "." : $" en {activeBranchName}.")</p>
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string ok) { <div class="success-banner" role="status">@ok</div> }
+    @if (TempData["Error"] is string err) { <div class="error-banner" role="alert">@err</div> }
+
+    <nav class="product-type-tabs" aria-label="Secciones del módulo de inventario">
+        <a href="/productos?inventario=true&sucursalId=@Model.SucursalRegistroId">Kardex</a>
+        <a class="selected" href="/inventario/movimientos?sucursalId=@Model.SucursalRegistroId">Movimientos de inventario</a>
+        <a asp-controller="TomasInventario" asp-action="Index" asp-route-sucursalId="@Model.SucursalRegistroId">Tomas físicas</a>
+        <a href="/inventario/cargas?sucursalId=@Model.SucursalRegistroId">Carga de inventario</a>
+    </nav>
+
+    <section class="cg-section-card aj-capture-card" aria-labelledby="aj-form-title">
+        <div class="cg-table-head">
+            <div>
+                <span class="eyebrow">MOVIMIENTO MANUAL DE KARDEX</span>
+                <h2 id="aj-form-title">Registrar entrada o salida</h2>
+                <p>Busca el producto, verifica su existencia actual y revisa el saldo resultante antes de confirmar.</p>
+            </div>
+            <span class="cg-result-count">Trazabilidad en kardex y bitácora</span>
+        </div>
+
+        <form asp-action="Registrar" method="post" class="aj-form" id="aj-form" novalidate>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Formulario.OperacionId" value="@Model.Formulario.OperacionId" />
+            <input type="hidden" name="Formulario.ProductoId" id="aj-producto-id" value="@Model.Formulario.ProductoId" />
+            <input type="hidden" name="filtroSucursalId" id="aj-reg-filtro-sucursal" value="@Model.SucursalFiltroId" />
+            <input type="hidden" name="filtroDesde" id="aj-reg-filtro-desde" value="@Model.Desde.ToString("yyyy-MM-dd", inv)" />
+            <input type="hidden" name="filtroHasta" id="aj-reg-filtro-hasta" value="@Model.Hasta.ToString("yyyy-MM-dd", inv)" />
+            <input type="hidden" name="filtroTipo" id="aj-reg-filtro-tipo" value="@Model.TipoMovimientoFiltro" />
+            <input type="hidden" name="filtroQ" id="aj-reg-filtro-q" value="@Model.ConsultaHistorial" />
+            <input type="hidden" name="filtroTamano" id="aj-reg-filtro-tamano" value="@Model.TamanoPagina" />
+            <input type="hidden" name="filtroOrden" id="aj-reg-filtro-orden" value="@Model.OrdenarPor" />
+            <input type="hidden" name="filtroDir" id="aj-reg-filtro-dir" value="@Model.Direccion" />
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="error-banner" role="alert">
+                    @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct())
+                    {
+                        <div>@error</div>
+                    }
+                </div>
+            }
+            <div class="error-banner" id="aj-client-error" role="alert" hidden></div>
+
+            <div class="aj-form-grid">
+                <div class="aj-col-main">
+                    <div class="aj-field-row">
+                        @if (Model.EsSuperadmin)
+                        {
+                            <label class="aj-field">
+                                <span>Sucursal</span>
+                                <select name="Formulario.SucursalId" id="aj-sucursal-id" required>
+                                    @foreach (var s in Model.Sucursales)
+                                    {
+                                        <option value="@s.Id" selected="@(s.Id == Model.Formulario.SucursalId)">@s.Nombre</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                        else
+                        {
+                            <div class="aj-field">
+                                <span>Sucursal</span>
+                                <input type="hidden" name="Formulario.SucursalId" id="aj-sucursal-id" value="@Model.SucursalRegistroId" />
+                                <div class="aj-branch-readonly">@activeBranchName</div>
+                            </div>
+                        }
+
+                        <div class="aj-field aj-field-product">
+                            <label for="aj-producto-search">Producto (nombre, código o SKU)</label>
+                            <div class="ingredient-picker aj-picker">
+                                <input type="search"
+                                       id="aj-producto-search"
+                                       name="Formulario.ProductoTexto"
+                                       class="ingredient-search"
+                                       value="@Model.Formulario.ProductoTexto"
+                                       autocomplete="off"
+                                       spellcheck="false"
+                                       placeholder="Escribe nombre, código o código de barras…"
+                                       role="combobox"
+                                       aria-autocomplete="list"
+                                       aria-expanded="false"
+                                       aria-controls="aj-producto-options" />
+                                <div class="ingredient-options aj-options" id="aj-producto-options" role="listbox" hidden></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="aj-selected-card" id="aj-selected-card" hidden>
+                        <div class="aj-selected-head">
+                            <div>
+                                <strong id="aj-sel-name">—</strong>
+                                <small id="aj-sel-meta">—</small>
+                            </div>
+                            <div class="aj-selected-stock">
+                                <span>Existencia actual</span>
+                                <strong><span id="aj-sel-stock">0</span> <em id="aj-sel-unit">Unidad</em></strong>
+                            </div>
+                        </div>
+                        <p class="aj-inline-warn" id="aj-sel-warn-toma" hidden>Este producto participa actualmente en una toma física abierta en esta sucursal. Registrar un ajuste exigirá recontarlo en la toma.</p>
+                        <p class="aj-inline-warn" id="aj-sel-warn-receta" hidden>Este producto preparado descuenta insumos automáticamente al venderse en el POS. Verifica si el ajuste debe aplicarse aquí o directamente a sus insumos.</p>
+                    </div>
+
+                    <div class="aj-field-row aj-field-row--move">
+                        <fieldset class="aj-type-group">
+                            <legend>Tipo de movimiento</legend>
+                            <div class="aj-type-toggle">
+                                <label class="aj-type-option is-entrada">
+                                    <input type="radio" name="Formulario.TipoMovimiento" value="Entrada" checked="@(Model.Formulario.TipoMovimiento != "Salida")" />
+                                    <span>+ Entrada</span>
+                                </label>
+                                <label class="aj-type-option is-salida">
+                                    <input type="radio" name="Formulario.TipoMovimiento" value="Salida" checked="@(Model.Formulario.TipoMovimiento == "Salida")" />
+                                    <span>− Salida</span>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <label class="aj-field">
+                            <span>Cantidad a ajustar</span>
+                            <div class="aj-qty-wrap">
+                                <input type="number"
+                                       name="Formulario.CantidadTexto"
+                                       id="aj-cantidad"
+                                       min="0.001"
+                                       max="99999999999.999"
+                                       step="0.001"
+                                       inputmode="decimal"
+                                       value="@Model.Formulario.CantidadTexto"
+                                       placeholder="0.000"
+                                       required />
+                                <span class="aj-qty-unit" id="aj-qty-unit">Unidad</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <label class="aj-field">
+                        <span>Motivo u observación</span>
+                        <textarea name="Formulario.Observacion"
+                                  id="aj-observacion"
+                                  rows="2"
+                                  maxlength="300"
+                                  required
+                                  placeholder="Ej. Merma por producto dañado, conteo verificado, reposición de bodega…">@Model.Formulario.Observacion</textarea>
+                    </label>
+                </div>
+
+                <aside class="aj-preview-panel" aria-live="polite">
+                    <span class="eyebrow">VISTA PREVIA DEL AJUSTE</span>
+                    <h3>Resumen de existencias</h3>
+                    <dl class="aj-preview-list">
+                        <div>
+                            <dt>Existencia actual</dt>
+                            <dd id="aj-prev-actual">—</dd>
+                        </div>
+                        <div>
+                            <dt id="aj-prev-move-label">Entrada</dt>
+                            <dd id="aj-prev-delta" class="is-neutral">—</dd>
+                        </div>
+                        <div class="aj-preview-total">
+                            <dt>Existencia resultante</dt>
+                            <dd id="aj-prev-result">—</dd>
+                        </div>
+                    </dl>
+                    <p class="aj-preview-alert" id="aj-prev-alert" hidden></p>
+                    <button type="button" class="primary-button aj-confirm-trigger" id="aj-open-confirm">
+                        Confirmar y registrar ajuste
+                    </button>
+                </aside>
+            </div>
+        </form>
+    </section>
+
+    <section class="cg-section-card aj-history-card" aria-labelledby="aj-history-title">
+        <div class="cg-table-head">
+            <div>
+                <span class="eyebrow">KARDEX · TRAZABILIDAD</span>
+                <h2 id="aj-history-title">Historial de ajustes</h2>
+                <p>Consulta entradas y salidas registradas con existencias anteriores, posteriores y responsable.</p>
+            </div>
+            <div class="aj-history-pills" id="aj-history-pills" hidden="@(historial is null)">
+                <span class="cg-result-count" id="aj-hist-total">@totalRegistros @(totalRegistros == 1 ? "ajuste" : "ajustes")</span>
+                <span class="aj-pill is-in" id="aj-hist-in">@((historial?.TotalEntradas ?? 0)) @((historial?.TotalEntradas ?? 0) == 1 ? "entrada" : "entradas")</span>
+                <span class="aj-pill is-out" id="aj-hist-out">@((historial?.TotalSalidas ?? 0)) @((historial?.TotalSalidas ?? 0) == 1 ? "salida" : "salidas")</span>
+            </div>
+        </div>
+
+        <form method="get" class="admin-module-filter aj-filters" id="aj-history-form">
+            <input type="hidden" name="tamano" id="aj-filter-tamano" value="@Model.TamanoPagina" />
+            <input type="hidden" name="orden" id="aj-filter-orden" value="@Model.OrdenarPor" />
+            <input type="hidden" name="dir" id="aj-filter-dir" value="@Model.Direccion" />
+            <input type="hidden" name="pagina" id="aj-filter-pagina" value="1" />
+            <label>
+                Desde
+                <input type="date" id="aj-filter-desde" name="desde" value="@Model.Desde.ToString("yyyy-MM-dd", inv)" max="@Model.Hoy.ToString("yyyy-MM-dd", inv)" required />
+            </label>
+            <label>
+                Hasta
+                <input type="date" id="aj-filter-hasta" name="hasta" value="@Model.Hasta.ToString("yyyy-MM-dd", inv)" max="@Model.Hoy.ToString("yyyy-MM-dd", inv)" required />
+            </label>
+            @if (Model.EsSuperadmin)
+            {
+                <label>
+                    Sucursal
+                    <select id="aj-filter-sucursal" name="sucursalId">
+                        <option value="all" selected="@(Model.SucursalFiltroId == "all")">Todas las sucursales</option>
+                        @foreach (var s in Model.Sucursales)
+                        {
+                            <option value="@s.Id" selected="@(Model.SucursalFiltroId == s.Id)">@s.Nombre</option>
+                        }
+                    </select>
+                </label>
+            }
+            <label>
+                Tipo de movimiento
+                <select id="aj-filter-tipo" name="tipo">
+                    <option value="" selected="@(Model.TipoMovimientoFiltro == "")">Todos</option>
+                    <option value="Entrada" selected="@(Model.TipoMovimientoFiltro == "Entrada")">Entrada (+)</option>
+                    <option value="Salida" selected="@(Model.TipoMovimientoFiltro == "Salida")">Salida (−)</option>
+                </select>
+            </label>
+            <label class="aj-filter-search">
+                Producto, SKU o motivo
+                <input type="search" id="aj-filter-q" name="q" value="@Model.ConsultaHistorial" placeholder="Nombre, código o motivo…" />
+            </label>
+            <button type="submit" class="filter-button">Consultar</button>
+            <a class="cg-clear-filter" id="aj-filter-reset" asp-action="Index">Restablecer</a>
+        </form>
+
+        <div class="aj-table-toolbar">
+            <label class="aj-page-size-control">
+                <span>Mostrar</span>
+                <select id="aj-page-size" aria-label="Registros por página">
+                    @foreach (var size in Model.TamanosPaginaPermitidos)
+                    {
+                        <option value="@size" selected="@(Model.TamanoPagina == size)">@size</option>
+                    }
+                </select>
+                <span>registros</span>
+            </label>
+            <div class="aj-table-status">
+                <span id="aj-hist-loading" class="aj-loading-badge" hidden>Actualizando…</span>
+                <span id="aj-hist-range" class="aj-range-text" hidden="@(!tieneFilas)">Mostrando @desdeRegistro–@hastaRegistro de @totalRegistros @(totalRegistros == 1 ? "registro" : "registros")</span>
+            </div>
+        </div>
+
+        <div class="error-banner" id="aj-history-error" role="alert" hidden="@(!tieneError)">@Model.ErrorConsulta</div>
+
+        <div class="branch-empty aj-empty" id="aj-history-empty" hidden="@(tieneError || tieneFilas)">
+            <strong>No hay ajustes en el período seleccionado</strong>
+            <span>Prueba ampliando el rango de fechas o restableciendo los filtros.</span>
+        </div>
+
+        <div class="cg-ledger-table-wrap" id="aj-history-table-wrap" hidden="@(!tieneFilas)">
+            <table class="admin-module-table aj-history-table"
+                   id="aj-history-table"
+                   data-sort-col="@Model.OrdenarPor"
+                   data-sort-dir="@Model.Direccion"
+                   data-page="@paginaActual"
+                   data-page-size="@Model.TamanoPagina">
+                <thead>
+                    <tr>
+                        <th aria-sort="@SortState("fecha")"><button type="button" class="aj-sort-btn" data-sort-col="fecha">Fecha y hora <span class="aj-sort-icon" aria-hidden="true"></span></button></th>
+                        <th aria-sort="@SortState("producto")"><button type="button" class="aj-sort-btn" data-sort-col="producto">Producto <span class="aj-sort-icon" aria-hidden="true"></span></button></th>
+                        <th aria-sort="@SortState("sucursal")"><button type="button" class="aj-sort-btn" data-sort-col="sucursal">Sucursal <span class="aj-sort-icon" aria-hidden="true"></span></button></th>
+                        <th aria-sort="@SortState("tipo")"><button type="button" class="aj-sort-btn" data-sort-col="tipo">Tipo <span class="aj-sort-icon" aria-hidden="true"></span></button></th>
+                        <th class="aj-num" aria-sort="@SortState("cantidad")"><button type="button" class="aj-sort-btn" data-sort-col="cantidad">Cantidad <span class="aj-sort-icon" aria-hidden="true"></span></button></th>
+                        <th class="aj-num" aria-sort="@SortState("anterior")"><button type="button" class="aj-sort-btn" data-sort-col="anterior">Exist. anterior <span class="aj-sort-icon" aria-hidden="true"></span></button></th>
+                        <th class="aj-num" aria-sort="@SortState("posterior")"><button type="button" class="aj-sort-btn" data-sort-col="posterior">Exist. posterior <span class="aj-sort-icon" aria-hidden="true"></span></button></th>
+                        <th>Motivo</th>
+                        <th aria-sort="@SortState("responsable")"><button type="button" class="aj-sort-btn" data-sort-col="responsable">Responsable <span class="aj-sort-icon" aria-hidden="true"></span></button></th>
+                    </tr>
+                </thead>
+                <tbody id="aj-history-tbody">
+                    @if (historial is not null)
+                    {
+                        foreach (var row in historial.Filas)
+                        {
+                            var esEntrada = row.Cantidad > 0;
+                            var origen = ReglasAjusteInventario.FormatearOrigen(row.Referencia);
+                            <tr>
+                                <td class="aj-date">@row.FechaHora.AddHours(-6).ToString("dd/MM/yyyy HH:mm", inv)</td>
+                                <td>
+                                    <div class="aj-prod-cell">
+                                        <strong>@row.ProductoNombre</strong>
+                                        <small>@(string.IsNullOrWhiteSpace(row.Codigo) ? row.Unidad : $"{row.Codigo} · {row.Unidad}")</small>
+                                    </div>
+                                </td>
+                                <td>@row.SucursalNombre</td>
+                                <td>
+                                    <span class="aj-pill @(esEntrada ? "is-in" : "is-out")">@(esEntrada ? "Entrada" : "Salida")</span>
+                                    <small class="aj-origin">@origen</small>
+                                </td>
+                                <td class="aj-num @(esEntrada ? "aj-delta-in" : "aj-delta-out")">
+                                    <strong>@row.Cantidad.ToString("+0.###;-0.###;0", inv)</strong>
+                                    <small>@row.Unidad</small>
+                                </td>
+                                <td class="aj-num">@(row.ExistenciaAnterior?.ToString("0.###", inv) ?? "—")</td>
+                                <td class="aj-num aj-after">@(row.ExistenciaPosterior?.ToString("0.###", inv) ?? "—")</td>
+                                <td class="aj-note-cell">@(string.IsNullOrWhiteSpace(row.Observacion) ? "—" : row.Observacion)</td>
+                                <td class="aj-user-cell">@row.UsuarioResponsable</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <nav class="aj-pagination" id="aj-pagination" aria-label="Paginación de historial de ajustes" hidden="@(!tieneFilas)">
+            <span id="aj-page-info">Página @paginaActual de @totalPaginas · @totalRegistros @(totalRegistros == 1 ? "registro" : "registros")</span>
+            <div class="aj-page-controls" id="aj-page-controls">
+                @if (paginaActual > 1)
+                {
+                    <a class="aj-page-btn" data-page="@(paginaActual - 1)" asp-action="Index"
+                       asp-route-sucursalId="@Model.SucursalFiltroId"
+                       asp-route-desde="@Model.Desde.ToString("yyyy-MM-dd", inv)"
+                       asp-route-hasta="@Model.Hasta.ToString("yyyy-MM-dd", inv)"
+                       asp-route-tipo="@Model.TipoMovimientoFiltro"
+                       asp-route-q="@Model.ConsultaHistorial"
+                       asp-route-pagina="@(paginaActual - 1)"
+                       asp-route-tamano="@Model.TamanoPagina"
+                       asp-route-orden="@Model.OrdenarPor"
+                       asp-route-dir="@Model.Direccion">← Anterior</a>
+                }
+                @for (var p = Math.Max(1, paginaActual - 2); p <= Math.Min(totalPaginas, paginaActual + 2); p++)
+                {
+                    <a class="aj-page-btn @(p == paginaActual ? "is-current" : "")" data-page="@p" asp-action="Index"
+                       asp-route-sucursalId="@Model.SucursalFiltroId"
+                       asp-route-desde="@Model.Desde.ToString("yyyy-MM-dd", inv)"
+                       asp-route-hasta="@Model.Hasta.ToString("yyyy-MM-dd", inv)"
+                       asp-route-tipo="@Model.TipoMovimientoFiltro"
+                       asp-route-q="@Model.ConsultaHistorial"
+                       asp-route-pagina="@p"
+                       asp-route-tamano="@Model.TamanoPagina"
+                       asp-route-orden="@Model.OrdenarPor"
+                       asp-route-dir="@Model.Direccion"
+                       aria-current="@(p == paginaActual ? "page" : null)">@p</a>
+                }
+                @if (paginaActual < totalPaginas)
+                {
+                    <a class="aj-page-btn" data-page="@(paginaActual + 1)" asp-action="Index"
+                       asp-route-sucursalId="@Model.SucursalFiltroId"
+                       asp-route-desde="@Model.Desde.ToString("yyyy-MM-dd", inv)"
+                       asp-route-hasta="@Model.Hasta.ToString("yyyy-MM-dd", inv)"
+                       asp-route-tipo="@Model.TipoMovimientoFiltro"
+                       asp-route-q="@Model.ConsultaHistorial"
+                       asp-route-pagina="@(paginaActual + 1)"
+                       asp-route-tamano="@Model.TamanoPagina"
+                       asp-route-orden="@Model.OrdenarPor"
+                       asp-route-dir="@Model.Direccion">Siguiente →</a>
+                }
+            </div>
+        </nav>
+    </section>
+</section>
+
+<dialog id="aj-confirm-dialog" class="admin-module-dialog aj-dialog" aria-labelledby="aj-confirm-title">
+    <form method="dialog" class="aj-dialog-inner">
+        <header>
+            <div>
+                <span class="eyebrow">CONFIRMAR MOVIMIENTO</span>
+                <h2 id="aj-confirm-title">¿Registrar ajuste de inventario?</h2>
+            </div>
+            <button type="button" class="aj-dialog-close" data-aj-close aria-label="Cerrar">×</button>
+        </header>
+        <dl class="aj-confirm-summary">
+            <div><dt>Sucursal</dt><dd id="aj-c-branch">—</dd></div>
+            <div><dt>Producto</dt><dd id="aj-c-product">—</dd></div>
+            <div><dt>Tipo de movimiento</dt><dd id="aj-c-type">—</dd></div>
+            <div><dt>Cantidad</dt><dd id="aj-c-qty">—</dd></div>
+            <div><dt>Existencia actual → resultante</dt><dd id="aj-c-stock">—</dd></div>
+            <div><dt>Motivo</dt><dd id="aj-c-note">—</dd></div>
+        </dl>
+        <p class="aj-confirm-note">Esta acción actualizará inmediatamente las existencias de la sucursal y quedará registrada en el kardex y la bitácora.</p>
+        <footer>
+            <button type="button" class="secondary-button" data-aj-close>Volver a revisar</button>
+            <button type="button" class="primary-button" id="aj-confirm-submit">Confirmar y guardar</button>
+        </footer>
+    </form>
+</dialog>
+
+@section Scripts {
+    <script src="~/inventario-ajustes.js" asp-append-version="true" defer></script>
+}

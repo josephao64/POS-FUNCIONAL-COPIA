@@ -1,0 +1,254 @@
+# Cada push a main construye la app .NET 10 (backend-dotnet) y redespliega rest.sistemi.com.gt.
+# Usa los mismos secrets que deploy-prod.yml:
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS
+#   SUPERADMIN_BOOTSTRAP_TOKEN (opcional; al menos 32 bytes para crear la primera cuenta .NET).
+# En el servidor: /home/deploy/rest (ver deploy/rest/deploy.sh). HTTPS: Caddy compartido de /opt/proxy.
+name: Deploy rest.sistemi.com.gt
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-rest
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: control_operativo
+          POSTGRES_USER: control_operativo
+          POSTGRES_PASSWORD: qa-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U control_operativo -d control_operativo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar .NET SDK fijado por el proyecto
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend-dotnet/global.json
+
+      - name: Reutilizar paquetes NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend-dotnet/**/*.csproj', 'backend-dotnet/global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Instalar cliente PostgreSQL para el fixture efímero
+        run: |
+          # Los runners de GitHub ya incluyen psql y createdb; solo se instala si faltan.
+          if ! command -v psql >/dev/null || ! command -v createdb >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --yes postgresql-client
+          fi
+
+      - name: Instalar Node para comparar el reporte legado
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Restaurar dependencias del backend legado
+        working-directory: backend
+        run: npm ci
+
+      - name: Probar recuperación de recordatorios de agenda
+        working-directory: backend
+        run: node --test scripts/agenda-reminders.test.js
+
+      - name: Probar escrituras HTTP en una aplicación y base aisladas
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 15
+        run: node "PRUEBAS QA/qa-http.cjs" --smoke --rabbit
+
+      - name: Restaurar y compilar solución
+        working-directory: backend-dotnet
+        run: |
+          dotnet restore ControlOperativo.sln
+          dotnet build ControlOperativo.sln --configuration Release --no-restore
+
+      - name: Preparar esquema y migraciones en PostgreSQL efímero
+        working-directory: backend-dotnet
+        env:
+          PGPASSWORD: qa-only-password
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -h localhost -U control_operativo -d control_operativo -f ../backend/db/schema.sql
+          for migration in ../backend/db/migrations/*.sql; do
+            psql -X -v ON_ERROR_STOP=1 -h localhost -U control_operativo -d control_operativo -f "$migration"
+          done
+          psql -X -v ON_ERROR_STOP=1 -h localhost -U control_operativo -d control_operativo -f ControlOperativo.Checks/fixtures/pos-fixture.sql
+
+      - name: Verificar pertenencia empresarial y barrera de despliegue
+        working-directory: backend-dotnet
+        env:
+          PGPASSWORD: qa-only-password
+          QA_TEST_CONNECTION: "Host=localhost;Port=5432;Database=control_operativo_empresa_test;Username=control_operativo;Password=qa-only-password"
+        run: |
+          set -euo pipefail
+          createdb -h localhost -U control_operativo -T control_operativo control_operativo_empresa_test
+          psql -X -v ON_ERROR_STOP=1 -h localhost -U control_operativo -d control_operativo_empresa_test -f ../backend/db/migrations/078_identidad_empresa_actual.sql
+          dotnet run --project ControlOperativo.Checks --configuration Release --no-build -- --empresa-fixture
+
+      - name: Probar rutas de recetas del backend legado
+        working-directory: backend
+        env:
+          DATABASE_URL: postgres://control_operativo:qa-only-password@localhost:5432/control_operativo
+          JWT_SECRET: qa-only-secret-for-recetas-route-checks-32chars
+        run: npm run test:recetas
+
+      - name: Ejecutar checks funcionales y de alcance
+        working-directory: backend-dotnet
+        run: dotnet run --project ControlOperativo.Checks --configuration Release --no-build
+
+      - name: Probar registro de mermas en PostgreSQL aislado
+        env:
+          PGPASSWORD: qa-only-password
+          QA_TEST_CONNECTION: "Host=localhost;Port=5432;Database=control_operativo_mermas_test;Username=control_operativo;Password=qa-only-password"
+        run: |
+          createdb -h localhost -U control_operativo control_operativo_mermas_test
+          dotnet run --project backend-dotnet/ControlOperativo.Checks --configuration Release --no-build -- --mermas
+
+      - name: Crear bases aisladas para bodega y traslados
+        env:
+          PGPASSWORD: qa-only-password
+        run: |
+          set -euo pipefail
+          createdb -h localhost -U control_operativo control_operativo_traslados_test
+          createdb -h localhost -U control_operativo control_operativo_bodega_test
+
+      - name: Probar integración y permisos de traslados entre sucursales
+        working-directory: backend-dotnet
+        env:
+          QA_TEST_CONNECTION: "Host=localhost;Port=5432;Database=control_operativo_traslados_test;Username=control_operativo;Password=qa-only-password"
+        run: dotnet run --project ControlOperativo.Checks --configuration Release --no-build -- --traslados-inventario
+
+      - name: Probar integración de pedidos, bodega, recepciones y diferencias
+        working-directory: backend-dotnet
+        env:
+          QA_TEST_CONNECTION: "Host=localhost;Port=5432;Database=control_operativo_bodega_test;Username=control_operativo;Password=qa-only-password"
+        run: dotnet run --project ControlOperativo.Checks --configuration Release --no-build -- --bodega-central
+
+      - name: Probar persistencia de preferencias del Dashboard
+        working-directory: backend-dotnet
+        env:
+          QA_TEST_CONNECTION: "Host=localhost;Port=5432;Database=control_operativo_bodega_test;Username=control_operativo;Password=qa-only-password"
+        run: dotnet run --project ControlOperativo.Checks --configuration Release --no-build -- --dashboard-preferencias
+
+      - name: Verificar persistencia y conciliación con PostgreSQL temporal
+        working-directory: backend-dotnet
+        env:
+          QA_TEST_CONNECTION: Host=localhost;Port=5432;Database=control_operativo;Username=control_operativo;Password=qa-only-password
+        run: dotnet run --project ControlOperativo.Checks --configuration Release --no-build -- --pos-fixture
+
+      - name: Comparar cifras del reporte Node y .NET
+        working-directory: backend
+        env:
+          DATABASE_URL: postgres://control_operativo:qa-only-password@localhost:5432/control_operativo
+          JWT_SECRET: qa-only-secret-for-dotnet-parity-checks-32chars
+          QA_NODE_PORT: 5055
+        run: node scripts/compare-dotnet-results.js
+
+  # Se ejecuta en paralelo con «validate». Solo deja la imagen en el servidor (image.tar.gz); «deploy» la activa.
+  # «validate» ya no frena el despliegue: si falla, la ejecución queda en rojo y hay que corregir o revertir.
+  imagen:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir imagen
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if docker build -f backend-dotnet/Dockerfile --build-arg APP_VERSION="$GITHUB_SHA" -t "control-operativo-web:$GITHUB_SHA" .; then
+              docker save "control-operativo-web:$GITHUB_SHA" -o "$RUNNER_TEMP/image.tar"
+              exit 0
+            fi
+            sleep $((attempt * 15))
+          done
+          exit 1
+
+      - name: Configurar SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Subir imagen al servidor
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          SSH="ssh -i ~/.ssh/id_deploy"
+          $SSH "$TARGET" 'mkdir -p /home/deploy/rest/migrations'
+          gzip -c "${{ runner.temp }}/image.tar" | $SSH "$TARGET" 'cat > /home/deploy/rest/image.tar.gz'
+
+  deploy:
+    needs: [imagen]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Subir archivos al servidor
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          scp -i ~/.ssh/id_deploy \
+            deploy/rest/docker-compose.yml \
+            deploy/rest/deploy.sh \
+            deploy/rest/backup-db.sh \
+            backend-dotnet/scripts/migrate-db.sh \
+            backend/db/schema.sql \
+            "$TARGET":/home/deploy/rest/
+          scp -i ~/.ssh/id_deploy backend/db/migrations/*.sql "$TARGET":/home/deploy/rest/migrations/
+
+      - name: Desplegar
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+          APP_VERSION: ${{ github.sha }}
+        run: ssh -i ~/.ssh/id_deploy "$TARGET" "bash /home/deploy/rest/deploy.sh $APP_VERSION"
+
+      - name: Configurar código de alta inicial .NET
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+          BOOTSTRAP_TOKEN: ${{ secrets.SUPERADMIN_BOOTSTRAP_TOKEN }}
+        run: |
+          printf '%s\n' "$BOOTSTRAP_TOKEN" | ssh -i ~/.ssh/id_deploy "$TARGET" 'cd /home/deploy/rest && touch .env && chmod 600 .env && tmp=$(mktemp) && (grep -v "^SUPERADMIN_BOOTSTRAP_TOKEN=" .env || true) > "$tmp" && printf "SUPERADMIN_BOOTSTRAP_TOKEN=" >> "$tmp" && cat >> "$tmp" && mv "$tmp" .env && chmod 600 .env && docker compose up -d web'
+
+      - name: Verificar salud pública
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS https://rest.sistemi.com.gt/health; then echo; exit 0; fi
+            sleep 5
+          done
+          echo "healthcheck público falló" >&2; exit 1

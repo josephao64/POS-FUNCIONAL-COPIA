@@ -1,0 +1,99 @@
+/* Piezas compartidas por Dashboard, Agenda y Proveedores. */
+.fx-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.fx-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.fx-badge--vencido,.fx-badge--vencida{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-border)}
+.fx-badge--hoy{background:var(--warn-bg);color:var(--warn-text);border-color:var(--warn-border)}
+.fx-badge--proximo,.fx-badge--pendiente{background:var(--info-bg);color:var(--info);border-color:var(--info-border)}
+.fx-badge--parcial{background:var(--partial-bg);color:var(--partial);border-color:var(--partial-border)}
+.fx-badge--completado,.fx-badge--pagada{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-border)}
+
+.fx-backdrop{position:fixed;inset:0;z-index:1200;background:var(--backdrop);display:grid;place-items:center;padding:12px}
+.fx-modal{width:min(860px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface-soft);border-radius:14px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.3);color:var(--ink)}
+.fx-modal--sm{width:min(520px,100%)}
+.fx-modal header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.fx-modal header h2{margin:0;font-size:22px}.fx-modal header p{margin:2px 0 0;color:var(--ink-muted);font-size:13px}
+.fx-modal header>button{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:var(--ink-muted)}
+.fx-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.fx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.fx-stat span{display:block;font-size:12px;color:var(--ink-muted);font-weight:600}.fx-stat b{font-size:18px}
+.fx-table{width:100%;border-collapse:collapse;font-size:13px}
+.fx-table th{text-align:left;color:var(--ink-muted);font-weight:700;padding:7px 6px;border-bottom:1px solid var(--line)}
+.fx-table td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.fx-table .num{text-align:right;white-space:nowrap}
+.fx-btn{border:1px solid var(--brand-border);background:#fff;color:var(--brand-text);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:700;font:inherit;font-size:13px}
+.fx-btn--primary{border-color:var(--brand);background:var(--brand);color:#fff}
+.fx-btn:disabled{opacity:.6;cursor:default}
+.fx-link{border:0;background:none;color:var(--brand-text);font-weight:700;cursor:pointer;padding:0;font:inherit;font-size:13px;text-decoration:underline}
+.fx-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fx-form label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.fx-form label.full{grid-column:1/-1}
+.fx-form input,.fx-form select,.fx-form textarea{border:1px solid var(--line-strong);border-radius:7px;padding:8px;font:inherit;font-size:14px;background:#fff}
+.fx-form small{color:var(--ink-muted);font-weight:400}
+.fx-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.fx-empty{color:var(--ink-muted);font-size:14px;padding:10px 0}
+@media(max-width:720px){
+  .fx-form{grid-template-columns:1fr}
+  .fx-table--stack thead{display:none}
+  .fx-table--stack tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .fx-table--stack td{border:0;padding:0}
+  .fx-table--stack td[data-label]::before{content:attr(data-label) ": ";color:var(--ink-muted);font-weight:600}
+  .fx-table--stack .num{text-align:left}
+}
+
+/* Ayuda contextual ⓘ: hover en escritorio, toque en teléfono */
+.fx-infotip{position:relative;display:inline-flex;vertical-align:middle;margin-left:4px}
+.fx-infotip-btn{border:0;background:none;padding:0 2px;line-height:1;font-size:15px;color:var(--brand);cursor:pointer;min-width:24px;min-height:24px}
+.fx-infotip-texto{position:absolute;z-index:40;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);width:max-content;max-width:min(260px,80vw);
+  background:var(--brand-dark);color:#fff;font-size:12px;font-weight:400;line-height:1.35;padding:8px 10px;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.2);
+  visibility:hidden;opacity:0;transition:opacity .12s;pointer-events:none;white-space:normal;text-align:left}
+.fx-infotip--abierto .fx-infotip-texto{visibility:visible;opacity:1}
+@media(hover:hover){.fx-infotip:hover .fx-infotip-texto,.fx-infotip-btn:focus-visible+.fx-infotip-texto{visibility:visible;opacity:1}}
+@media(max-width:600px){.fx-infotip-texto{left:auto;right:-8px;transform:none}}
+
+/* Solicitudes de corrección de cierres */
+.solcor-pendiente{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;border-left:4px solid var(--warn);background:var(--warn-bg)}
+.solcor-pendiente small{display:block;color:var(--ink-muted)}
+.solcor-historial{margin:0;padding-left:18px;display:grid;gap:8px;font-size:13px}
+.solcor-historial ul{margin:2px 0 0;padding-left:16px}
+
+/* Comprobantes: botones grandes para el celular */
+.fx-adjunto{display:grid;gap:6px}
+.fx-adjunto-botones{display:flex;gap:8px;flex-wrap:wrap}
+.fx-adjunto-botones .fx-btn{flex:1 1 150px;min-height:44px;font-size:14px}
+.fx-adjunto-ayuda{color:var(--ink-muted);font-size:12px;font-weight:400}
+.fx-adjunto-elegido{display:flex;align-items:center;gap:10px;padding:6px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.fx-adjunto-elegido img{width:56px;height:56px;object-fit:cover;border-radius:6px}
+.fx-adjunto-icono{font-size:28px}
+.fx-adjunto-nombre{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.fx-adjunto-eliminado{color:var(--ink-muted);font-size:12px;font-style:italic}
+
+/* Bancos: tarjetas de cuenta */
+.bancos-cuentas{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.bancos-cuenta header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.bancos-cuenta header small{display:block;color:var(--ink-muted);font-size:12px}
+.bancos-saldo{margin:8px 0 4px;font-size:24px;font-weight:800;color:var(--brand-dark)}
+.bancos-saldo small{display:block;font-size:12px;font-weight:600;color:var(--ink-muted)}
+.bancos-cuenta dl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 6px}
+.bancos-cuenta dt{font-size:11px;color:var(--ink-muted);font-weight:600}.bancos-cuenta dd{margin:0;font-size:13px;font-weight:700}
+
+/* Bancos: listado de cuentas con la seleccionada resaltada */
+.bancos-fila{cursor:pointer}
+.bancos-fila:hover td{background:var(--surface-soft)}
+.bancos-fila--sel td{background:var(--brand-soft)!important}
+.bancos-fila--sel td:first-child{box-shadow:inset 4px 0 0 var(--brand)}
+.bancos-detalle{border-color:var(--brand-border)}
+
+/* Liquidar: instrucciones a confirmar */
+.liq-instrucciones{display:grid;gap:8px;margin-bottom:6px}
+.liq-instr{padding:10px 12px;border-left:4px solid var(--warn)}
+.liq-instr--ok{border-left-color:var(--ok);background:var(--ok-bg)}
+.liq-instr--no{border-left-color:var(--danger)}
+.liq-instr-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.liq-instr-det{display:block;color:var(--ink-muted);font-size:12px;margin-top:2px}
+.liq-instr-acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.liq-instr-acc .fx-btn{min-height:40px}
+
+/* Bancos: selector principal Banco / Cuenta */
+.bancos-selector{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+.bancos-selector label{display:grid;gap:4px;font-size:13px;font-weight:700;flex:1 1 220px}
+.bancos-selector select{border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;font:inherit;font-weight:400;background:#fff}

@@ -1,0 +1,46 @@
+@using ControlOperativo.Application.Abstractions
+@model NoDisponibleCentral
+@{
+    ViewData["Title"] = "Mercadería no disponible";
+    var historial = Model.Historial.ToLookup(x => x.Operacion);
+    var gt = System.Globalization.CultureInfo.GetCultureInfo("es-GT");
+}
+<link rel="stylesheet" href="~/inventario-traslados.css" asp-append-version="true" />
+<section class="branch-page admin-module ti-page">
+    <header class="branch-heading admin-module-heading">
+        <div><span class="eyebrow">Bodega Central · Productos e inventario</span><h1>Mercadería no disponible</h1></div>
+        <a class="secondary-link" href="/inventario/traslados?tab=inventario">Volver a existencias</a>
+    </header>
+    @if (TempData["Error"] is string error) { <div class="error-banner" role="alert">@error</div> }
+    @if (TempData["Success"] is string ok) { <div class="success-banner" role="status">@ok</div> }
+    <p>Para separar mercadería usa el ajuste por daño o vencimiento en Existencias. Solo la reincorporación devuelve unidades al saldo disponible. Para devolverla a un proveedor con rebaja de su cuenta por pagar usa Compras y proveedores › Encargos y devoluciones; la opción «Devuelto al proveedor» de esta página no genera crédito.</p>
+    @if (Model.Retenciones.Count == 0) { <p class="ti-empty-stock">No hay retenciones registradas.</p> }
+    @foreach (var r in Model.Retenciones)
+    {
+        <details class="cg-section-card">
+            <summary>@r.Nombre · @(r.Clase == "Danado" ? "Dañado" : "Vencido") · Pendiente @r.Pendiente.ToString("0.###") de @r.Cantidad.ToString("0.###") @r.Unidad · @(r.Costo > 0 && r.Pendiente > r.SinCostoPendiente ? $"Q {((r.Pendiente-r.SinCostoPendiente)*r.Costo).ToString("N2",gt)}" : "Sin costo")@(r.SinCostoPendiente > 0 ? $" · {r.SinCostoPendiente:0.###} {r.Unidad} pendientes de valorización" : "")</summary>
+            <p>@r.Creado.ToUniversalTime().AddHours(-6).ToString("dd/MM/yyyy HH:mm") · @r.Usuario · @r.Motivo · @r.Operacion</p>
+            @foreach (var h in historial[r.Operacion])
+            {
+                <p>@h.Creado.ToUniversalTime().AddHours(-6).ToString("dd/MM/yyyy HH:mm") · @h.Usuario · @h.Destino · @h.Cantidad.ToString("0.###") @r.Unidad · @h.Motivo</p>
+            }
+            @if (r.Pendiente > 0 && User.IsInRole("superadmin"))
+            {
+                <form asp-action="ResolverRetencion" method="post" class="ti-fields">
+                    <input type="hidden" name="id" value="@Guid.NewGuid()" />
+                    <input type="hidden" name="operacion" value="@r.Operacion" />
+                    <label>Cantidad<input required type="number" name="cantidad" min="0.001" max="@r.Pendiente.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.001" /></label>
+                    <label>Resolución<select name="destino" required>
+                        <option value="">Selecciona el destino</option>
+                        @if (r.Clase == "Danado" && (r.Costo > 0 || r.SinCostoPendiente >= r.Pendiente)) { <option value="Reincorporar">Reincorporar tras inspección</option> }
+                        <option value="Proveedor">Devuelto al proveedor</option>
+                        <option value="Perdida">Pérdida confirmada</option>
+                        <option value="Descarte">Descarte o destrucción</option>
+                    </select></label>
+                    <label>Motivo y referencia<input required name="motivo" maxlength="300" /></label>
+                    <button class="primary-link">Registrar resolución</button>
+                </form>
+            }
+        </details>
+    }
+</section>

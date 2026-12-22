@@ -1,0 +1,45 @@
+# Stack taqueria en el servidor compartido. Ver backend/deploy/README (variables en .env).
+# Solo postgres:   docker compose up -d postgres
+# Todo (API):      docker compose --profile api up -d
+name: taqueria
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: taqueria
+      POSTGRES_USER: taqueria
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requerido en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taqueria -d taqueria"]
+      interval: 5s
+      retries: 20
+
+  api:
+    image: taqueria-api:latest
+    restart: unless-stopped
+    profiles: ["api"]
+    env_file: .env
+    environment:
+      PORT: 8080
+      DATABASE_URL: postgres://taqueria:${DB_PASSWORD}@postgres:5432/taqueria
+      # JWT_SECRET, ALLOWED_ORIGINS vienen de .env (no se versionan)
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      internal: {}
+      proxy:
+        aliases: [taqueria-api]
+
+networks:
+  internal: {}
+  proxy:
+    external: true
+
+volumes:
+  pgdata: {}

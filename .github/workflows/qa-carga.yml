@@ -1,0 +1,27 @@
+name: Carga HTTP .NET
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  carga:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Medir resultados por ruta
+        shell: bash
+        run: |
+          set -o pipefail
+          node "PRUEBAS QA/qa-http.cjs" --carga | tee qa-carga.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-carga
+          path: qa-carga.log

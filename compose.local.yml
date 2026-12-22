@@ -1,0 +1,100 @@
+name: taqueria-local
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.2-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: sistemi
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-sistemi-rabbit-local}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && su-exec rabbitmq rabbitmq-diagnostics -q check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: taqueria
+      POSTGRES_USER: taqueria
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taqueria -d taqueria"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: postgres:16-alpine
+    restart: "no"
+    entrypoint: ["/bin/sh", "/scripts/migrate-db.sh"]
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: taqueria
+      PGUSER: taqueria
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backend/db/migrations:/migrations:ro
+      - ./backend-dotnet/scripts/migrate-db.sh:/scripts/migrate-db.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: backend-dotnet/Dockerfile
+      target: development
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "1"
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=taqueria;Username=taqueria;Password=${DB_PASSWORD};Maximum Pool Size=${DB_MAX_POOL_SIZE:-90}
+      DataProtection__KeysPath: /keys
+      TicketsPdf__RabbitHost: rabbitmq
+      TicketsPdf__RabbitUser: sistemi
+      TicketsPdf__RabbitPassword: ${RABBITMQ_PASSWORD:-sistemi-rabbit-local}
+    ports:
+      - "127.0.0.1:${APP_PORT:-5001}:8080"
+    volumes:
+      - ./backend-dotnet:/src
+      - nuget_packages:/root/.nuget/packages
+      - api_domain_bin:/src/ControlOperativo.Domain/bin
+      - api_domain_obj:/src/ControlOperativo.Domain/obj
+      - api_app_bin:/src/ControlOperativo.Application/bin
+      - api_app_obj:/src/ControlOperativo.Application/obj
+      - api_infra_bin:/src/ControlOperativo.Infrastructure/bin
+      - api_infra_obj:/src/ControlOperativo.Infrastructure/obj
+      - api_web_bin:/src/ControlOperativo.Web/bin
+      - api_web_obj:/src/ControlOperativo.Web/obj
+      - data_protection_keys:/keys
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
+  data_protection_keys:
+  rabbitmq_data:
+  nuget_packages:
+  api_domain_bin:
+  api_domain_obj:
+  api_app_bin:
+  api_app_obj:
+  api_infra_bin:
+  api_infra_obj:
+  api_web_bin:
+  api_web_obj:

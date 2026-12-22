@@ -1,0 +1,27 @@
+@model ControlOperativo.Web.Models.SuperadminBootstrapViewModel
+@{
+    ViewData["Title"] = "Crear superadmin inicial";
+    Layout = "_Layout";
+}
+<section class="login-card login-page-card">
+    <div class="login-page-brand">
+        <img src="~/img/sistemi-restaurante-logo.png" asp-append-version="true" alt="SISTEMI Restaurante" />
+        <h1>Crear superadmin inicial</h1>
+        <p>Este paso solo está disponible mientras no exista una cuenta superadmin.</p>
+    </div>
+    <form asp-action="CrearSuperadmin" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="login-error"></div>
+        <label asp-for="Token">Código de inicialización</label>
+        <input asp-for="Token" type="password" autocomplete="one-time-code" required />
+        <span asp-validation-for="Token" class="login-error"></span>
+        <label asp-for="Contrasena">Nueva contraseña</label>
+        <input asp-for="Contrasena" autocomplete="new-password" required />
+        <span asp-validation-for="Contrasena" class="login-error"></span>
+        <label asp-for="ConfirmarContrasena">Confirmar contraseña</label>
+        <input asp-for="ConfirmarContrasena" autocomplete="new-password" required />
+        <span asp-validation-for="ConfirmarContrasena" class="login-error"></span>
+        <button type="submit">Crear superadmin</button>
+    </form>
+    <a class="login-bootstrap-link" asp-action="Ingresar">Volver a iniciar sesión</a>
+</section>

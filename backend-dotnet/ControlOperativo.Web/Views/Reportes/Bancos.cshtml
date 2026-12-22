@@ -1,0 +1,66 @@
+@model ControlOperativo.Web.Models.ReporteBancosViewModel
+@using System.Globalization
+@using ControlOperativo.Web.Controllers
+@{
+    ViewData["Title"] = Model.Titulo;
+    ViewData["ReportScope"] = Model.SucursalId;
+    var culture = CultureInfo.GetCultureInfo("es-GT");
+    string Dinero(decimal monto) => "Q " + monto.ToString("N2", culture);
+}
+<section class="hp-page report-page bank-report-page admin-module">
+    <header class="hp-head admin-module-heading"><div><p class="hp-eyebrow">FINANZAS · REPORTES</p><h1>@Model.Titulo</h1><p>@(Model.SoloCreditos ? "Revisa qué originó cada entrada bancaria y separa depósitos de caja, transferencias y créditos por verificar." : "Compara entradas, salidas y saldos acumulados por cuenta bancaria.")</p></div><a class="hp-button" asp-controller="Bancos" asp-action="Index" asp-route-sucursalId="@Model.SucursalId">Gestionar bancos</a></header>
+    <partial name="_Navegacion" />
+    <form method="get" class="admin-module-filter hp-filters bank-filter-form" novalidate>
+        @if (User.IsInRole("superadmin")) { <div class="report-field bank-filter-branch"><label for="report-branch">Sucursal</label><select id="report-branch" asp-for="SucursalId"><option value="all">Todas las sucursales</option>@foreach (var s in Model.Sucursales) { <option value="@s.Id">@s.Nombre</option> }</select></div> }
+        <div class="bank-period-filter"><span class="bank-period-label">Período</span><div class="bank-date-inputs">
+            <div class="report-field"><label for="report-from">Desde</label><input id="report-from" asp-for="Desde" type="date" asp-format="{0:yyyy-MM-dd}" aria-describedby="from-error" aria-invalid="@((ViewData.ModelState["Desde"]?.Errors.Count > 0).ToString().ToLowerInvariant())"/><span id="from-error" asp-validation-for="Desde"></span></div>
+            <div class="report-field"><label for="report-to">Hasta</label><input id="report-to" asp-for="Hasta" type="date" asp-format="{0:yyyy-MM-dd}" aria-describedby="to-error" aria-invalid="@((ViewData.ModelState["Hasta"]?.Errors.Count > 0).ToString().ToLowerInvariant())"/><span id="to-error" asp-validation-for="Hasta"></span></div>
+        </div><div class="date-range-presets" role="group" aria-label="Período rápido"></div></div>
+        <div class="report-field bank-filter-bank"><label for="report-bank">Banco</label><select id="report-bank" asp-for="Banco" aria-describedby="bank-error" aria-invalid="@((ViewData.ModelState["Banco"]?.Errors.Count > 0).ToString().ToLowerInvariant())"><option value="">Todos los bancos</option>@if (!string.IsNullOrEmpty(Model.Banco) && !Model.Cuentas.Any(c => c.Banco == Model.Banco)) { <option value="@Model.Banco">@Model.Banco</option> }@foreach (var b in Model.Cuentas.Select(c => c.Banco).Distinct().OrderBy(b => b)) { <option value="@b">@b</option> }</select><span id="bank-error" asp-validation-for="Banco"></span></div>
+        <div class="report-field bank-filter-account"><label for="report-account">Cuenta</label><select id="report-account" asp-for="CuentaId" aria-describedby="account-error" aria-invalid="@((ViewData.ModelState["CuentaId"]?.Errors.Count > 0).ToString().ToLowerInvariant())"><option value="">Todas las cuentas</option>@foreach (var c in Model.Cuentas) { <option value="@c.Id">@c.Banco · @c.Numero · @c.Nombre@(!c.Activa ? " (inactiva)" : "")</option> }</select><span id="account-error" asp-validation-for="CuentaId"></span></div>
+        @if (!Model.SoloCreditos) { <div class="report-field bank-filter-nature"><label for="report-nature">Tipo</label><select id="report-nature" asp-for="Naturaleza" aria-describedby="nature-error" aria-invalid="@((ViewData.ModelState["Naturaleza"]?.Errors.Count > 0).ToString().ToLowerInvariant())"><option value="">Todos</option><option value="entrada">Créditos / depósitos</option><option value="salida">Débitos / salidas</option></select><span id="nature-error" asp-validation-for="Naturaleza"></span></div> }
+        <div class="bank-filter-actions"><div class="report-checkbox"><input id="report-cancelled" asp-for="IncluirAnulados"/><label for="report-cancelled">Incluir anulados</label></div><div class="bank-filter-buttons"><button class="hp-button hp-primary" type="submit">Consultar</button><a class="hp-button" asp-action="@Model.Accion">Restablecer filtros</a></div></div>
+    </form>
+    @if (!ViewData.ModelState.IsValid) { <div class="report-error" id="report-error" role="alert" tabindex="-1"><strong>Revisa los filtros.</strong><div asp-validation-summary="All"></div></div> }
+    @if (Model.ErrorConsulta is string error) { <div class="report-error" role="alert">@error</div> }
+    @if (Model.Reporte is { } reporte)
+    {
+        <div class="report-summary"><p><strong>@Model.Desde?.ToString("dd/MM/yyyy") – @Model.Hasta?.ToString("dd/MM/yyyy")</strong><br/>@(Model.SucursalId == "all" ? "Todas las sucursales" : Model.Sucursales.FirstOrDefault(s => s.Id == Model.SucursalId)?.Nombre) · @reporte.Movimientos.Count movimientos</p><div class="report-actions"><a class="hp-button hp-primary" asp-route="@(Model.SoloCreditos ? "CreditosBancariosCsv" : "BancosCsv")" asp-route-desde="@Model.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Hasta?.ToString("yyyy-MM-dd")" asp-route-sucursalId="@Model.SucursalId" asp-route-banco="@Model.Banco" asp-route-cuentaId="@Model.CuentaId" asp-route-naturaleza="@Model.Naturaleza" asp-route-incluirAnulados="@Model.IncluirAnulados">Descargar CSV</a><button class="hp-button" type="button" id="print-report">Imprimir / Guardar PDF</button></div></div>
+        <p class="report-note">El saldo corresponde a toda la cuenta hasta cada movimiento, incluidos los anteriores al periodo y de otras sucursales de la cuenta compartida. Filtrar créditos no elimina los débitos del saldo. Los anulados no afectan el saldo ni los totales. Los saldos de cuentas distintas no se suman.</p>
+        <p class="report-note">@(Model.Banco ?? "Todos los bancos") · @(Model.CuentaId is null ? "Todas las cuentas" : Model.Cuentas.First(c => c.Id == Model.CuentaId).Numero) · @(Model.Naturaleza == "entrada" ? "Solo créditos" : Model.Naturaleza == "salida" ? "Solo débitos" : "Créditos y débitos") · @(Model.IncluirAnulados ? "Incluye anulados" : "Solo registrados")</p>
+        @if (Model.SoloCreditos)
+        {
+            var pendientes = reporte.CreditosPorCategoria.FirstOrDefault(x => x.Nombre == "Otros créditos por conciliar");
+            <p class="report-business-rule"><strong>Cómo leer este reporte:</strong> un crédito bancario no necesariamente es una venta nueva. Los depósitos y liquidaciones trasladan efectivo ya registrado en caja; las transferencias son movimientos entre cuentas propias; los otros créditos necesitan comprobarse con su documento de origen.</p>
+            <div class="report-totals"><span>Créditos bancarios registrados: <strong>@Dinero(reporte.Entradas)</strong></span><span>Movimientos recibidos: <strong>@reporte.Movimientos.Count(x => x.Estado == "Registrado" && x.Naturaleza == "entrada")</strong></span><span>Créditos por conciliar: <strong>@Dinero(pendientes?.Total ?? 0m)</strong></span>@if (Model.IncluirAnulados) { <span>Anulados visibles: <strong>@reporte.Movimientos.Count(x => x.Estado != "Registrado" && x.Naturaleza == "entrada")</strong></span> }</div>
+            @if (reporte.CreditosPorCategoria.Count > 0)
+            {
+                <section class="report-breakdown" aria-labelledby="credit-breakdown-title">
+                    <div><h2 id="credit-breakdown-title">Composición de los créditos</h2><p>Clasificación según el origen registrado. Solo los créditos vigentes forman los totales.</p></div>
+                    <div class="hp-table-wrap" role="region" aria-label="Composición de créditos bancarios" tabindex="0"><table class="admin-module-table hp-table report-breakdown-table"><thead><tr><th scope="col">Origen de negocio</th><th scope="col">Lectura</th><th scope="col" class="hp-num">Movimientos</th><th scope="col" class="hp-num">Total</th></tr></thead><tbody>
+                    @foreach (var categoria in reporte.CreditosPorCategoria)
+                    {
+                        var lectura = categoria.Nombre switch
+                        {
+                            "Efectivo liquidado o depositado" => "Efectivo trasladado desde caja o módulo de depósitos; no lo sumes otra vez como venta.",
+                            "Transferencias entre cuentas" => "Traslado entre cuentas propias; no representa ingreso nuevo del negocio.",
+                            "Ajustes de conciliación" => "Regularización de saldo; verifica el cierre bancario y su soporte.",
+                            _ => "Crédito sin origen operativo específico; valida el comprobante antes de clasificarlo como ingreso."
+                        };
+                        <tr><th scope="row">@categoria.Nombre</th><td>@lectura</td><td class="hp-num">@categoria.Movimientos</td><td class="hp-num"><strong>@Dinero(categoria.Total)</strong></td></tr>
+                    }
+                    </tbody><tfoot><tr><th scope="row" colspan="2">Total de créditos vigentes</th><td class="hp-num">@reporte.Movimientos.Count(x => x.Estado == "Registrado" && x.Naturaleza == "entrada")</td><td class="hp-num">@Dinero(reporte.Entradas)</td></tr></tfoot></table></div>
+                </section>
+            }
+        }
+        else
+        {
+            <div class="report-totals"><span>Créditos registrados: <strong>@Dinero(reporte.Entradas)</strong></span><span>Débitos registrados: <strong>@Dinero(reporte.Salidas)</strong></span><span>Neto bancario del periodo: <strong>@Dinero(reporte.Neto)</strong></span></div>
+        }
+        <div class="hp-table-wrap" role="region" aria-label="Movimientos bancarios; desplaza para ver todas las columnas" tabindex="0"><table class="admin-module-table hp-table"><caption class="report-caption">@Model.Titulo del periodo</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Cuenta</th><th scope="col">Descripción / referencia</th><th scope="col">Sucursal</th><th scope="col">Origen</th><th scope="col">Estado</th><th scope="col" class="hp-num">Débito</th><th scope="col" class="hp-num">Crédito</th><th scope="col" class="hp-num">Saldo de cuenta</th></tr></thead><tbody>
+        @foreach (var m in reporte.Movimientos) { <tr><td>@m.Fecha.ToString("dd/MM/yyyy")</td><th scope="row">@m.Cuenta</th><td>@m.Descripcion<br/><small>@m.Referencia</small></td><td>@(m.Sucursal ?? "Sin sucursal")</td><td>@ReportesController.OrigenBanco(m.Origen)</td><td>@m.Estado</td><td class="hp-num">@(m.Naturaleza == "salida" ? Dinero(m.Monto) : "—")</td><td class="hp-num">@(m.Naturaleza == "entrada" ? Dinero(m.Monto) : "—")</td><td class="hp-num">@(m.Saldo.HasValue ? Dinero(m.Saldo.Value) : "—")</td></tr> }
+        @if (reporte.Movimientos.Count == 0) { <tr><td colspan="9" class="hp-empty">@(Model.SoloCreditos ? "No hay créditos bancarios registrados con estos filtros. Esto no confirma que no hubo ventas: revisa también los cierres y depósitos de caja." : "No hay movimientos con estos filtros. Prueba otro periodo o restablece los filtros.")</td></tr> }
+        </tbody><tfoot><tr><th scope="row" colspan="6">Totales registrados</th><td class="hp-num">@Dinero(reporte.Salidas)</td><td class="hp-num">@Dinero(reporte.Entradas)</td><td>—</td></tr></tfoot></table></div>
+    }
+</section>
+@section Scripts { <script>document.getElementById('print-report')?.addEventListener('click',()=>window.print());document.getElementById('report-error')?.focus();</script> }

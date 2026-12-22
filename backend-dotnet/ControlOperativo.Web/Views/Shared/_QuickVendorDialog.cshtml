@@ -1,0 +1,10 @@
+@model ControlOperativo.Web.Models.ProveedorRapidoViewModel
+<dialog class="cg-vendor-dialog" data-quick-vendor-dialog aria-labelledby="quick-vendor-title">
+    <section class="cg-vendor-dialog-panel">
+        <header><div><span class="eyebrow">COMPRAS · ALTA RÁPIDA</span><h2 id="quick-vendor-title">Registrar proveedor</h2><p>Completa sus datos comerciales después desde el directorio.</p></div><button type="button" class="cg-vendor-dialog-close" data-vendor-close aria-label="Cerrar">×</button></header>
+        <form asp-controller="Proveedores" asp-action="Rapido" method="post" class="purchase-form cg-quick-vendor-form" data-quick-vendor-form>
+            <div asp-validation-summary="All" class="error-banner" data-vendor-errors role="alert" aria-live="polite" hidden></div>
+            <div data-vendor-form-content><partial name="~/Views/Proveedores/_RapidoForm.cshtml" model="Model" /></div>
+        </form>
+    </section>
+</dialog>

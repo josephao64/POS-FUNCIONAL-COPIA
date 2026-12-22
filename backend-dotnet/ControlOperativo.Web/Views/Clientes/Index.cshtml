@@ -1,0 +1,64 @@
+@model IReadOnlyList<ControlOperativo.Web.Controllers.ClienteNitItem>
+@{
+    ViewData["Title"] = "Clientes";
+    var buscar = ViewBag.Buscar as string ?? "";
+}
+<section class="clientes-page admin-module">
+    <header class="admin-module-heading">
+        <div><small class="eyebrow">ADMINISTRACIÓN</small><h1>Clientes</h1><p>El nombre se recupera automáticamente al ingresar el NIT en el punto de venta.</p></div>
+        <div class="heading-actions"><a class="primary-link" href="#cliente-dialog" data-lv-dialog-open="cliente-dialog" data-lv-fill='{"nit":"","nombre":"","modo":"nuevo"}'>＋ Nuevo cliente</a></div>
+    </header>
+    @if (TempData["Success"] is string message) { <div class="success-banner" role="status">@message</div> }
+
+    <div class="lv">
+        <form method="get" class="admin-module-filter lv-toolbar" role="search">
+            <label class="lv-search"><span class="visually-hidden">Buscar cliente</span><input type="search" name="buscar" value="@buscar" placeholder="Buscar por NIT o nombre" aria-label="Buscar cliente" /></label>
+            <button type="submit">Buscar</button>
+            @if (!string.IsNullOrWhiteSpace(buscar)) { <a class="lv-action" href="/clientes">Limpiar</a> }
+            <span class="lv-count">@Model.Count @(Model.Count == 1 ? "cliente" : "clientes")@(Model.Count >= 200 ? " (máx. 200)" : "")</span>
+        </form>
+        <div class="lv-table-wrap">
+            <table class="lv-table admin-module-table">
+                <thead><tr><th>Cliente</th><th>NIT</th><th class="lv-actions"><span class="visually-hidden">Acciones</span></th></tr></thead>
+                <tbody>
+                @foreach (var cliente in Model)
+                {
+                    <tr data-lv-row tabindex="0">
+                        <td><strong>@cliente.Nombre</strong></td>
+                        <td class="lv-nowrap">@cliente.Nit</td>
+                        <td class="lv-actions"><button type="button" class="lv-action is-primary" data-lv-open data-lv-dialog-open="cliente-dialog"
+                            data-lv-fill="@System.Text.Json.JsonSerializer.Serialize(new { nit = cliente.Nit, nombre = cliente.Nombre, modo = "editar" })">Editar</button></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            @if (Model.Count == 0)
+            {
+                <partial name="_ListaVacia" model="@(new ListaVacia(string.IsNullOrWhiteSpace(buscar) ? "Aún no hay clientes" : "No se encontraron clientes", string.IsNullOrWhiteSpace(buscar) ? "Se agregan al registrar ventas con NIT o con Nuevo cliente." : "Prueba con otro NIT o nombre."))" />
+            }
+        </div>
+    </div>
+</section>
+
+<dialog class="lv-dialog" id="cliente-dialog" data-lv-dialog aria-labelledby="cliente-dialog-title">
+    <form method="post" action="/clientes/guardar">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="modo" value="nuevo" />
+        <header class="lv-dialog-head">
+            <div>
+                <span class="eyebrow">CLIENTES</span>
+                <h2 id="cliente-dialog-title"><span data-lv-show-when="modo:nuevo">Nuevo cliente</span><span data-lv-show-when="modo:editar" hidden>Editar cliente</span></h2>
+                <p>El NIT identifica al cliente; los cambios se aplican solo al pulsar Guardar.</p>
+            </div>
+            <button type="button" class="lv-dialog-close" data-lv-cancel aria-label="Cerrar sin guardar">×</button>
+        </header>
+        <div class="lv-dialog-body">
+            <label>NIT<input name="nit" maxlength="32" required autocomplete="off" data-lv-readonly-when="modo:editar" /></label>
+            <label>Nombre del cliente<input name="nombre" maxlength="160" required autocomplete="off" /></label>
+        </div>
+        <footer class="lv-dialog-foot">
+            <button type="button" class="lv-btn" data-lv-cancel>Cancelar</button>
+            <button type="submit" class="lv-btn is-primary">Guardar</button>
+        </footer>
+    </form>
+</dialog>

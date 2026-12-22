@@ -1,0 +1,20 @@
+@model ControlOperativo.Web.Models.ProveedorFormViewModel
+@{
+    var editing = Model.Id is not null;
+    ViewData["Title"] = editing ? "Editar proveedor" : "Nuevo proveedor";
+}
+<section class="login-card user-form-card supplier-form-card admin-module admin-module-form">
+    <a class="back-link" asp-action="Index">← Volver a proveedores</a>
+    <header class="admin-module-heading">
+        <div>
+            <span class="eyebrow">COMPRAS · CATÁLOGO</span>
+            <h1>@(editing ? "Editar proveedor" : "Nuevo proveedor")</h1>
+            <p>Los días de crédito solo afectan compras nuevas; no cambian vencimientos ya registrados.</p>
+        </div>
+    </header>
+    <form asp-action="@(editing ? "Editar" : "Nuevo")" asp-route-id="@Model.Id" method="post">
+        @Html.AntiForgeryToken()
+        <partial name="_FormularioCampos" model="Model" />
+        <button type="submit">@(editing ? "Guardar cambios" : "Crear proveedor")</button>
+    </form>
+</section>

@@ -1,0 +1,484 @@
+@model ControlOperativo.Web.Models.MenuPosViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Menú del punto de venta";
+    var branchName = Model.Sucursales.FirstOrDefault(x => x.Id == Model.SucursalId)?.Nombre ?? Model.SucursalId;
+
+    var sellable = Model.Productos.Where(p => p.Tipo != "Insumo").ToArray();
+    var insumosCount = Model.Productos.Count - sellable.Length;
+    var visibleCount = sellable.Count(p => p.VisibleEnSucursal);
+    var hiddenCount = sellable.Count(p => !p.VisibleEnSucursal);
+    var branchPriceCount = sellable.Count(p => p.PrecioDeSucursal);
+    var defaultStatusFilter = Model.Visibilidad switch
+    {
+        "ocultos" => "hidden",
+        "todos" => "all",
+        _ => "visible"
+    };
+    var initialSellable = defaultStatusFilter switch
+    {
+        "visible" => sellable.Where(p => p.VisibleEnSucursal).ToArray(),
+        "hidden" => sellable.Where(p => !p.VisibleEnSucursal).ToArray(),
+        _ => sellable
+    };
+    var activeCategoryNames = new HashSet<string>(Model.Categorias.Select(c => c.Nombre.Trim()), StringComparer.OrdinalIgnoreCase);
+    var uncategorizedCount = initialSellable.Count(p => string.IsNullOrWhiteSpace(p.Categoria) || !activeCategoryNames.Contains(p.Categoria.Trim()));
+
+    var categoryCounts = initialSellable.GroupBy(p => p.Categoria.Trim(), StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+    int CountInCategory(string categoryName) => categoryCounts.GetValueOrDefault(categoryName.Trim());
+    var catalog = Model.Productos.Select(p => new
+    {
+        id = p.Id, name = p.Nombre, code = p.Codigo + " " + p.CodigoBarras,
+        type = p.Tipo, category = p.Categoria.Trim(), active = p.Activo, visible = p.Vendible,
+        disponible = p.DisponibleMenu, hiddenCategory = p.CategoriaOcultaPos, enabledInPos = p.VisibleEnSucursal,
+        localPrice = p.PrecioDeSucursal, price = p.PrecioVenta, order = p.OrdenMenu
+    });
+}
+
+<section class="hp-page hp-menu-pos admin-module" id="menu-pos-app" data-branch="@Model.SucursalId" data-branch-name="@branchName" data-default-status="@defaultStatusFilter" data-hidden-categories="@string.Join("|", Model.CategoriasOcultasPos)">
+    <header class="hp-head admin-module-heading mp-heading">
+        <div>
+            <span class="hp-eyebrow">PRODUCTOS Y VENTA · CONFIGURACIÓN POS</span>
+            <h1>Menú del punto de venta</h1>
+            <p>Activa platillos y bebidas, organiza categorías de pantalla y ajusta precios exclusivos para <strong>@branchName</strong>.</p>
+        </div>
+        <div class="heading-actions mp-head-actions">
+            @if (User.IsInRole("superadmin"))
+            {
+                <form method="get" class="mp-branch-picker" aria-label="Seleccionar sucursal">
+                    @if (!string.IsNullOrWhiteSpace(Model.Consulta))
+                    {
+                        <input type="hidden" name="q" value="@Model.Consulta" />
+                    }
+                    <label for="mp-branch-select">Sucursal</label>
+                    <select id="mp-branch-select" name="sucursalId" onchange="this.form.requestSubmit()">
+                        @foreach (var branch in Model.Sucursales)
+                        {
+                            <option value="@branch.Id" selected="@(Model.SucursalId == branch.Id)">@branch.Nombre</option>
+                        }
+                    </select>
+                </form>
+            }
+            <button type="button" class="secondary-link mp-action-btn" data-open-cat-modal>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h7v5H4V6Zm9 0h7v5h-7V6ZM4 13h7v5H4v-5Zm9 0h7v5h-7v-5Z"/></svg>
+                <span>Categorías</span>
+                <span class="mp-badge-inline" data-kpi="cat-count">@Model.Categorias.Count</span>
+            </button>
+            <a class="secondary-link mp-action-btn" href="/productos?sucursalId=@Uri.EscapeDataString(Model.SucursalId)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+                <span>Catálogo de productos</span>
+            </a>
+            <a class="primary-link mp-action-btn" data-product-open href="/productos/nuevo">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <span>Nuevo producto</span>
+            </a>
+        </div>
+    </header>
+
+    <div id="mp-toast" class="mp-toast" role="status" aria-live="polite" hidden></div>
+    @if (TempData["Success"] is string success) { <div class="hp-notice hp-notice-success">@success</div> }
+    @if (TempData["Error"] is string error) { <div class="hp-notice hp-notice-error">@error</div> }
+
+    <!-- Resumen interactivo + Control de alerta de cocina -->
+    <div class="mp-overview-layout">
+        <div class="mp-kpi-grid" role="group" aria-label="Resumen rápido del menú POS">
+            <button type="button" class="mp-kpi-card is-brand" data-kpi-filter="visible" title="Filtrar productos visibles en caja">
+                <div class="mp-kpi-top">
+                    <span class="mp-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M3 9l1.8-5h14.4L21 9M4 9v10h16V9M9 19v-6h6v6"/></svg>
+                    </span>
+                    <span class="mp-kpi-tag">Activos en POS</span>
+                </div>
+                <strong class="mp-kpi-value" data-kpi="visible">@visibleCount</strong>
+                <small>de <span data-kpi="sellable">@sellable.Length</span> productos de venta</small>
+            </button>
+
+            <button type="button" class="mp-kpi-card is-muted" data-kpi-filter="hidden" title="Filtrar productos ocultos o inactivos de caja">
+                <div class="mp-kpi-top">
+                    <span class="mp-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.1 10.1 0 0 1 12 20c-6.5 0-10-8-10-8a18.4 18.4 0 0 1 5.06-5.94M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19M1 1l22 22"/></svg>
+                    </span>
+                    <span class="mp-kpi-tag">Ocultos / inactivos</span>
+                </div>
+                <strong class="mp-kpi-value" data-kpi="hidden">@hiddenCount</strong>
+                <small>ocultos, no disponibles o inactivos</small>
+            </button>
+
+            <button type="button" class="mp-kpi-card is-info" data-kpi-filter="branch-price" title="Filtrar productos con precio propio de esta sucursal">
+                <div class="mp-kpi-top">
+                    <span class="mp-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><circle cx="7" cy="7" r="1.5"/></svg>
+                    </span>
+                    <span class="mp-kpi-tag">Tarifa local</span>
+                </div>
+                <strong class="mp-kpi-value" data-kpi="branch-price">@branchPriceCount</strong>
+                <small>con precio de @branchName</small>
+            </button>
+
+            <button type="button" class="mp-kpi-card is-warn" data-kpi-filter="uncategorized" title="Filtrar productos sin categoría POS">
+                <div class="mp-kpi-top">
+                    <span class="mp-kpi-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/><path d="M12 11v4M12 18h.01"/></svg>
+                    </span>
+                    <span class="mp-kpi-tag">Por clasificar</span>
+                </div>
+                <strong class="mp-kpi-value" data-kpi="uncategorized">@uncategorizedCount</strong>
+                <small>sin categoría asignada</small>
+            </button>
+        </div>
+
+        <aside class="mp-sound-card @(Model.SonidoCocinaActivo ? "is-on" : "is-off")" id="mp-sound-card" aria-label="Sonido del área de cocina">
+            <div class="mp-sound-info">
+                <span class="mp-sound-avatar" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path class="mp-sound-waves" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                </span>
+                <div>
+                    <div class="mp-sound-title-row">
+                        <h2>Sonido de cocina</h2>
+                        <span class="mp-sound-badge" id="mp-sound-badge">@(Model.SonidoCocinaActivo ? "Activo" : "Silenciado")</span>
+                    </div>
+                    <p>Alerta sonora al entrar una nueva comanda en <strong>@branchName</strong>.</p>
+                </div>
+            </div>
+            <div class="mp-sound-actions">
+                <form action="/cocina-configuracion/sonido" method="post" class="mp-inline-form js-sound-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                    <input type="hidden" name="sonidoNuevaOrden" value="@(Model.SonidoCocinaActivo ? "false" : "true")" id="mp-sound-next-val" />
+                    <input type="hidden" name="returnUrl" value="/productos/menu-pos?sucursalId=@Uri.EscapeDataString(Model.SucursalId)&q=@Uri.EscapeDataString(Model.Consulta)" />
+                    <button type="submit" class="mp-switch-pill @(Model.SonidoCocinaActivo ? "is-on" : "")" id="mp-sound-toggle-btn" aria-label="@(Model.SonidoCocinaActivo ? "Silenciar sonido de cocina" : "Activar sonido de cocina")">
+                        <span class="mp-switch-dot" aria-hidden="true"></span>
+                        <span id="mp-sound-toggle-label">@(Model.SonidoCocinaActivo ? "Sonido encendido" : "Sonido silenciado")</span>
+                    </button>
+                </form>
+                <button type="button" class="mp-btn mp-btn-outline mp-btn-sm" id="menu-pos-test-kitchen-sound">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    <span>Probar</span>
+                </button>
+                <a class="mp-btn mp-btn-ghost mp-btn-sm" href="/cocina-configuracion?sucursalId=@Uri.EscapeDataString(Model.SucursalId)" title="Ir a configuración completa de cocina e impresoras">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+                    <span>Cocina</span>
+                </a>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Configuración operativa compacta del POS por sucursal -->
+    @{
+        var showGuidesCfg = ViewData["MostrarGuiasPos"] as bool? ?? true;
+        var allowNoStockCfg = ViewData["PermitirVentaSinExistenciasPos"] as bool? ?? false;
+    }
+    <form action="/pos/configuracion/sucursal/formulario" method="post" class="hp-panel" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;margin-bottom:10px">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+        <span style="font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap">Config. POS</span>
+        <label title="Muestra ayudas visuales para guiar al cajero durante la venta en @branchName." style="display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-size:12.5px;font-weight:600;color:#0f172a;cursor:pointer">
+            <input type="checkbox" name="mostrarGuias" value="true" checked="@showGuidesCfg" style="width:15px;height:15px;margin:0" />
+            <span>Mensajes de guía</span>
+        </label>
+        <label title="Permite vender productos/variantes y enviar comandas sin stock ni receta, quita advertencias de inventario en el POS y no descuenta existencias reales mientras esté activo." style="display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border:1px solid @(allowNoStockCfg ? "#f59e0b" : "#cbd5e1");border-radius:8px;background:@(allowNoStockCfg ? "#fffbeb" : "#f8fafc");font-size:12.5px;font-weight:600;color:#0f172a;cursor:pointer">
+            <input type="checkbox" name="permitirVentaSinExistencias" value="true" checked="@allowNoStockCfg" style="width:15px;height:15px;margin:0" />
+            <span>Ventas sin existencias</span>
+            <span style="font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:@(allowNoStockCfg ? "#fef3c7" : "#e2e8f0");color:@(allowNoStockCfg ? "#92400e" : "#475569")">@(allowNoStockCfg ? "Modo pruebas" : "Control normal")</span>
+        </label>
+        <button type="submit" class="mp-btn mp-btn-outline mp-btn-sm" style="margin-left:auto">Guardar</button>
+    </form>
+    <section class="hp-panel mp-cat-panel" aria-label="Categorías del punto de venta">
+        <div class="mp-cat-header">
+            <div>
+                <h2>Categorías del POS</h2>
+                <p>Filtra el catálogo por categoría. Adminístralas desde Editar categorías.</p>
+            </div>
+            <div class="mp-cat-header-actions">
+                <button type="button" class="mp-btn mp-btn-outline" data-open-cat-modal title="Renombrar o desactivar categorías">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    <span>Editar categorías</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="mp-category-picker" id="mp-category-picker">
+            <button type="button" class="mp-category-picker-toggle" id="mp-category-picker-toggle" aria-haspopup="listbox" aria-controls="mp-category-picker-menu" aria-expanded="false">
+                <span class="mp-category-picker-copy">
+                    <span class="mp-category-picker-label" id="mp-category-picker-label">Todas las categorías</span>
+                    <span class="mp-chip-count" data-cat-count="__all__">@initialSellable.Length</span>
+                </span>
+                <svg class="mp-category-picker-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+            </button>
+            <div class="mp-category-picker-menu" id="mp-category-picker-menu" hidden>
+                <label class="mp-category-picker-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg>
+                    <input type="search" id="mp-category-picker-search" placeholder="Buscar categoría…" autocomplete="off" aria-label="Buscar categoría" />
+                </label>
+                <div class="mp-category-picker-options" role="listbox" aria-label="Categorías del POS">
+                    <button type="button" role="option" aria-selected="true" class="mp-category-picker-option is-selected" data-category-option data-category-label="Todas las categorías" data-cat-filter="__all__">
+                        <span>Todas las categorías</span>
+                        <span class="mp-chip-count" data-cat-count="__all__">@initialSellable.Length</span>
+                    </button>
+                    @foreach (var category in Model.Categorias)
+                    {
+                        var isHiddenCat = Model.CategoriasOcultasPos.Contains(category.Nombre.Trim());
+                        <button type="button" role="option" aria-selected="false" class="mp-category-picker-option" data-category-option data-category-label="@(isHiddenCat ? $"{category.Nombre} (Oculta en POS)" : category.Nombre)" data-cat-filter="@category.Nombre" data-cat-chip-name="@category.Nombre" data-cat-hidden-pos="@(isHiddenCat ? "true" : "false")" hidden="@(isHiddenCat && defaultStatusFilter == "visible")">
+                            <span>@category.Nombre @if (isHiddenCat) { <small>(Oculta en POS)</small> }</span>
+                            <span class="mp-chip-count" data-cat-count="@category.Nombre">@CountInCategory(category.Nombre)</span>
+                        </button>
+                    }
+                    <button type="button" role="option" aria-selected="false" class="mp-category-picker-option is-uncategorized" data-category-option data-category-label="Sin categoría" data-cat-filter="__none__">
+                        <span>Sin categoría</span>
+                        <span class="mp-chip-count" data-cat-count="__none__">@uncategorizedCount</span>
+                    </button>
+                    <p class="mp-category-picker-empty" id="mp-category-picker-empty" hidden>No hay categorías que coincidan.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Catálogo dinámico de productos en caja -->
+    <section class="hp-panel mp-products-panel" aria-label="Productos del punto de venta">
+        <div class="mp-toolbar">
+            <form method="get" class="mp-search-box" id="mp-search-form">
+                <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                <label class="visually-hidden" for="menu-query">Buscar producto</label>
+                <svg class="mp-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                <input id="menu-query" type="search" name="q" value="@Model.Consulta" placeholder="Buscar producto, código o categoría…" autocomplete="off" />
+                <button type="button" class="mp-search-clear" id="mp-search-clear" aria-label="Limpiar búsqueda" hidden>×</button>
+            </form>
+
+            <div class="mp-toolbar-filters">
+                <div class="mp-segmented" id="mp-type-pills" role="group" aria-label="Tipo de producto">
+                    <button type="button" class="mp-seg-btn @(sellable.Length > 0 ? "is-active" : "")" data-type-filter="sellable">De venta <span>@sellable.Length</span></button>
+                    <button type="button" class="mp-seg-btn" data-type-filter="NoTransformado">Directos</button>
+                    <button type="button" class="mp-seg-btn" data-type-filter="Transformado">Preparados</button>
+                    @if (insumosCount > 0)
+                    {
+                        <button type="button" class="mp-seg-btn @(sellable.Length == 0 ? "is-active" : "")" data-type-filter="Insumo">Insumos <span>@insumosCount</span></button>
+                    }
+                    <button type="button" class="mp-seg-btn" data-type-filter="all">Todos</button>
+                </div>
+
+                <div class="mp-segmented" id="mp-status-pills" role="group" aria-label="Estado en caja">
+                    <button type="button" class="mp-seg-btn @(defaultStatusFilter == "visible" ? "is-active" : "")" data-status-filter="visible">En caja</button>
+                    <button type="button" class="mp-seg-btn @(defaultStatusFilter == "hidden" ? "is-active" : "")" data-status-filter="hidden">Ocultos / inactivos</button>
+                    <button type="button" class="mp-seg-btn @(defaultStatusFilter == "all" ? "is-active" : "")" data-status-filter="all">Todos</button>
+                    <button type="button" class="mp-seg-btn" data-status-filter="branch-price">Precio local</button>
+                </div>
+
+                <div class="mp-view-toggle" role="group" aria-label="Modo de visualización">
+                    <button type="button" class="mp-view-btn is-active" data-view-mode="grid" title="Vista de tarjetas interactivas" aria-label="Vista de tarjetas">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                        <span>Tarjetas</span>
+                    </button>
+                    <button type="button" class="mp-view-btn" data-view-mode="table" title="Vista de tabla compacta" aria-label="Vista de tabla compacta">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                        <span>Lista</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="mp-results-bar">
+            <span id="mp-results-count" role="status">Mostrando <strong>@initialSellable.Length</strong> productos</span>
+            <label class="mp-select-all-label">
+                <input type="checkbox" id="mp-select-all" />
+                <span>Seleccionar todos los productos filtrados</span>
+            </label>
+            <button type="button" class="mp-reset-filters" id="mp-reset-filters" hidden>Restablecer filtros</button>
+        </div>
+
+        <div class="mp-bulk-toolbar" id="mp-bulk-toolbar" hidden>
+            <div class="mp-bulk-summary"><strong id="mp-selected-count">0</strong><span>productos seleccionados</span></div>
+            <div class="mp-bulk-actions">
+                <label class="mp-bulk-category-label" for="mp-bulk-category">Asignar categoría</label>
+                <select id="mp-bulk-category" aria-label="Categoría para asignación masiva">
+                    <option value="">Selecciona categoría…</option>
+                    @foreach (var category in Model.Categorias)
+                    {
+                        <option value="@category.Nombre">@category.Nombre</option>
+                    }
+                </select>
+                <button type="button" class="mp-btn mp-btn-sm mp-btn-primary" data-bulk-action="assign-category">Asignar</button>
+                <button type="button" class="mp-btn mp-btn-sm mp-btn-outline" data-bulk-action="remove-category">Quitar categoría</button>
+                <span class="mp-bulk-divider" aria-hidden="true"></span>
+                <button type="button" class="mp-btn mp-btn-sm mp-btn-outline" data-bulk-action="activate">Activar en menú</button>
+                <button type="button" class="mp-btn mp-btn-sm mp-btn-outline" data-bulk-action="deactivate">Desactivar del menú</button>
+                <button type="button" class="mp-btn mp-btn-sm mp-btn-ghost" id="mp-clear-selection">Limpiar selección</button>
+            </div>
+        </div>
+
+        <div id="mp-catalog-status" role="status" aria-live="polite" hidden></div>
+        <script type="application/json" id="mp-catalog-data">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(catalog))</script>
+        <!-- VISTA 1: TARJETAS INTERACTIVAS -->
+        <div class="mp-card-grid" id="mp-grid-view">
+            @await Html.PartialAsync("_MenuPosItems", Model)
+        </div>
+
+        <!-- VISTA 2: TABLA COMPACTA INTERACTIVA -->
+        <div class="hp-table-wrap mp-table-wrap" id="mp-table-view" hidden>
+            <table class="admin-module-table hp-table menu-pos-table">
+                <thead>
+                    <tr>
+                        <th>Seleccionar / En caja</th>
+                        <th>Producto</th>
+                        <th>Categoría POS</th>
+                        <th>Precio en @branchName</th>
+                        <th>Existencia</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                </tbody>
+            </table>
+        </div>
+
+        <nav id="mp-page-controls" class="mp-results-bar" aria-label="Páginas del menú" hidden>
+            <button type="button" class="mp-btn mp-btn-outline" data-menu-page="-1">Anterior</button>
+            <span id="mp-page-label"></span>
+            <button type="button" class="mp-btn mp-btn-outline" data-menu-page="1">Siguiente</button>
+        </nav>
+        <dialog id="mp-bulk-confirm-dialog" class="mp-dialog mp-bulk-confirm-dialog" aria-labelledby="mp-bulk-dialog-title">
+            <div class="mp-dialog-card">
+                <header class="mp-dialog-head">
+                    <div><span class="hp-eyebrow">@branchName</span><h2 id="mp-bulk-dialog-title">Confirmar cambios masivos</h2></div>
+                    <button type="button" class="mp-dialog-close" data-close-bulk-dialog aria-label="Cerrar ventana">×</button>
+                </header>
+                <div class="mp-dialog-body">
+                    <form id="mp-bulk-antiforgery" hidden>@Html.AntiForgeryToken()</form>
+                    <p id="mp-bulk-confirm-message" class="mp-bulk-confirm-message"></p>
+                    <dl class="mp-bulk-confirm-details">
+                        <div><dt>Productos afectados</dt><dd id="mp-bulk-confirm-count">0</dd></div>
+                        <div><dt>Sucursal</dt><dd>@branchName</dd></div>
+                    </dl>
+                    <div class="mp-dialog-actions">
+                        <button type="button" class="mp-btn mp-btn-outline" data-close-bulk-dialog>Cancelar</button>
+                        <button type="button" class="mp-btn mp-btn-primary" id="mp-bulk-confirm-submit">Confirmar cambio</button>
+                    </div>
+                    <p class="mp-bulk-confirm-error" id="mp-bulk-confirm-error" role="alert" hidden></p>
+                </div>
+            </div>
+        </dialog>
+        <div class="mp-empty-state" id="mp-empty-state" @(initialSellable.Length == 0 ? "" : "hidden")>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <strong>No hay productos que coincidan con este filtro</strong>
+            <p>Prueba otra palabra clave, cambia el filtro a «Ocultos / inactivos» o «Todos» para reactivar productos en esta sucursal.</p>
+            <button type="button" class="mp-btn mp-btn-outline" id="mp-empty-reset">Ver todos los productos de venta</button>
+        </div>
+    </section>
+<!-- Diálogo: Administrar categorías POS -->
+<dialog id="mp-categories-dialog" class="mp-dialog mp-categories-dialog" aria-labelledby="mp-cat-dialog-title">
+    <div class="mp-dialog-card">
+        <header class="mp-dialog-head">
+            <div>
+                <span class="hp-eyebrow">@branchName</span>
+                <h2 id="mp-cat-dialog-title">Administrar categorías</h2>
+                <p>Organiza las categorías del punto de venta. Al desactivar una categoría, sus productos quedan sin categoría en esta sucursal.</p>
+            </div>
+            <button type="button" class="mp-dialog-close" data-close-cat-modal aria-label="Cerrar ventana">×</button>
+        </header>
+        <div class="mp-dialog-body">
+            <form action="/productos/menu-pos/categorias" method="post" class="mp-modal-add-cat js-add-cat-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                <label class="mp-category-field">Nueva categoría
+                    <input name="Nombre" maxlength="80" required placeholder="Ej. Postres" />
+                </label>
+                <button type="submit" class="mp-btn mp-btn-primary">Agregar categoría</button>
+            </form>
+
+            <div class="mp-modal-cat-list" id="mp-modal-cat-list">
+                @if (Model.Categorias.Count == 0)
+                {
+                    <p class="mp-empty-inline" id="mp-modal-cat-empty">Todavía no hay categorías activas.</p>
+                }
+                @foreach (var category in Model.Categorias)
+                {
+                    <div class="mp-modal-cat-row" data-modal-cat-id="@category.Id" data-modal-cat-name="@category.Nombre">
+                        <form action="/productos/menu-pos/categorias/@category.Id/editar" method="post" class="mp-modal-cat-edit js-rename-cat-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                            <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                            <label class="mp-category-field">Nombre
+                                <input name="Nombre" maxlength="80" required value="@category.Nombre" />
+                            </label>
+                            <label class="mp-category-field">Orden
+                                <input name="Orden" type="number" min="0" required value="@category.Orden" />
+                            </label>
+                            <span class="mp-category-count"><strong data-cat-count="@category.Nombre">@CountInCategory(category.Nombre)</strong><span>Productos</span></span>
+                            <button type="submit" class="mp-btn mp-btn-sm mp-btn-outline">Guardar</button>
+                        </form>
+                        <form action="/productos/menu-pos/categorias/@category.Id/desactivar" method="post" class="js-deactivate-cat-form" data-cat-name="@category.Nombre">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                            <input type="hidden" name="q" value="@Model.Consulta" />
+                            <button type="submit" class="mp-btn mp-btn-sm mp-btn-danger">Desactivar</button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</dialog>
+
+<!-- Diálogo rápido de precio (para vista de tabla compacta) -->
+<dialog id="mp-price-dialog" class="mp-dialog mp-dialog-sm" aria-labelledby="mp-price-dialog-title">
+    <div class="mp-dialog-card">
+        <header class="mp-dialog-head">
+            <div>
+                <span class="hp-eyebrow">TARIFA DE SUCURSAL · @branchName</span>
+                <h2 id="mp-price-dialog-title">Ajustar precio</h2>
+                <p id="mp-price-dialog-sub">Este precio aplicará únicamente en esta sucursal.</p>
+            </div>
+            <button type="button" class="mp-dialog-close" data-close-price-modal aria-label="Cerrar">×</button>
+        </header>
+        <div class="mp-dialog-body">
+            <form method="post" id="mp-modal-price-form" class="mp-modal-price-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                <label class="mp-modal-price-label" for="mp-modal-price-input">Precio de venta (Q)</label>
+                <div class="mp-currency-field is-lg">
+                    <span>Q</span>
+                    <input id="mp-modal-price-input" name="Precio" type="number" min="0.01" step="0.01" required />
+                </div>
+                <div class="mp-modal-price-actions">
+                    <button type="button" class="mp-btn mp-btn-ghost" data-close-price-modal>Cancelar</button>
+                    <button type="submit" class="mp-btn mp-btn-primary">Guardar precio local</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</dialog>
+
+</section>
+
+<!-- Diálogos compartidos del editor de ficha de producto -->
+<dialog id="product-editor-dialog" class="product-editor-dialog" aria-labelledby="product-dialog-title" aria-describedby="product-dialog-description">
+    <header class="product-dialog-heading">
+        <div>
+            <span class="eyebrow">CATÁLOGO · INVENTARIO</span>
+            <h2 id="product-dialog-title">Editar producto</h2>
+            <p id="product-dialog-description">Configura el producto y su receta sin salir del menú POS.</p>
+        </div>
+        <button type="button" class="product-dialog-close" data-product-close aria-label="Cerrar formulario de producto">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+    </header>
+    <div class="product-dialog-status" role="status" aria-live="polite" hidden></div>
+    <div class="product-modal-content" id="product-modal-content"></div>
+</dialog>
+<dialog id="product-discard-dialog" class="product-discard-dialog" aria-labelledby="product-discard-title">
+    <h2 id="product-discard-title">¿Descartar los cambios?</h2>
+    <p>Los datos que escribiste no se guardarán.</p>
+    <div>
+        <button type="button" class="secondary-button" data-product-keep autofocus>Seguir editando</button>
+        <button type="button" class="primary-button" data-product-discard>Descartar cambios</button>
+    </div>
+</dialog>
+
+@section Scripts {
+    <script src="~/product-editor.js" asp-append-version="true"></script>
+    <script src="~/product-catalog.js" asp-append-version="true"></script>
+    <script src="~/menu-pos.js" asp-append-version="true"></script>
+}

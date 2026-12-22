@@ -1,0 +1,29 @@
+@model ControlOperativo.Application.Abstractions.ComplementosProducto
+@{ ViewData["Title"] = "Complementos"; }
+
+<section class="product-editor-page admin-module admin-module-form">
+    <a class="back-link" asp-controller="Productos" asp-action="Editar" asp-route-id="@Model.Id">← Volver al producto</a>
+    <header class="product-editor-heading admin-module-heading">
+        <div><span class="eyebrow">CATÁLOGO · PUNTO DE VENTA</span><h1>Complementos de @Model.Nombre</h1></div>
+    </header>
+    @if (TempData["Error"] is string error) { <div class="error-banner" role="alert">@error</div> }
+    @if (TempData["Success"] is string success) { <div class="success-banner" role="status">@success</div> }
+    <form asp-action="Guardar" asp-route-id="@Model.Id" method="post" class="product-editor-form">
+        <section class="product-editor-section">
+            <h2>Productos vinculados</h2>
+            <p>Si marcas opciones, el cajero elegirá un complemento obligatorio por unidad vendida. El precio será el del producto principal.</p>
+            <p>Si dejas todas sin marcar, el producto se venderá sin complemento. El catálogo y las ventas anteriores conservan sus registros.</p>
+            @if (Model.Opciones.Count == 0) { <p>No hay otros productos directos activos para vincular.</p> }
+            <div class="product-editor-grid">
+                @foreach (var opcion in Model.Opciones)
+                {
+                    <label class="product-editor-check">
+                        <input type="checkbox" name="opciones" value="@opcion.Id" checked="@opcion.Vinculado" />
+                        <span>@opcion.Nombre · @opcion.Unidad @(!opcion.Disponible ? " · Ya no disponible. Desmarca esta opción." : "")</span>
+                    </label>
+                }
+            </div>
+        </section>
+        <button type="submit" class="primary-button">Guardar complementos</button>
+    </form>
+</section>

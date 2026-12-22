@@ -1,0 +1,49 @@
+@model BitacoraViewModel
+@{
+    ViewData["Title"] = "Bitácora";
+    var routeValues = new Dictionary<string, string?> {
+        ["Desde"] = Model.Desde?.ToString("yyyy-MM-dd"), ["Hasta"] = Model.Hasta?.ToString("yyyy-MM-dd"),
+        ["SucursalId"] = Model.SucursalId, ["UsuarioUid"] = Model.UsuarioUid, ["Modulo"] = Model.Modulo,
+        ["Accion"] = Model.Accion, ["Resultado"] = Model.Resultado, ["Texto"] = Model.Texto,
+        ["PorPagina"] = Model.PorPagina.ToString()
+    };
+}
+<section class="audit-page admin-module">
+    <header class="audit-heading admin-module-heading"><div><h1>Bitácora</h1><p>Actividad reciente del sistema · acceso exclusivo de superadmin</p></div>
+        @if (Model.Datos is not null) { <div class="audit-count"><strong>@Model.Datos.Total.ToString("N0")</strong><span>registros · retención de 30 días</span></div> }
+    </header>
+    @if (!ViewData.ModelState.IsValid) { <div class="audit-error" role="alert">@Html.ValidationSummary(false)</div> }
+    <form method="get" class="admin-module-filter audit-filters">
+        <label>Desde<input asp-for="Desde" /></label><label>Hasta<input asp-for="Hasta" /></label>
+        <label>Sucursal<select asp-for="SucursalId"><option value="">Todas las sucursales</option><option value="global">Global (sin sucursal)</option>@foreach(var s in Model.Opciones!.Sucursales){<option value="@s.Id">@s.Nombre</option>}</select></label>
+        <label>Usuario<select asp-for="UsuarioUid"><option value="">Todos los usuarios</option>@foreach(var u in Model.Opciones!.Usuarios){<option value="@u.Uid">@u.Nombre · @u.Rol</option>}</select></label>
+        <label>Módulo<select asp-for="Modulo"><option value="">Todos los módulos</option>@foreach(var m in Model.Opciones!.Modulos){<option value="@m">@m</option>}</select></label>
+        <label>Acción<select asp-for="Accion"><option value="">Todas las acciones</option>@foreach(var a in Model.Opciones!.Acciones){<option value="@a">@a</option>}</select></label>
+        <label>Resultado<select asp-for="Resultado"><option value="">Todos</option>@foreach(var r in Model.Opciones!.Resultados){<option value="@r">@r</option>}</select></label>
+        <label class="audit-search">Buscar en descripción<input asp-for="Texto" maxlength="100" placeholder="Usuario, movimiento o detalle" /></label>
+        <input type="hidden" name="Pagina" value="1" /><input type="hidden" name="PorPagina" value="@Model.PorPagina" />
+        <div class="audit-filter-actions"><button class="primary-button" type="submit">Aplicar filtros</button><a class="secondary-link" href="/bitacora">Limpiar</a></div>
+    </form>
+    @if (Model.Datos is not null)
+    {
+        <div class="audit-table-wrap"><table class="admin-module-table audit-table"><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Sucursal</th><th>Módulo / acción</th><th>Registro</th><th>Resultado</th><th>Detalle</th></tr></thead><tbody>
+        @foreach(var item in Model.Datos.Items)
+        {
+            <tr><td class="audit-date">@item.FechaHora.HoraGuatemala().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                <td><strong>@item.UsuarioNombre</strong><small>@(item.Rol ?? "")</small></td><td>@(item.SucursalNombre ?? (item.SucursalId is null ? "Global" : item.SucursalId))</td>
+                <td><strong>@item.Modulo</strong><small>@item.Accion</small></td><td>@item.Entidad<small>@(item.EntidadId ?? "")</small></td>
+                <td><span class="audit-result @item.Resultado.ToLowerInvariant()">@item.Resultado</span></td>
+                <td class="audit-description"><span>@item.Descripcion</span>
+                    @if(item.DatosAnteriores is not null || item.DatosNuevos is not null){var changes=ControlOperativo.Web.Presentation.AuditoriaPresentacion.Comparar(item.DatosAnteriores,item.DatosNuevos);<details><summary>Ver cambios</summary>@if(changes.Count>0){<dl class="audit-diff-list">@foreach(var change in changes){<div><dt>@change.Campo</dt><dd><span>@(change.Antes ?? "Sin dato")</span><b aria-hidden="true">→</b><strong>@(change.Despues ?? "Sin dato")</strong></dd></div>}</dl>}else{<p class="audit-diff-empty">No hay diferencias legibles para mostrar.</p>}</details>}
+                </td></tr>
+        }
+        </tbody></table>
+        @if(Model.Datos.Items.Count == 0){<div class="branch-empty"><strong>No hay actividad con estos filtros</strong><span>Amplía el periodo o limpia algunos filtros.</span></div>}
+        </div>
+        @if(Model.Datos.Paginas > 1){<nav class="audit-pagination" aria-label="Paginación">
+            @if(Model.Datos.Pagina > 1){routeValues["Pagina"]=(Model.Datos.Pagina-1).ToString();<a asp-all-route-data="routeValues">← Anterior</a>}else{<span>← Anterior</span>}
+            <strong>Página @Model.Datos.Pagina de @Model.Datos.Paginas</strong>
+            @if(Model.Datos.Pagina < Model.Datos.Paginas){routeValues["Pagina"]=(Model.Datos.Pagina+1).ToString();<a asp-all-route-data="routeValues">Siguiente →</a>}else{<span>Siguiente →</span>}
+        </nav>}
+    }
+</section>

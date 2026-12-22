@@ -1,0 +1,70 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+module.exports = async ({ page, artifacts }) => {
+  await page.setExtraHTTPHeaders({});
+  await page.setViewportSize({ width: 1366, height: 900 });
+  for (const [route, title, count] of [['bancos', 'Movimientos bancarios', 2], ['creditos-bancarios', 'Créditos y depósitos bancarios', 1]]) {
+    const url = `http://127.0.0.1:5088/reportes/${route}`;
+    assert.equal((await page.goto(url)).status(), 200);
+    await page.getByRole('heading', { name: title, exact: true }).waitFor();
+    assert.equal(await page.locator('.hp-table tbody tr').count(), count);
+    assert.match(await page.locator('.report-note').first().innerText(), /anteriores al periodo/);
+    assert.equal(await page.getByLabel('Cuenta', { exact: true }).locator('option').filter({ hasText: 'inactiva' }).count(), 1);
+    if (route === 'creditos-bancarios') {
+      assert.equal(await page.locator('#report-nature').count(), 0);
+      await page.goto(url + '?Naturaleza=salida');
+      assert.equal(await page.locator('.hp-table tbody tr').count(), 1);
+    }
+    await page.getByLabel('Desde', { exact: true }).fill('2026-11-01');
+    await page.getByLabel('Hasta', { exact: true }).fill('2026-11-03');
+    await page.getByLabel('Banco', { exact: true }).selectOption('Banco A');
+    await page.getByLabel('Cuenta', { exact: true }).selectOption('b1');
+    await page.getByLabel('Incluir anulados', { exact: true }).check();
+    await Promise.all([page.waitForURL(/Desde=2026-11-01/), page.getByRole('button', { name: 'Consultar', exact: true }).click()]);
+    assert.equal(await page.locator('.hp-table tbody tr').count(), count + 1);
+    assert.match(await page.locator('.hp-table tbody').innerText(), /Anulado/);
+    assert.match(await page.locator('.hp-table tfoot').innerText(), /Q 100\.00/);
+    const csvUrl = new URL(await page.getByRole('link', { name: 'Descargar CSV' }).getAttribute('href'), url);
+    assert.equal(csvUrl.searchParams.get('cuentaId'), 'b1');
+    assert.equal(csvUrl.searchParams.get('banco'), 'Banco A');
+    const csv = await page.request.get(csvUrl.toString());
+    assert.equal(csv.status(), 200);
+    assert.match(csv.headers()['content-disposition'], /attachment/);
+    assert.match(await csv.text(), /'=REFERENCIA/);
+    assert.match(await csv.text(), /,100,1100/);
+    assert.match(await csv.text(), /,500,\r\n/);
+    await page.screenshot({ path: path.join(artifacts, `${route}-desktop.png`), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.querySelector('.sidebar').getBoundingClientRect().right <= 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.screenshot({ path: path.join(artifacts, `${route}-mobile.png`), fullPage: true });
+    await page.emulateMedia({ media: 'print' });
+    assert.equal(await page.locator('.sidebar').evaluate(el => getComputedStyle(el).display), 'none');
+    assert.equal(await page.locator('.hp-filters').evaluate(el => getComputedStyle(el).display), 'none');
+    await page.emulateMedia({ media: 'screen' });
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto(url + '?Desde=invalida');
+    assert.equal(await page.locator('#report-from').getAttribute('aria-invalid'), 'true');
+    assert.equal(await page.locator('.hp-table').count(), 0);
+    await page.goto(url + '?Banco=Banco%20B&CuentaId=b1');
+    assert.match(await page.getByRole('alert').innerText(), /no pertenece al banco/);
+    await page.setExtraHTTPHeaders({ 'X-Fixture-Scenario': 'empty' });
+    await page.goto(url);
+    assert.match(await page.locator('.hp-empty').innerText(), /No hay movimientos/);
+    await page.setExtraHTTPHeaders({ 'X-Fixture-Scenario': 'error' });
+    assert.equal((await page.goto(url)).status(), 503);
+    assert.match(await page.getByRole('alert').innerText(), /Conservamos los filtros/);
+    assert.equal(await page.getByRole('link', { name: 'Descargar CSV' }).count(), 0);
+    assert.equal((await page.request.get(csvUrl.toString(), { headers: { 'X-Fixture-Scenario': 'error' } })).status(), 503);
+    await page.setExtraHTTPHeaders({ 'X-Fixture-Role': 'admin' });
+    assert.equal((await page.goto(url)).status(), 200);
+    assert.equal(await page.locator('#report-branch').count(), 0);
+    assert.equal((await page.request.get(url + '?SucursalId=all', { headers: { 'X-Fixture-Role': 'admin' } })).status(), 403);
+    assert.equal((await page.request.get(url + '?CuentaId=b3', { headers: { 'X-Fixture-Role': 'admin' } })).status(), 404);
+    assert.equal((await page.request.get(csvUrl.toString(), { headers: { 'X-Fixture-Role': 'cajero' } })).status(), 403);
+    assert.equal((await page.request.get(url, { headers: { 'X-Fixture-Role': 'anonymous' } })).status(), 401);
+    await page.setExtraHTTPHeaders({});
+  }
+  console.log('OK: bancos y créditos, saldo, anulados, filtros, CSV, móvil, impresión, errores y permisos HTTP.');
+};

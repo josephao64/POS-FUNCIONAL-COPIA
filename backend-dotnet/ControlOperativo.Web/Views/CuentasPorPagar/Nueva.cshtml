@@ -1,0 +1,10 @@
+@model ControlOperativo.Web.Models.NuevaCuentaProveedorViewModel
+@{ViewData["Title"]="Registrar factura a crédito";}
+<section class="login-card user-form-card payable-form admin-module admin-module-form"><a class="back-link" asp-action="Index">← Volver a cuentas</a><header class="admin-module-heading"><div><span class="eyebrow">COMPRAS · CRÉDITO</span><h1>Registrar factura</h1><p>El vencimiento se calcula con los días de crédito del proveedor si dejas la fecha vacía.</p></div></header>
+<form asp-action="Nueva" method="post">@Html.AntiForgeryToken()<div asp-validation-summary="ModelOnly" class="login-error"></div>
+<label asp-for="ProveedorId">Proveedor</label><select asp-for="ProveedorId" required><option value="">Selecciona proveedor</option>@foreach(var p in Model.Proveedores){<option value="@p.Id" data-days="@p.DiasCredito">@p.Nombre · @p.DiasCredito días</option>}</select>
+@if(Model.EsSuperadmin){<label asp-for="SucursalId">Sucursal</label><select asp-for="SucursalId" required><option value="">Selecciona sucursal</option>@foreach(var s in Model.Sucursales){<option value="@s.Id">@s.Nombre</option>}</select>}else{<input asp-for="SucursalId" type="hidden"/>}
+<label asp-for="Tipo">Tipo de cuenta</label><select asp-for="Tipo"><option value="credito_proveedor">Crédito proveedor</option><option value="factura_proveedor">Factura proveedor</option><option value="compra_credito">Compra a crédito</option><option value="otro">Otro</option></select>
+<label asp-for="Referencia">Factura / documento</label><input asp-for="Referencia" />
+<div class="form-row"><div><label asp-for="Fecha">Fecha de factura</label><input asp-for="Fecha" type="date" required/></div><div><label asp-for="Vencimiento">Vencimiento manual (opcional)</label><input asp-for="Vencimiento" type="date"/><span asp-validation-for="Vencimiento" class="login-error"></span></div></div>
+<label asp-for="Total">Total de factura (Q)</label><input asp-for="Total" type="number" min="0.01" step="0.01" required/><span asp-validation-for="Total" class="login-error"></span><button type="submit">Guardar cuenta</button></form></section>

@@ -1,0 +1,11 @@
+{
+  "name": "migracion-firestore",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Herramienta de un solo uso: Firestore -> PostgreSQL",
+  "main": "migrate.js",
+  "dependencies": {
+    "firebase-admin": "^13.2.0",
+    "pg": "^8.13.0"
+  }
+}

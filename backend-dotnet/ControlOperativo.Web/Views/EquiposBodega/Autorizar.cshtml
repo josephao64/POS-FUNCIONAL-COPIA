@@ -1,0 +1,19 @@
+@using ControlOperativo.Application.Abstractions
+@{
+    ViewData["Title"] = "Autorizar equipo";
+    var actual = ViewData["EquipoActual"] as EquipoAutorizadoFila;
+}
+<section class="page-header">
+    <div>
+        <h1>Autorizar este equipo</h1>
+        <p>Ingresa el código de un solo uso que generó el administrador para habilitar despachos, recepciones y devoluciones de Bodega Central desde este navegador.</p>
+    </div>
+</section>
+@if (TempData["Success"] is string ok) { <div class="success-banner" role="status">@ok</div> }
+@if (TempData["Error"] is string error) { <div class="error-banner" role="alert" data-page-error>@error</div> }
+<p>Estado actual: @(actual is null ? "este navegador no está autorizado." : $"autorizado como «{actual.Nombre}».")</p>
+<form method="post" action="/inventario/equipos/autorizar" class="ti-filters">
+    @Html.AntiForgeryToken()
+    <label>Código<input name="codigo" required maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="8 caracteres" /></label>
+    <button type="submit" class="primary-button">Autorizar</button>
+</form>

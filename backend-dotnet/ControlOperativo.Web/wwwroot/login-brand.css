@@ -1,0 +1,237 @@
+/* Login identity for SISTEMI Restaurante. */
+body:has(> .login-screen) {
+    height: auto;
+    min-height: 100%;
+    overflow-y: auto;
+}
+
+.login-screen {
+    background: radial-gradient(ellipse at 90% 8%, #e8f0df, transparent 34%), #f5f6f0;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.login-shell {
+    border-color: #e1e8dc;
+    box-shadow: 0 28px 80px rgba(20, 44, 61, .14);
+}
+
+.login-brand-panel {
+    background:
+        linear-gradient(145deg, rgba(11, 31, 44, .46), rgba(10, 31, 43, .86)),
+        url('/img/login-restaurante-optimized.jpg') center / cover no-repeat;
+}
+
+.login-brand-panel::before,
+.login-brand-panel::after {
+    border-color: rgba(163, 218, 103, .2);
+}
+
+.login-brand-mark {
+    border-color: rgba(163, 218, 103, .38);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .24);
+}
+
+.login-brand-lockup small,
+.login-brand-name {
+    color: #c9ed8f;
+}
+
+.login-brand-logo {
+    gap: 12px;
+}
+
+.login-brand-lockup strong {
+    letter-spacing: .12em;
+}
+
+.login-brand-copy h2 {
+    max-width: 12ch;
+    font-size: clamp(34px, 4.2vw, 50px);
+}
+
+.login-form-panel {
+    background: #fbfcf8;
+}
+
+.login-form-heading {
+    margin-bottom: 28px;
+}
+
+.login-submit {
+    justify-content: center;
+    gap: 10px;
+    background: #2f8539;
+    border-color: #2f8539;
+}
+
+.login-submit:hover {
+    background: #26732f;
+    border-color: #26732f;
+}
+
+.login-form-footer {
+    min-height: 28px;
+    justify-content: center;
+}
+
+.login-footer {
+    width: min(100%, 400px);
+    margin: 16px auto 0;
+    text-align: center;
+}
+
+.login-attribution {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin: 0;
+    color: #829096;
+    font-size: 12px;
+}
+
+.login-attribution img {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    border-radius: 50%;
+    background: #fff;
+    object-fit: contain;
+}
+
+.login-attribution strong {
+    color: #273840;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.login-footer .login-version {
+    margin: 25px 0 0;
+    color: #899499;
+    font-size: 11px;
+    letter-spacing: .02em;
+    text-align: center;
+}
+
+@media (max-height: 720px) {
+    .login-screen {
+        padding: 14px 18px;
+    }
+
+    .login-shell {
+        min-height: 0;
+    }
+
+    .login-brand-panel {
+        gap: 20px;
+        padding: 24px 28px;
+    }
+
+    .login-brand-copy {
+        padding-bottom: 34px;
+    }
+
+    .login-brand-copy h2 {
+        font-size: clamp(28px, 3.6vw, 40px);
+    }
+
+    .login-brand-rule {
+        bottom: 18px;
+    }
+
+    .login-form-panel {
+        padding: 22px clamp(24px, 5vw, 48px) 18px;
+    }
+
+    .login-form-heading {
+        margin-bottom: 18px;
+    }
+
+    .login-symbol {
+        width: 42px;
+        height: 42px;
+        margin-bottom: 12px;
+    }
+
+    .login-form-heading h1 {
+        font-size: 28px;
+    }
+
+    .login-form {
+        gap: 14px;
+    }
+
+    .login-input-wrap,
+    .login-submit {
+        min-height: 46px;
+    }
+
+    .login-input-wrap input {
+        height: 44px;
+    }
+
+    .login-form-footer {
+        min-height: 20px;
+        margin-top: 8px;
+    }
+
+    .login-footer {
+        margin-top: 10px;
+    }
+
+    .login-footer .login-version {
+        margin-top: 10px;
+    }
+}
+
+@media (max-width: 760px) {
+    .login-brand-panel {
+        background-position: center 44%;
+    }
+
+    .login-brand-copy h2 {
+        max-width: 18ch;
+        font-size: 30px;
+    }
+
+    .login-footer {
+        margin-top: 4px;
+    }
+
+    .login-footer .login-version {
+        margin-top: 17px;
+    }
+}
+
+@media (max-width: 420px) {
+    .login-attribution {
+        gap: 5px;
+        font-size: 10px;
+    }
+
+    .login-attribution strong {
+        font-size: 10px;
+    }
+}
+
+/* Entrada con SSO (solo administradores), visible solo si el SSO está configurado. */
+.login-sso {
+    margin-top: 14px;
+}
+
+.login-sso-submit {
+    width: 100%;
+    min-height: 48px;
+    border: 1px solid #b7c9c6;
+    border-radius: 12px;
+    background: #fff;
+    color: #1f4f52;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.login-sso-submit:hover {
+    background: #f1f7f6;
+}

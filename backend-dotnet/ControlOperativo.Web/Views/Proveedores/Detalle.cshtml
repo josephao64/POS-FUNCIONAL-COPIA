@@ -1,0 +1,50 @@
+@model ControlOperativo.Web.Models.ProveedorDetalleViewModel
+@using System.Globalization
+@{
+    var data = Model.Data;
+    var provider = data.Proveedor;
+    var gt = CultureInfo.GetCultureInfo("es-GT");
+    ViewData["Title"] = $"Proveedor · {provider.Nombre}";
+    var branches = Model.Sucursales.ToDictionary(x => x.Id, x => x.Nombre);
+}
+<section class="provider-page provider-detail-page admin-module">
+    <a class="provider-back" href="/proveedores?sucursalId=@Uri.EscapeDataString(Model.SucursalId)">← Volver al directorio</a>
+    <header class="provider-head admin-module-heading"><div><span class="provider-eyebrow">DETALLE DEL PROVEEDOR</span><h1>@provider.Nombre</h1><p>@string.Join(" · ", new[]{provider.NombreComercial,string.IsNullOrWhiteSpace(provider.Nit)?"":$"NIT {provider.Nit}",$"{provider.DiasCredito} días de crédito",provider.Contacto,provider.Telefono}.Where(x=>!string.IsNullOrWhiteSpace(x))) @if(!provider.Activo){<span class="provider-status is-off">Deshabilitado</span>}</p></div><div class="provider-head-actions"><a class="provider-button" href="/proveedores/@provider.Id/editar">Editar proveedor</a><a class="provider-button provider-button-primary" href="/compras/nueva?sucursalId=@Uri.EscapeDataString(Model.SucursalId)&proveedorId=@provider.Id&tipo=Crédito">＋ Registrar compra</a></div></header>
+    @if(Model.EsSuperadmin){<form method="get" class="admin-module-filter provider-branch-filter"><input type="hidden" name="id" value="@provider.Id"/><label for="detail-branch">Sucursal</label><select id="detail-branch" name="sucursalId" onchange="this.form.submit()"><option value="all" selected="@(Model.SucursalId=="all")">Todas las sucursales</option>@foreach(var branch in Model.Sucursales){<option value="@branch.Id" selected="@(Model.SucursalId==branch.Id)">@branch.Nombre</option>}</select></form>}
+    @if(TempData["Success"] is string success){<div class="provider-notice provider-success">@success</div>}@if(TempData["Error"] is string error){<div class="provider-notice provider-error">@error</div>}
+    <section class="provider-summary provider-summary-5"><article><span>Total comprado</span><strong>Q @data.Totales.Comprado.ToString("N2",gt)</strong></article><article><span>Total pagado</span><strong>Q @data.Totales.Pagado.ToString("N2",gt)</strong></article><article><span>Saldo pendiente</span><strong>Q @data.Totales.Saldo.ToString("N2",gt)</strong></article><article class="@(data.Totales.Vencido>0?"provider-danger":"")"><span>Vencido</span><strong>Q @data.Totales.Vencido.ToString("N2",gt)</strong></article><article><span>Próximo vencimiento</span><strong>@(data.Totales.ProximoVencimiento?.ToString("dd/MM/yyyy")??"—")</strong></article></section>
+    <section class="provider-card"><header class="provider-card-head"><div><h2>Documentos</h2><p>Facturas y saldos por sucursal.</p></div><a class="provider-inline-link" href="/finanzas/cuentas-por-pagar">Ver cuentas por pagar</a></header>
+        @if(data.Documentos.Count==0){<p class="provider-empty-text">Sin documentos en esta sucursal.</p>}else{<div class="provider-table-wrap"><table class="admin-module-table provider-table"><thead><tr><th>Sucursal</th><th>Fecha</th><th>Documento</th><th>Total</th><th>Pagado</th><th>Saldo</th><th>Vence</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+        @foreach(var doc in data.Documentos){
+            var isVoid = doc.Estado == "Anulada";
+            <tr class="@(isVoid ? "provider-row-void" : "")"><td>@(branches.GetValueOrDefault(doc.SucursalId)??doc.SucursalId)</td><td>@doc.Fecha.ToString("dd/MM/yyyy")</td><td>@(string.IsNullOrWhiteSpace(doc.Referencia)?"Sin referencia":doc.Referencia)<small>@doc.Tipo</small>@if(isVoid){<small class="cg-void-meta">Anulada@(string.IsNullOrWhiteSpace(doc.AnuladaPor)?"":$" por {doc.AnuladaPor}")@(doc.AnuladaAt.HasValue?$" · {doc.AnuladaAt.Value.HoraGuatemala():dd/MM/yyyy HH:mm}":"")@(string.IsNullOrWhiteSpace(doc.AnuladaMotivo)?"":$" · {doc.AnuladaMotivo}")</small>}</td><td class="@(isVoid ? "is-void-amount" : "")">Q @doc.Total.ToString("N2",gt)</td><td>Q @doc.Pagado.ToString("N2",gt)</td><td class="provider-money">Q @doc.Saldo.ToString("N2",gt)</td><td title="@(doc.VencimientoManual?"Fecha explícita":"Calculada con los días de crédito")">@(doc.Vencimiento?.ToString("dd/MM/yyyy")??"—") @if(!isVoid&&doc.Saldo>0&&doc.DiasParaVencer is int days){<small>@(days<0?$"Vencido hace {-days} días":days==0?"Vence hoy":$"En {days} días")</small>}</td><td><span class="provider-status @(doc.Estado=="Pagada"?"is-paid":doc.Estado=="Vencida"?"is-overdue":isVoid?"is-void":"")">@doc.Estado</span></td><td>
+        @if (doc.CompraId is string compraId)
+        {
+            <div class="provider-head-actions">
+                <a class="provider-inline-link" asp-controller="Compras" asp-action="Ver" asp-route-id="@compraId">Ver compra</a>
+                @if (doc.PuedeEditarCompra)
+                {
+                    <a class="provider-inline-link" asp-controller="Compras" asp-action="Editar" asp-route-id="@compraId">Editar compra</a>
+                }
+                @if (doc.PuedeAnularCompra)
+                {
+                    <button type="button" class="cg-void-btn"
+                        data-void-purchase-open
+                        data-purchase-id="@compraId"
+                        data-purchase-provider="@provider.Nombre"
+                        data-purchase-doc="@(string.IsNullOrWhiteSpace(doc.Referencia) ? "Sin referencia" : doc.Referencia)"
+                        data-purchase-date="@doc.Fecha.ToString("dd/MM/yyyy")"
+                        data-purchase-total="Q @doc.Total.ToString("N2", gt)"
+                        data-return-url="@(Context.Request.Path + Context.Request.QueryString)">Anular compra</button>
+                }
+            </div>
+        }
+        @if(!isVoid&&doc.Saldo>0){<details class="provider-row-details"><summary>Pagar</summary><form method="post" enctype="multipart/form-data" action="/finanzas/cuentas-por-pagar/@doc.Id/pagar" class="provider-payment-form">@Html.AntiForgeryToken()<input type="hidden" name="sucursalId" value="@Model.SucursalId"/><input type="hidden" name="proveedorId" value="@provider.Id"/><label>Pagado desde<select name="cuentaBancariaId"><option value="">Efectivo de la sucursal@(Model.SucursalId=="all"?" (según la factura)":"")</option>@foreach(var bank in Model.CuentasBancarias.Where(x=>x.Sucursales.Any(s=>s.Id==doc.SucursalId))){<option value="@bank.Id">@bank.Banco · @bank.Numero @(!string.IsNullOrWhiteSpace(bank.Nombre)?" · "+bank.Nombre:"")</option>}</select><small>El pago bancario no afecta la caja del turno.</small></label><label>Monto<input name="monto" type="number" min="0.01" max="@doc.Saldo.ToString("0.00",CultureInfo.InvariantCulture)" step="0.01" value="@doc.Saldo.ToString("0.00",CultureInfo.InvariantCulture)" required/></label><label>Comprobante (opcional)<input name="comprobante" type="file" accept="image/*,application/pdf"/><small>Máximo 10 MB.</small></label><button class="provider-button provider-button-primary" type="submit">Registrar pago</button></form></details><details class="provider-row-details"><summary>Vencimiento</summary><form method="post" action="/finanzas/cuentas-por-pagar/@doc.Id/vencimiento" class="provider-payment-form">@Html.AntiForgeryToken()<input type="hidden" name="sucursalId" value="@Model.SucursalId"/><input type="hidden" name="proveedorId" value="@provider.Id"/><label>Nueva fecha<input name="vencimiento" type="date" value="@doc.Vencimiento?.ToString("yyyy-MM-dd")" min="@doc.Fecha.ToString("yyyy-MM-dd")" required/></label><button class="provider-button" type="submit">Guardar vencimiento</button></form></details>}</td></tr>}
+        </tbody></table></div>}
+    </section>
+    <section class="provider-card"><header class="provider-card-head"><div><h2>Historial de pagos</h2><p>Abonos asociados a los documentos de este proveedor.</p></div></header>
+        @if(data.Pagos.Count==0){<p class="provider-empty-text">Sin pagos registrados.</p>}else{<div class="provider-table-wrap"><table class="admin-module-table provider-table"><thead><tr><th>Fecha</th><th>Documento</th><th>Monto</th><th>Registró</th><th>Comprobante</th></tr></thead><tbody>@foreach(var pay in data.Pagos){<tr><td>@pay.Fecha.ToString("dd/MM/yyyy")<small>@pay.RegistradoAt.HoraGuatemala().ToString("HH:mm")</small></td><td>@(string.IsNullOrWhiteSpace(pay.Referencia)?"—":pay.Referencia)</td><td>Q @pay.Monto.ToString("N2",gt)</td><td>@(string.IsNullOrWhiteSpace(pay.Usuario)?"—":pay.Usuario)</td><td>@if(!string.IsNullOrWhiteSpace(pay.ArchivoUrl)){<a href="@pay.ArchivoUrl" target="_blank" rel="noopener">Ver comprobante</a>}else{<span>—</span>}</td></tr>}</tbody></table></div>}
+    </section>
+</section>
+<partial name="_AnularCompraModal" />
+<script src="~/anular-compra.js" asp-append-version="true" defer></script>

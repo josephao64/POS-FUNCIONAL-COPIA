@@ -1,0 +1,364 @@
+@model ControlOperativo.Application.Abstractions.PosContexto
+@using System.Text.Json
+@inject ControlOperativo.Application.Abstractions.OpcionesTicketPdf TicketPdf
+@{ ViewData["Title"]="Punto de venta"; var posJson=(string)ViewData["PosContext"]!; }
+<link rel="stylesheet" href="~/pos-responsive.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/ticket-design.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/mesas.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/pos-touch.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/pos-mode-selector.css" asp-append-version="true" />
+<dialog id="pos-supply" aria-label="Pedidos a bodega">
+    <header><strong>Pedidos a bodega · @Model.Sucursal</strong>
+        <button type="button" class="pos-table-btn primary" id="pos-return-sale">Volver a ventas</button>
+    </header>
+    <iframe title="Pedidos de la sucursal a bodega central" id="pos-supply-frame"></iframe>
+</dialog>
+<section class="pos-page" id="pos-main">
+@if(Model.Fecha < DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-6))) { <div class="error-banner" role="status">Tienes un turno pendiente del @Model.Fecha.ToString("dd/MM/yyyy"). Revisa su resumen y ciérralo antes de iniciar otro. <a href="#" data-operation="cerrar">Revisar cierre de turno</a></div> }
+    <div class="pos-toast" id="pos-toast" role="status" aria-live="polite" hidden></div>
+    <div class="pos-table-banner" id="pos-table-banner" hidden>
+        <div class="pos-table-banner-info">
+            <strong id="pos-table-banner-title">Mesa</strong>
+            <span id="pos-table-banner-status" class="mesas-badge occupied">Abierta</span>
+            <span id="pos-table-banner-resp"></span>
+            <span id="pos-table-sync-status" style="font-size:.76rem;color:#64748b;"></span>
+        </div>
+        <div class="pos-table-banner-actions">
+            <button type="button" class="pos-table-btn primary" id="pos-table-new-order-btn">Nueva orden</button>
+            <button type="button" class="pos-table-btn" id="pos-table-change-btn">Cambiar mesa</button>
+            <button type="button" class="pos-table-btn" id="pos-table-transfer-btn">Transferir</button>
+            <button type="button" class="pos-table-btn danger" id="pos-table-cancel-btn">Cancelar cuenta</button>
+            <button type="button" class="pos-table-btn primary" id="pos-table-finish-btn" hidden>Finalizar atención</button>
+            <button type="button" class="pos-table-btn" id="pos-table-back-btn">Volver a mesas</button>
+            <button type="button" class="pos-table-btn warn" id="pos-table-direct-btn">Pasar a Para llevar</button>
+        </div>
+    </div>
+    <div class="pos-layout-editor-bar" id="pos-layout-editor-bar" role="region" aria-label="Editor visual de columnas del POS" hidden>
+        <div class="pos-editor-bar-left">
+            <span class="pos-editor-badge">✎ Modo edición</span>
+            <span class="pos-editor-hint" id="pos-editor-status">Arrastra las barras verticales para cambiar el ancho o arrastra el encabezado de cada columna para moverla de lugar.</span>
+        </div>
+        <div class="pos-editor-bar-controls">
+            <div class="pos-editor-pill-group" role="group" aria-label="Posición de categorías">
+                <span class="pos-editor-group-lbl">Categorías</span>
+                <button type="button" class="pos-ed-btn" data-ed-cat="normal" title="Categorías como columna">Columna</button>
+                <button type="button" class="pos-ed-btn" data-ed-cat="superior" title="Categorías en barra horizontal superior">Arriba</button>
+            </div>
+            <div class="pos-editor-pill-group" role="group" aria-label="Columnas del menú">
+                <span class="pos-editor-group-lbl">Menú</span>
+                <button type="button" class="pos-ed-btn" data-ed-cols="auto" id="pos-ed-cols-auto">Auto</button>
+                <button type="button" class="pos-ed-btn" data-ed-cols="2">2</button>
+                <button type="button" class="pos-ed-btn" data-ed-cols="3">3</button>
+                <button type="button" class="pos-ed-btn" data-ed-cols="4">4</button>
+                <button type="button" class="pos-ed-btn" data-ed-cols="5">5</button>
+            </div>
+            <div class="pos-editor-pill-group" role="group" aria-label="Densidad de tarjetas">
+                <span class="pos-editor-group-lbl">Tarjetas</span>
+                <button type="button" class="pos-ed-btn" data-ed-density="ultra">Ultra</button>
+                <button type="button" class="pos-ed-btn" data-ed-density="compacta">Compacta</button>
+                <button type="button" class="pos-ed-btn" data-ed-density="estandar">Normal</button>
+            </div>
+            <button type="button" class="pos-ed-btn pos-ed-toggle" id="pos-ed-hide-nophoto" title="Compactar tarjetas sin fotografía">Sin foto</button>
+            <button type="button" class="pos-ed-btn pos-ed-toggle" id="pos-ed-preview-kbd" title="Mostrar teclado flotante para ubicarlo y ajustar su tamaño">⌨ Teclado</button>
+        </div>
+        <div class="pos-editor-bar-actions">
+            <button type="button" class="pos-ed-act-btn" id="pos-ed-open-modal" title="Abrir perfiles rápidos, teclado flotante y guías">⚙ Más opciones</button>
+            <button type="button" class="pos-ed-act-btn" id="pos-ed-reset" title="Restablecer anchos y orden originales">Restablecer</button>
+            <button type="button" class="pos-ed-act-btn" id="pos-ed-cancel">Cancelar</button>
+            <button type="button" class="pos-ed-save-btn" id="pos-ed-save">✓ Guardar diseño</button>
+        </div>
+    </div>
+    <div class="pos-layout">
+        <nav class="pos-category-panel" id="pos-category-panel" aria-label="Categorías de productos"><h2>Categorías</h2><div class="pos-categories" id="pos-categories"></div></nav>
+        <section class="pos-catalog-panel" id="pos-catalog-panel" aria-label="Catálogo de productos">
+            <div class="pos-search-row"><label class="pos-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m16 16 4.2 4.2"/></svg><input aria-label="Buscar producto por nombre o código" id="product-search" type="search" placeholder="Buscar producto o escanear código…" autocomplete="off"/><button type="button" id="clear-search" aria-label="Limpiar búsqueda" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button><kbd>/</kbd></label></div>
+            <div class="pos-catalog-summary"><span id="product-count" role="status"></span><span>Toca un producto para agregarlo</span></div>
+            <div class="pos-products" id="pos-products"></div>
+            <div class="pos-empty" id="products-empty" hidden>No encontramos productos con ese filtro.</div>
+        </section>
+        <aside class="pos-order-panel" id="order-panel" aria-labelledby="order-title">
+            <div class="pos-order-head">
+                <div class="pos-order-title-group">
+                    <div class="pos-order-icon-badge" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                            <path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 id="order-title">Orden <span id="order-seq-num">nueva</span></h2>
+                    </div>
+                </div>
+                <div class="pos-order-head-actions">
+                    <button type="button" id="close-mobile-order" aria-label="Volver al catálogo">Cerrar</button>
+                    <button type="button" id="clear-cart" class="pos-clear-btn" aria-label="Limpiar pedido">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                        <span>Limpiar</span>
+                    </button>
+                </div>
+            </div>
+            <div class="pos-order-mode-bar" id="pos-order-mode-bar" hidden>
+                <div class="pos-order-mode-info">
+                    <span class="pos-order-mode-icon" id="pos-order-mode-icon" aria-hidden="true"></span>
+                    <div class="pos-order-mode-text">
+                        <small id="pos-order-mode-eyebrow">Modalidad de consumo</small>
+                        <strong id="pos-order-mode-label">Sin seleccionar</strong>
+                    </div>
+                </div>
+                <button type="button" class="pos-table-btn" id="pos-change-mode-btn" aria-label="Cambiar mesa o modalidad de consumo">Cambiar</button>
+            </div>
+            <label class="pos-direct-origin" id="pos-direct-origin-wrap" hidden>
+                Origen del pedido
+                <select id="pos-direct-origin">
+                    <option value="Restaurante">Pedido para llevar</option>
+                    <option value="PedidosYa">PedidosYa</option>
+                </select>
+            </label>
+            <div class="pos-order-scroll">
+            <div class="pos-cart-list" id="pos-cart"></div>
+            <div class="pos-cart-empty" id="cart-empty">
+                <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="#94a3b8" stroke-width="1.5"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                <strong>El pedido está vacío</strong>
+                <p>Selecciona productos del catálogo para agregarlos.</p>
+            </div>
+            <div id="pos-table-sent-section" class="pos-sent-section" hidden></div>
+            </div>
+            <div class="pos-checkout">
+                <div class="pos-subtotal-row">
+                    <span>Subtotal:</span>
+                    <strong id="order-subtotal">Q 0.00</strong>
+                </div>
+                <div class="pos-discount-row">
+                    <span>Descuento:</span>
+                    <strong id="order-discount" class="text-success">Q 0.00</strong>
+                </div>
+                <div class="pos-discount-banner" id="pos-discount-banner" hidden>
+                    <div class="pos-discount-banner-copy">
+                        <span class="pos-discount-banner-badge" id="pos-discount-banner-badge">DESCUENTO</span>
+                        <strong id="pos-discount-banner-title"></strong>
+                        <small id="pos-discount-banner-meta"></small>
+                    </div>
+                    <button type="button" class="pos-discount-banner-remove" id="pos-remove-discount-btn" aria-label="Quitar descuento">×</button>
+                </div>
+                <div class="pos-total-banner">
+                    <span id="order-total-label">Total a pagar:</span>
+                    <strong id="order-total">Q 0.00</strong>
+                </div>
+                <div class="pos-order-guide" id="pos-order-guide" role="status" aria-live="polite" hidden></div>
+                <div class="pos-mesa-actions">
+                    <button type="button" class="pos-mesa-send-btn" id="pos-table-send-btn" hidden disabled>Enviar a cocina / confirmar</button>
+                    <button type="button" class="pos-mesa-send-btn pos-mesa-hold-btn" id="pos-table-hold-btn" hidden>Dejar cuenta abierta</button>
+                </div>
+                <div class="pos-pay-row">
+                    <button type="button" class="pos-print-btn" id="pos-table-print-btn" hidden disabled title="Imprimir la cuenta como NO PAGADA">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 9V3h12v6"></path>
+                            <rect x="3" y="9" width="18" height="9" rx="2"></rect>
+                            <path d="M7 14h10v7H7z"></path>
+                        </svg>
+                        <span>Imprimir</span>
+                    </button>
+                    <div class="pos-pay-wrap" id="pos-pay-wrap">
+                        <button class="pos-pay-button" type="button" id="open-pay-modal" disabled>
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+                                <circle cx="12" cy="12" r="2.5"></circle>
+                                <path d="M6 12h.01M18 12h.01"></path>
+                            </svg>
+                            <span>Pagar Venta</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+    <div class="pos-mobile-bar"><div><small>Total del pedido</small><strong id="mobile-order-total">Q 0.00</strong></div><button type="button" id="open-mobile-order" aria-haspopup="dialog">Ver pedido <span id="mobile-order-count">0</span></button></div>
+</section>
+
+<div class="pos-modal-backdrop" id="charge-selection-modal" hidden>
+ <section class="pos-payment-modal-card pos-charge-selection" role="dialog" aria-modal="true" aria-labelledby="charge-selection-title">
+  <header class="pos-payment-modal-head"><div><h2 id="charge-selection-title">Cobrar mesa</h2><p>Elige cómo deseas distribuir el cobro.</p></div><button type="button" class="pos-modal-close" id="charge-selection-close" aria-label="Cerrar">✕</button></header>
+  <div class="pos-charge-options" id="charge-options">
+   <button type="button" class="primary-button" id="charge-all">Cobrar cuenta completa</button>
+   <button type="button" class="secondary-button" id="charge-by-items">Cobrar por productos</button>
+  </div>
+  <div id="charge-item-selection" hidden>
+   <div id="charge-item-list" class="pos-charge-item-list"></div>
+   <p class="pos-charge-total" id="charge-selection-total" role="status"></p>
+   <div class="pos-charge-options"><button type="button" class="secondary-button" id="charge-selection-back">Volver</button><button type="button" class="primary-button" id="charge-selection-next" disabled>Continuar al pago</button></div>
+  </div>
+ </section>
+</div>
+
+<!-- Modal de Selección de Forma de Pago -->
+<div class="pos-modal-backdrop" id="payment-modal" hidden>
+<section class="pos-payment-modal-card" role="dialog" aria-modal="true" aria-labelledby="pay-modal-title" aria-describedby="pay-modal-subtitle">
+ <header class="pos-payment-modal-head"><div class="payment-heading-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 11h4m-4 5 2 2 5-5"/></svg></div><div><span class="payment-eyebrow">PUNTO DE VENTA</span><h2 id="pay-modal-title">Finalizar venta</h2><p id="pay-modal-subtitle" class="pos-payment-modal-subtitle">Revisa la orden y confirma el pago.</p></div><button type="button" class="pos-modal-close" id="close-payment-modal" aria-label="Cerrar modal de cobro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+ <div class="payment-workspace">
+  <aside class="payment-order-summary" aria-label="Resumen de la compra"><div class="payment-section-heading"><h3>Resumen de la orden</h3><span id="payment-item-count"></span></div><div class="payment-lines-heading"><span>Producto / cantidad</span><span>Importe</span></div><div id="payment-lines" class="pos-payment-lines"></div><div id="payment-discount-summary" class="payment-discount-summary" hidden></div><div class="pos-payment-modal-total-banner"><span id="modal-pay-total-label">Total a cobrar</span><strong id="modal-pay-total">Q 0.00</strong><small>Todos los importes en quetzales</small></div><div class="pos-secondary-actions pos-payment-secondary-actions"><button type="button" class="pos-action-box" id="btn-discount" aria-label="Aplicar descuento"><span class="pos-action-icon">%</span><span class="pos-action-label">Descuento</span></button><button type="button" class="pos-action-box" id="btn-note" aria-label="Nota o cliente"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg><span class="pos-action-label">Nota</span></button><button type="button" class="pos-action-box is-new-order" id="pos-new-order-btn" hidden aria-label="Guardar y comenzar una nueva orden"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="pos-action-label">Nueva orden</span></button></div><div class="payment-summary-note" id="payment-summary-note">La venta se registra al confirmar el pago.</div></aside>
+  <div class="payment-details">
+   <div id="payment-courtesy-banner" class="payment-courtesy-banner" hidden role="status">
+    <span class="payment-courtesy-pill">CORTESÍA · 100% DESCUENTO</span>
+    <strong id="payment-courtesy-title">Orden por cortesía</strong>
+    <p id="payment-courtesy-meta"></p>
+    <small>Total Q 0.00 · Se registrará como Cortesía con ticket interno (sin FEL), manteniendo el descuento de inventario y la comanda de cocina.</small>
+   </div>
+   <div id="payment-methods-wrap"><h3 class="pos-methods-label">Método de pago</h3><div class="pos-methods-grid"><button type="button" class="pos-method-card selected" data-method="Efectivo" aria-pressed="true"><span class="pos-method-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></svg></span><span><strong>Efectivo</strong><small>Billetes y monedas</small></span><span class="payment-method-check" aria-hidden="true">✓</span></button><button type="button" class="pos-method-card" data-method="Tarjeta" aria-pressed="false"><span class="pos-method-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 15h4"/></svg></span><span><strong>Tarjeta</strong><small>Débito o crédito</small></span><span class="payment-method-check" aria-hidden="true">✓</span></button><button type="button" class="pos-method-card" data-method="PedidosYa" aria-pressed="false"><span class="pos-method-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8ZM9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span><strong>PedidosYa</strong><small>Pedido de plataforma</small></span><span class="payment-method-check" aria-hidden="true">✓</span></button></div></div>
+   <div id="modal-cash-section" class="pos-cash-section"><div class="pos-cash-input-group"><label for="received-amount">Efectivo recibido</label><div class="payment-money-input"><span aria-hidden="true">Q</span><input id="received-amount" aria-label="Efectivo recibido en quetzales" type="number" min="0" step="0.01" placeholder="0.00" inputmode="decimal" /></div></div><div class="pos-quick-bills" id="quick-bills"><button type="button" class="pos-bill-btn" data-bill="exact">Monto exacto</button><button type="button" class="pos-bill-btn" data-bill="20">Q 20</button><button type="button" class="pos-bill-btn" data-bill="50">Q 50</button><button type="button" class="pos-bill-btn" data-bill="100">Q 100</button><button type="button" class="pos-bill-btn" data-bill="200">Q 200</button></div><div class="pos-change-banner" id="change-row"><span>Cambio a entregar</span><strong id="change-amount">Q 0.00</strong></div><p id="payment-pending" role="status"></p></div>
+   <div class="pos-customer-input-group"><label for="customer-nit">NIT del cliente <span>Opcional</span></label><input id="customer-nit" maxlength="32" placeholder="CF si se deja vacío" autocomplete="off" /><small id="nit-match" role="status"></small></div><div class="pos-customer-input-group"><label for="customer-name">Nombre del cliente</label><input id="customer-name" maxlength="160" placeholder="Ingresa el nombre del cliente" autocomplete="off" /></div><div class="pos-checkout-error" id="pos-error" role="alert" hidden></div>
+  </div>
+ </div>
+ <footer class="pos-payment-modal-actions"><button type="button" class="secondary-button" id="cancel-payment">Volver a la orden</button><button type="button" class="primary-button pos-confirm-charge-btn" id="charge-button">Confirmar pago</button></footer>
+</section></div>
+
+<!-- Modal de Descuento -->
+<div class="pos-modal-backdrop" id="note-modal" hidden>
+    <section class="pos-auth-modal" role="dialog" aria-modal="true" aria-labelledby="note-modal-title">
+        <button type="button" class="pos-modal-close" id="close-note-modal" aria-label="Cerrar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <h2 id="note-modal-title">Nota de la orden</h2>
+        <p>Agrega el nombre del cliente, número de mesa o instrucciones especiales.</p>
+        <label class="pos-field">
+            <span>Nota / Cliente</span>
+            <input id="modal-order-note" maxlength="160" placeholder="Ej. Mesa 4, sin cebolla, para llevar..." />
+        </label>
+        <div class="pos-modal-actions">
+            <button type="button" id="close-note-btn" class="secondary-button">Cancelar</button>
+            <button type="button" id="save-note-btn" class="primary-button">Guardar nota</button>
+        </div>
+    </section>
+</div>
+
+<div class="pos-modal-backdrop" id="mobile-order-modal" hidden role="dialog" aria-modal="true" aria-labelledby="order-title"></div>
+<div class="pos-modal-backdrop" id="auth-modal" hidden>
+    <section class="pos-auth-modal pos-warn-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-describedby="auth-description">
+        <button type="button" class="pos-modal-close" data-close-auth aria-label="Cerrar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <div class="pos-warn-head">
+            <span class="pos-warn-icon" aria-hidden="true">!</span>
+            <div>
+                <span class="pos-warn-eyebrow">ATENCIÓN · REVISAR ANTES DE COBRAR</span>
+                <h2 id="auth-title">Confirmar venta con incidencia</h2>
+                <p id="auth-description">Se detectaron productos sin existencias registradas, receta pendiente o precio especial.</p>
+            </div>
+        </div>
+        <div class="pos-beginner-tip" data-beginner-tip>
+            <strong>¿Qué debo hacer?</strong> Confirma con cocina que el pedido sí se puede entregar. Si todo está listo, toca un motivo rápido abajo (o escribe uno) para continuar sin trabarte.
+        </div>
+        <div class="pos-missing-list" id="missing-list"></div>
+        <div class="pos-quick-reasons" data-quick-reasons-for="auth-reason" aria-label="Motivos rápidos">
+            <span class="pos-quick-reasons-label">Toca un motivo rápido (sin escribir):</span>
+            <div class="pos-quick-reasons-grid">
+                <button type="button" class="pos-reason-chip" data-reason-text="Existencias físicas confirmadas en cocina">Existencias en cocina</button>
+                <button type="button" class="pos-reason-chip" data-reason-text="Receta pendiente de actualizar en sistema">Receta pendiente</button>
+                <button type="button" class="pos-reason-chip" data-reason-text="Compra o carga de inventario pendiente de ingresar">Inventario por ingresar</button>
+                <button type="button" class="pos-reason-chip" data-reason-text="Autorizado por encargado de turno">Autorizado por encargado</button>
+            </div>
+        </div>
+        <label class="pos-field">
+            <span>Motivo de la incidencia</span>
+            <input id="auth-reason" maxlength="300" placeholder="Toca una opción arriba o escribe el motivo…" autocomplete="off" />
+        </label>
+        <div class="pos-modal-actions">
+            <button type="button" data-close-auth class="secondary-button">Volver al pedido</button>
+            <button type="button" id="confirm-auth" class="primary-button">Registrar motivo y cobrar</button>
+        </div>
+    </section>
+</div>
+<div class="pos-modal-backdrop" id="ticket-modal" hidden><section class="ticket-modal" role="dialog" aria-modal="true" aria-labelledby="ticket-title"><button type="button" class="pos-modal-close" id="close-ticket" aria-label="Cerrar"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div id="ticket-content" class="pos-ticket"></div><div id="ticket-print-status" class="ticket-print-status" role="status" aria-live="polite" hidden></div><div class="ticket-actions"><button type="button" class="secondary-button" id="back-to-sale-ticket" hidden>← Ver comprobante</button><button type="button" class="secondary-button" id="close-ticket-secondary">Nueva venta</button><button type="button" class="secondary-button" id="print-kitchen-comanda" hidden>Imprimir comanda</button>@if(TicketPdf.Habilitado){<button type="button" class="secondary-button" id="download-ticket-pdf">Descargar PDF</button>}<button type="button" class="primary-button" id="print-ticket">Imprimir comprobante</button></div></section></div>
+
+<div class="pos-mesas-overlay pos-mode-overlay" id="pos-mode-overlay" hidden>
+    <section class="pos-mode-sheet" role="dialog" aria-modal="true" aria-labelledby="pos-mode-title" tabindex="-1">
+        <header class="pos-mode-head">
+            <h2 id="pos-mode-title">Modalidad de consumo</h2>
+            <button type="button" class="secondary-button" id="pos-mode-close" aria-label="Cerrar selector de modalidad">Cerrar</button>
+        </header>
+            <div class="pos-modality-picker" id="pos-modality-picker" role="group" aria-label="Modalidad de consumo">
+                <button type="button" class="pos-modality-card" id="pos-mode-card-mesa" data-select-mode="mesa">
+                    <span class="pos-modality-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10v9M19 10v9M8 10V6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v4"/></svg>
+                    </span>
+                    <span class="pos-modality-copy">
+                        <strong>Consumo en mesa</strong>
+                    </span>
+                </button>
+                <button type="button" class="pos-modality-card" id="pos-mode-card-llevar" data-select-mode="llevar">
+                    <span class="pos-modality-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+                    </span>
+                    <span class="pos-modality-copy">
+                        <strong>Pedido para llevar</strong>
+                    </span>
+                </button>
+                <button type="button" class="pos-modality-card pedido-modalidad--pedidosya" id="pos-mode-card-pedidosya" data-select-mode="pedidosya">
+                    <span class="pos-modality-icon" aria-hidden="true">PY</span>
+                    <span class="pos-modality-copy"><strong>PedidosYa</strong></span>
+                </button>
+            </div>
+    </section>
+</div>
+<div class="pos-mesas-overlay" id="pos-mesas-overlay" hidden>
+    <section class="pos-mesas-sheet" role="dialog" aria-modal="true" aria-labelledby="pos-mesas-title">
+        <header class="pos-mesas-sheet-head">
+            <div>
+                <h2 id="pos-mesas-title">Selecciona una mesa</h2>
+                <small id="pos-mesas-summary" style="color:#64748b;"></small>
+            </div>
+            <div class="mesas-toolbar-group">
+                <button type="button" class="pos-table-btn" id="pos-mesas-back">Modalidad</button>
+                <button type="button" class="secondary-button" id="pos-mesas-close">Cerrar</button>
+            </div>
+        </header>
+        <div class="pos-mesas-sheet-body">
+            <div id="pos-mesas-preserve-note" class="mesas-alert info" hidden role="status"></div>
+            <div class="mesas-toolbar" id="pos-mesas-filters">
+                <div class="mesas-zones-strip" id="pos-mesas-zones"></div>
+                <div class="mesas-toolbar-group">
+                    <select id="pos-mesas-occ-filter" aria-label="Filtrar por ocupación" style="padding:.38rem .55rem;border:1px solid #cbd5e1;border-radius:8px;">
+                        <option value="todas">Todas</option>
+                        <option value="libres">Libres</option>
+                        <option value="ocupadas">Ocupadas</option>
+                    </select>
+                    <input type="search" id="pos-mesas-search" placeholder="Buscar mesa..." style="padding:.38rem .6rem;border:1px solid #cbd5e1;border-radius:8px;" />
+                </div>
+            </div>
+            <div id="pos-mesas-alert" class="mesas-alert error" hidden></div>
+            <div id="pos-mesas-availability" role="status" hidden>
+                <p id="pos-mesas-availability-text" class="pos-tables-empty"></p>
+                <button type="button" class="secondary-button" id="pos-mesas-retry">Reintentar</button>
+            </div>
+            <div class="pos-table-legend" aria-label="Estado de las mesas">
+                <span><i class="pos-table-free" aria-hidden="true"></i>Libre</span>
+                <span><i class="pos-table-occupied" aria-hidden="true"></i>Ocupada</span>
+                <span><i class="pos-table-paid" aria-hidden="true"></i>Pagada</span>
+            </div>
+            <div id="pos-mesas-lista-wrap" class="pos-mesas-cards"></div>
+        </div>
+    </section>
+</div>
+
+<div class="mesas-modal-backdrop" id="pos-mesa-action-modal" hidden>
+    <section class="mesas-modal" role="dialog" aria-modal="true" aria-labelledby="pos-mesa-action-title">
+        <div class="mesas-modal-head">
+            <h2 id="pos-mesa-action-title">Acción de mesa</h2>
+            <button type="button" class="secondary-button" id="pos-mesa-action-close">Cerrar</button>
+        </div>
+        <div id="pos-mesa-action-error" class="mesas-alert error" hidden></div>
+        <form id="pos-mesa-action-form" style="display:flex;flex-direction:column;gap:.75rem;"></form>
+    </section>
+</div>
+
+<form id="pos-antiforgery" hidden>@Html.AntiForgeryToken()</form>
+<partial name="_WorkspaceDialogs" />
+<script id="pos-settings-data" type="application/json">@Html.Raw(ViewData["PosSettings"])</script>
+<script id="pos-context-data" type="application/json">@Html.Raw(posJson)</script>
+@section Scripts {
+    <script src="~/pos-printing.js" asp-append-version="true"></script>
+    <script src="~/sunmi.js" asp-append-version="true"></script>
+    <script src="~/pos-payment-method.js" asp-append-version="true"></script>
+    <script src="~/pos-mesa-quote.js" asp-append-version="true"></script>
+    <script src="~/pos.js" asp-append-version="true"></script>
+    <script src="~/pos-mesas.js" asp-append-version="true"></script>
+    <script src="~/pos-touch-ui.js" asp-append-version="true"></script>
+}
+

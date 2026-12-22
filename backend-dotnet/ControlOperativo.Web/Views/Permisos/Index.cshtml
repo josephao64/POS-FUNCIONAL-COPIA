@@ -1,0 +1,150 @@
+@model ControlOperativo.Web.Services.PermisosUsuarioViewModel
+@using ControlOperativo.Web.Services
+@{
+    ViewData["Title"] = "Permisos del usuario";
+    var selectedBranches = Model.SucursalesSeleccionadas.ToHashSet(StringComparer.Ordinal);
+    var branchScoped = Model.Rol is "admin" or "viewer" or "cocina" or "abastecimiento";
+}
+<style>
+    /* El formulario ocupa el espacio disponible y concentra el desplazamiento. */
+    .admin-content:has(.acl-page) { min-height: 0; overflow: hidden; }
+    .admin-content:has(.acl-page) > .userbar { flex-shrink: 0; }
+    .admin-content > .content-card:has(> .acl-page) {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+    }
+    @@media (max-width: 1100px) {
+        .admin-content:has(.acl-page) { overflow: visible; }
+        .admin-content > .content-card:has(> .acl-page) { flex: 0 0 auto; overflow-y: visible; }
+    }
+    .acl-page { max-width: 1480px; margin: 0 auto; display: grid; gap: 16px; }
+    .acl-card { border: 1px solid #d8e2e6; border-radius: 14px; background: #fff; padding: 20px; box-shadow: 0 8px 24px rgba(18,45,55,.045); }
+    .acl-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:8px; }
+    .acl-heading h1 { margin:4px 0 6px; color:#102b3a; font-size:clamp(1.5rem,2.4vw,2rem); }
+    .acl-heading p,.acl-help { color:#647985; margin:0; line-height:1.5; }
+    .acl-eyebrow { color:#28787a; font-size:.72rem; letter-spacing:.12em; font-weight:800; text-transform:uppercase; }
+    .acl-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+    .acl-actions a,.acl-actions button { min-height:40px; border:1px solid #b9d2d5; border-radius:9px; padding:8px 13px; background:#fff; color:#176c70; text-decoration:none; font-weight:750; cursor:pointer; }
+    .acl-actions .primary { background:#28777a; color:#fff; border-color:#28777a; }
+    .acl-notice { padding:12px 14px; border:1px solid #bededb; border-radius:10px; background:#f0f8f7; color:#254f51; line-height:1.45; }
+    .acl-notice.warning { border-color:#f0d59b; background:#fff9e9; color:#765417; }
+    .acl-branch-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(205px,1fr)); gap:8px; margin-top:14px; }
+    .acl-branch { display:flex; align-items:center; gap:9px; min-height:42px; padding:8px 11px; border:1px solid #d8e2e6; border-radius:9px; background:#fbfcfc; font-weight:650; }
+    .acl-branch input,.acl-check input { width:17px; height:17px; accent-color:#28777a; flex:0 0 auto; }
+    .acl-modules { display:grid; gap:12px; }
+    .acl-module { overflow:hidden; border:1px solid #d8e2e6; border-radius:12px; }
+    .acl-module h2 { margin:0; padding:12px 15px; background:#f3f7f8; color:#183747; font-size:1rem; }
+    .acl-table-wrap { overflow-x:auto; }
+    .acl-table { width:100%; min-width:650px; border-collapse:collapse; }
+    .acl-table th,.acl-table td { padding:10px 13px; border-top:1px solid #e5ecef; text-align:center; white-space:nowrap; }
+    .acl-table th:first-child,.acl-table td:first-child { width:32%; text-align:left; }
+    .acl-table th { color:#526873; background:#fff; font-size:.78rem; }
+    .acl-check { display:inline-flex; justify-content:center; align-items:center; min-width:25px; min-height:25px; }
+    .acl-check input:disabled { opacity:.3; cursor:not-allowed; }
+    .acl-check input:not(:disabled) { cursor:pointer; }
+    .acl-footer { position:sticky; bottom:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 0 0; background:linear-gradient(transparent,#fff 20%); }
+    .acl-error { color:#a32626; font-weight:650; }
+    @@media(max-width:680px) { .acl-heading { display:grid; } .acl-actions { justify-content:flex-start; } .acl-card { padding:15px; } }
+</style>
+
+<main class="acl-page">
+    @if (TempData["Success"] is string success) { <div class="success-banner">@success</div> }
+    <header class="acl-card acl-heading">
+        <div>
+            <span class="acl-eyebrow">SEGURIDAD · ACCESO INDIVIDUAL</span>
+            <h1>Permisos de @Model.Usuario</h1>
+            <p>Rol actual <strong>@Model.Rol</strong>. La selección aplica solo a esta cuenta.</p>
+        </div>
+        <div class="acl-actions">
+            @if (!Model.EsSuperadmin)
+            {
+                <form asp-action="Restablecer" asp-route-uid="@Model.Uid" method="post" onsubmit="return confirm('Se volverán a aplicar los permisos base del rol @Model.Rol. ¿Deseas continuar?');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit">Restablecer al rol</button>
+                </form>
+            }
+            <a asp-controller="Usuarios" asp-action="Index">Volver a usuarios</a>
+        </div>
+    </header>
+
+    @if (Model.EsSuperadmin)
+    {
+        <section class="acl-notice">El superadministrador conserva acceso completo a todos los módulos y sucursales. Esta cuenta no admite restricciones individuales.</section>
+        <section class="acl-card">
+            <h2>Alcance de sucursales</h2>
+            <p class="acl-help">Acceso global, sin limitación por sucursal.</p>
+        </section>
+        <section class="acl-card">
+            <h2>Permisos por módulo</h2>
+            <p class="acl-help">El superadministrador tiene habilitadas todas las acciones del sistema.</p>
+        </section>
+    }
+    else
+    {
+        <form asp-action="Guardar" asp-route-uid="@Model.Uid" method="post" class="acl-card">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="Uid" value="@Model.Uid" />
+            <input type="hidden" name="Permisos" value="" />
+            <div asp-validation-summary="ModelOnly" class="acl-error"></div>
+
+            <section>
+                <span class="acl-eyebrow">ALCANCE DE DATOS</span>
+                <h2>Sucursales autorizadas</h2>
+                @if (branchScoped)
+                {
+                    <p class="acl-help">Esta cuenta podrá consultar y operar únicamente en las sucursales marcadas. El selector de sucursal de trabajo cambiará el contexto activo.</p>
+                    <div class="acl-branch-grid">
+                        @foreach (var branch in Model.Sucursales)
+                        {
+                            <label class="acl-branch"><input type="checkbox" name="Sucursales" value="@branch.Id" checked="@(selectedBranches.Contains(branch.Id))" /> <span>@branch.Nombre</span></label>
+                        }
+                    </div>
+                    <span asp-validation-for="Sucursales" class="acl-error"></span>
+                }
+                else
+                {
+                    <p class="acl-help">Este rol mantiene el alcance especializado de bodega central. La asignación de sucursales no aplica.</p>
+                }
+            </section>
+
+            <hr />
+            <section>
+                <span class="acl-eyebrow">PERMISOS EFECTIVOS</span>
+                <h2>Acciones por módulo</h2>
+                <p class="acl-help">Las casillas habilitadas parten del rol actual. Puedes restringirlas para esta cuenta. Las acciones fuera del rol quedan bloqueadas y no se pueden agregar desde este formulario.</p>
+                <div class="acl-modules" style="margin-top:14px">
+                    @foreach (var module in Model.Modulos)
+                    {
+                        <section class="acl-module">
+                            <h2>@module.Nombre</h2>
+                            <div class="acl-table-wrap">
+                                <table class="acl-table">
+                                    <thead><tr><th>Acceso</th>@foreach (var action in PermisoAccion.Todas) { <th>@action.Label</th> }</tr></thead>
+                                    <tbody><tr>
+                                        <th scope="row">@(module.AccionesBase.Count == 0 ? "Sin acciones para este rol" : "Permitir")</th>
+                                        @foreach (var action in PermisoAccion.Todas)
+                                        {
+                                            var key = $"{module.Key}:{action.Key}";
+                                            var allowedByRole = module.AccionesBase.Contains(action.Key);
+                                            <td><label class="acl-check" title="@(allowedByRole ? action.Label : "El rol no tiene este acceso")">
+                                                <input type="checkbox" name="Permisos" value="@key" checked="@(Model.Permisos.Contains(key))" disabled="@(allowedByRole ? null : "disabled")" />
+                                                <span class="visually-hidden">@action.Label</span>
+                                            </label></td>
+                                        }
+                                    </tr></tbody>
+                                </table>
+                            </div>
+                        </section>
+                    }
+                </div>
+            </section>
+
+            <footer class="acl-footer">
+                <span class="acl-help">Los cambios se aplican en la siguiente solicitud del usuario.</span>
+                <div class="acl-actions"><a asp-controller="Usuarios" asp-action="Index">Cancelar</a><button type="submit" class="primary">Guardar permisos</button></div>
+            </footer>
+        </form>
+    }
+</main>

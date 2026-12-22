@@ -1,0 +1,8 @@
+@model ControlOperativo.Web.Models.ProveedorRapidoViewModel
+@Html.AntiForgeryToken()
+<input asp-for="SucursalId" type="hidden" />
+<label asp-for="Nombre">Nombre del proveedor</label>
+<input asp-for="Nombre" required maxlength="200" autocomplete="off" placeholder="Nombre legal o comercial" />
+<p class="cg-pending-note">El proveedor quedará activo con el estado <strong>Datos pendientes</strong> hasta que completes su información.</p>
+<div class="quick-vendor-message" data-vendor-message role="alert" aria-live="polite" hidden></div>
+<footer class="purchase-footer"><a class="secondary-link" href="@Url.Action("Nueva", "Compras", new { sucursalId = Model.SucursalId })" data-vendor-cancel>Cancelar</a><button class="primary-button" type="submit">Guardar proveedor</button></footer>

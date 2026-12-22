@@ -1,0 +1,84 @@
+# Cada push a main construye la imagen (frontend + API) y redespliega control-operativo.sistemi.com.gt.
+# Secrets requeridos (Settings > Secrets and variables > Actions):
+#   DEPLOY_HOST         IP o host del servidor compartido
+#   DEPLOY_USER         usuario SSH (deploy)
+#   DEPLOY_SSH_KEY      llave privada SSH (con acceso a ese usuario)
+#   DEPLOY_KNOWN_HOSTS  salida de:  ssh-keyscan -t ed25519 <host>
+#   SUPERADMIN_BOOTSTRAP_TOKEN (opcional) código aleatorio de al menos 32 caracteres para crear la cuenta inicial.
+name: Deploy producción
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir imagen
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if docker build -f backend/Dockerfile --build-arg REACT_APP_VERSION="$GITHUB_SHA" -t control-operativo-api:latest .; then
+              docker save control-operativo-api:latest -o "$RUNNER_TEMP/image.tar"
+              exit 0
+            fi
+            sleep $((attempt * 15))
+          done
+          exit 1
+
+      - name: Configurar SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Subir archivos al servidor
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          SSH="ssh -i ~/.ssh/id_deploy"
+          $SSH "$TARGET" 'mkdir -p /home/deploy/control-operativo'
+          gzip -c "${{ runner.temp }}/image.tar" | $SSH "$TARGET" 'cat > /home/deploy/control-operativo/image.tar.gz'
+          scp -i ~/.ssh/id_deploy \
+            backend/deploy/control-operativo/docker-compose.yml \
+            backend/deploy/control-operativo/deploy.sh \
+            backend/deploy/control-operativo/backup-db.sh \
+            backend/db/schema.sql \
+            "$TARGET":/home/deploy/control-operativo/
+
+      - name: Desplegar
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: ssh -i ~/.ssh/id_deploy "$TARGET" 'bash /home/deploy/control-operativo/deploy.sh'
+
+      - name: Configurar código de alta inicial del superadmin
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+          BOOTSTRAP_TOKEN: ${{ secrets.SUPERADMIN_BOOTSTRAP_TOKEN }}
+        run: |
+          if [ -z "$BOOTSTRAP_TOKEN" ]; then
+            echo "SUPERADMIN_BOOTSTRAP_TOKEN no configurado; el bootstrap queda deshabilitado."
+            exit 0
+          fi
+          printf '%s\n' "SUPERADMIN_BOOTSTRAP_TOKEN=$BOOTSTRAP_TOKEN" | ssh -i ~/.ssh/id_deploy "$TARGET" 'cd /home/deploy/control-operativo && touch .env && chmod 600 .env && tmp=$(mktemp) && (grep -v "^SUPERADMIN_BOOTSTRAP_TOKEN=" .env || true) > "$tmp" && cat >> "$tmp" && mv "$tmp" .env && chmod 600 .env'
+          ssh -i ~/.ssh/id_deploy "$TARGET" 'cd /home/deploy/control-operativo && docker compose up -d api'
+
+      - name: Verificar salud pública
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS https://control-operativo.sistemi.com.gt/api/health; then echo; exit 0; fi
+            sleep 5
+          done
+          echo "healthcheck falló" >&2; exit 1

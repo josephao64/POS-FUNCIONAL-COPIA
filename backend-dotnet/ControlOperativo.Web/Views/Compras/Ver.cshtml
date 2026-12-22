@@ -1,0 +1,75 @@
+@model ControlOperativo.Application.Abstractions.CompraDocumento
+@{
+    ViewData["Title"] = "Ver compra";
+    var isVoid = Model.Estado == "Anulada";
+}
+<section class="purchase-form-page admin-module admin-module-form">
+    @if (!string.IsNullOrWhiteSpace(Model.ProveedorId))
+    {
+        <a class="back-link" asp-controller="Proveedores" asp-action="Detalle" asp-route-id="@Model.ProveedorId" asp-route-sucursalId="@Model.SucursalId">← Volver al proveedor</a>
+    }
+    else
+    {
+        <a class="back-link" asp-controller="Compras" asp-action="Index" asp-route-sucursalId="@Model.SucursalId">← Volver a compras y gastos</a>
+    }
+    <header class="purchase-heading admin-module-heading">
+        <div>
+            <h1>Detalle de compra @if (isVoid) { <span class="cg-kind-pill is-void">Anulada</span> }</h1>
+            <p>@Model.Proveedor · @Model.Fecha.ToString("dd/MM/yyyy")</p>
+        </div>
+        <div class="provider-head-actions">
+            @if (Model.Editable) { <a class="secondary-button" asp-action="Editar" asp-route-id="@Model.Id" asp-permiso="compras-gastos:editar">Editar compra</a> }
+            @if (Model.Anulable)
+            {
+                <button type="button" class="void-submit-button"
+                    data-void-purchase-open
+                    data-purchase-id="@Model.Id"
+                    data-purchase-provider="@Model.Proveedor"
+                    data-purchase-doc="@(string.IsNullOrWhiteSpace(Model.Documento) ? "Sin referencia" : Model.Documento)"
+                    data-purchase-date="@Model.Fecha.ToString("dd/MM/yyyy")"
+                    data-purchase-total="Q @Model.Total.ToString("N2")"
+                    data-return-url="@(Context.Request.Path + Context.Request.QueryString)">Anular compra</button>
+            }
+        </div>
+    </header>
+    @if (TempData["Success"] is string message) { <p class="success-banner" role="status">@message</p> }
+    @if (TempData["Error"] is string error) { <p class="error-banner" role="alert">@error</p> }
+    @if (isVoid)
+    {
+        <div class="void-audit-banner" role="status">
+            <strong>Compra anulada</strong>
+            <p>
+                Anulada@(string.IsNullOrWhiteSpace(Model.AnuladaPor) ? "" : $" por {Model.AnuladaPor}")@(Model.AnuladaAt.HasValue ? $" el {Model.AnuladaAt.Value.HoraGuatemala():dd/MM/yyyy HH:mm}" : "").
+                @if (!string.IsNullOrWhiteSpace(Model.AnuladaMotivo)) { <text>Motivo: @Model.AnuladaMotivo</text> }
+            </p>
+            <small>Esta compra se conserva para trazabilidad y no suma en inventario, saldos de proveedor, caja ni reportes financieros.</small>
+        </div>
+    }
+    <dl class="purchase-grid purchase-details">
+        <div><dt>Estado</dt><dd>@(isVoid ? "Anulada" : "Activa")</dd></div>
+        <div><dt>Factura / recibo</dt><dd>@(string.IsNullOrWhiteSpace(Model.Documento) ? "Sin referencia" : Model.Documento)</dd></div>
+        <div><dt>Tipo de compra</dt><dd>@Model.Tipo @Model.FormaPago</dd></div>
+        <div><dt>Vencimiento</dt><dd>@(Model.Vencimiento?.ToString("dd/MM/yyyy") ?? "—")</dd></div>
+        <div><dt>Total</dt><dd class="@(isVoid ? "is-void-amount" : "")">Q @Model.Total.ToString("N2")</dd></div>
+        <div><dt>Pagado</dt><dd>Q @Model.Pagado.ToString("N2")</dd></div>
+        <div><dt>Saldo</dt><dd>Q @(isVoid ? "0.00" : (Model.Total - Model.Pagado).ToString("N2"))</dd></div>
+        @if (!string.IsNullOrWhiteSpace(Model.Observaciones)) { <div class="wide-field"><dt>Observaciones</dt><dd>@Model.Observaciones</dd></div> }
+    </dl>
+    @if (!string.IsNullOrWhiteSpace(Model.ArchivoUrl)) { <p><a href="@Model.ArchivoUrl" target="_blank" rel="noopener">Ver comprobante</a></p> }
+    <div class="purchase-lines-table">
+        <table class="admin-module-table">
+            <thead><tr><th>Producto</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th><th>Lote</th></tr></thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr><td>@item.Nombre</td><td>@item.Datos.Cantidad.ToString("0.###")</td>
+                        <td>Q @item.Datos.PrecioUnitario.ToString("N2")</td>
+                        <td>Q @decimal.Round(item.Datos.Cantidad * item.Datos.PrecioUnitario, 2, MidpointRounding.AwayFromZero).ToString("N2")</td>
+                        <td>@(item.Datos.CodigoLote ?? "—")</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+<partial name="_AnularCompraModal" />
+<script src="~/anular-compra.js" asp-append-version="true" defer></script>

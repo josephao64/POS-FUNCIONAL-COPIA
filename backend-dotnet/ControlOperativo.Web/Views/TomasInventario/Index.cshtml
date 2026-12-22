@@ -1,0 +1,179 @@
+@model TomasInventarioViewModel
+@{
+    ViewData["Title"] = "Tomas físicas de inventario";
+    var enProceso = Model.Tomas.Count(x => x.Estado == "En proceso");
+    var finalizadas = Model.Tomas.Count(x => x.Estado == "Finalizada");
+}
+<link rel="stylesheet" href="~/inventario-tomas.css" asp-append-version="true" />
+<section class="branch-page admin-module toma-page">
+    <header class="branch-heading admin-module-heading toma-heading">
+        <div>
+            <span class="eyebrow">INVENTARIO · CONTEO FÍSICO</span>
+            <h1>Tomas físicas de inventario</h1>
+            <p>Compara lo contado en físico contra el sistema y revisa faltantes o sobrantes antes de ajustar existencias.</p>
+        </div>
+        <div class="heading-actions">
+            @if (Model.EsBodega)
+            {
+                var inicial = Model.Tomas.FirstOrDefault(ControlOperativo.Application.Abstractions.AperturaCentral.EsInicial);
+                <div id="apertura">
+                    @if (inicial == null)
+                    {
+                        <form asp-action="AbrirInicial" method="post"><button class="toma-btn toma-btn-secondary">Abrir inventario inicial</button></form>
+                    }
+                    else
+                    {
+                        <a class="toma-btn toma-btn-secondary" asp-action="Detalle" asp-route-id="@inicial.Id">Inventario inicial · @inicial.Estado</a>
+                    }
+                </div>
+            }
+            <button type="button" data-create-toma class="toma-btn toma-btn-primary" aria-haspopup="dialog" aria-controls="new-toma">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+                <span>Nueva toma física</span>
+            </button>
+        </div>
+    </header>
+
+    @if (TempData["Error"] is string error) { <div class="error-banner" role="alert">@error</div> }
+    @if (TempData["Success"] is string ok) { <div class="success-banner" role="status">@ok</div> }
+
+    @if (Model.EsBodega)
+    {
+    <nav class="product-type-tabs" aria-label="Secciones del módulo de bodega">
+        <a href="/inventario/traslados">Bodega central</a>
+        <a class="selected" asp-controller="TomasInventario" asp-action="Index" asp-route-sucursalId="@Model.SucursalId">Tomas físicas</a>
+    </nav>
+    }
+    else
+    {
+    <nav class="product-type-tabs" aria-label="Secciones del módulo de inventario">
+        <a href="/productos?inventario=true&sucursalId=@Model.SucursalId">Kardex</a>
+        <a href="/inventario/movimientos?sucursalId=@Model.SucursalId">Movimientos de inventario</a>
+        <a class="selected" asp-controller="TomasInventario" asp-action="Index" asp-route-sucursalId="@Model.SucursalId">Tomas físicas</a>
+        <a href="/inventario/cargas?sucursalId=@Model.SucursalId">Carga de inventario</a>
+    </nav>
+    }
+
+    <div class="toma-kpi-grid toma-kpi-grid--compact">
+        <article class="toma-kpi is-static">
+            <span class="toma-kpi-label">Total registradas</span>
+            <strong class="toma-kpi-value">@Model.Tomas.Count</strong>
+            <small class="toma-kpi-sub">Historial de la sucursal</small>
+        </article>
+        <article class="toma-kpi is-static @(enProceso > 0 ? "is-tone-warn" : "")">
+            <span class="toma-kpi-label">En proceso</span>
+            <strong class="toma-kpi-value">@enProceso</strong>
+            <small class="toma-kpi-sub">Pendientes de finalizar</small>
+        </article>
+        <article class="toma-kpi is-static is-tone-ok">
+            <span class="toma-kpi-label">Finalizadas</span>
+            <strong class="toma-kpi-value">@finalizadas</strong>
+            <small class="toma-kpi-sub">Ajustes aplicados en kardex</small>
+        </article>
+    </div>
+
+    <section class="toma-card">
+        <div class="toma-toolbar">
+            <form method="get" class="toma-filter-bar">
+                <label class="toma-field-inline">
+                    <span>@(Model.EsBodega ? "Ubicación" : "Sucursal")</span>
+                    <select name="sucursalId">
+                        @foreach (var s in Model.Sucursales)
+                        {
+                            <option value="@s.Id" selected="@(s.Id == Model.SucursalId)">@s.Nombre</option>
+                        }
+                    </select>
+                </label>
+                <button type="submit" class="toma-btn toma-btn-primary">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.3 3.3" /></svg>
+                    <span>Consultar</span>
+                </button>
+            </form>
+            <span class="toma-count-pill">@Model.Tomas.Count @(Model.Tomas.Count == 1 ? "toma" : "tomas")</span>
+        </div>
+
+        <div class="toma-table-wrap">
+            @if (Model.Tomas.Count == 0)
+            {
+                <div class="toma-empty">
+                    <strong>Todavía no hay tomas físicas en esta sucursal</strong>
+                    <span>Usa el botón «Nueva toma física» para iniciar un conteo de inventario.</span>
+                </div>
+            }
+            else
+            {
+                <table class="admin-module-table toma-list-table">
+                    <thead>
+                        <tr>
+                            <th>Nombre de la toma</th>
+                            <th>Fecha de creación</th>
+                            <th>Estado</th>
+                            <th>Fecha de cierre</th>
+                            <th class="toma-col-actions">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var t in Model.Tomas)
+                    {
+                        var abierta = t.Estado != "Finalizada";
+                        <tr>
+                            <td>
+                                <div class="toma-row-title">
+                                    <strong>@t.Nombre</strong>
+                                    <small>ID · @t.Id[..Math.Min(8, t.Id.Length)]</small>
+                                </div>
+                            </td>
+                            <td class="toma-date-cell">@t.CreadoAt.AddHours(-6).ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>
+                                <span class="toma-badge @(abierta ? "is-progress" : "is-ok")">@t.Estado</span>
+                            </td>
+                            <td class="toma-date-cell">@(t.FinalizadoAt?.AddHours(-6).ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                            <td class="toma-col-actions">
+                                <a asp-action="Detalle" asp-route-id="@t.Id" class="toma-btn @(abierta ? "toma-btn-primary" : "toma-btn-secondary") toma-btn-sm">
+                                    <span>@(abierta ? "Continuar conteo" : "Ver diferencias")</span>
+                                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" /></svg>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </section>
+</section>
+
+<dialog id="new-toma" class="toma-dialog" aria-labelledby="new-toma-title">
+    <form asp-action="Crear" method="post" class="toma-dialog-form">
+        <header class="toma-dialog-head">
+            <div>
+                <span class="eyebrow">NUEVO CONTEO</span>
+                <h2 id="new-toma-title">Nueva toma física</h2>
+            </div>
+            <button type="button" class="toma-icon-close" data-close-toma aria-label="Cerrar ventana">×</button>
+        </header>
+        <div class="toma-dialog-body">
+            <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+            <label class="toma-dialog-field">
+                <span>Nombre de la toma</span>
+                <input name="Nombre" maxlength="200" required autofocus placeholder="Ej. Conteo general cierre de turno" />
+            </label>
+            <label class="toma-dialog-field">
+                <span>Alcance de productos</span>
+                <select name="Categoria">
+                    <option value="">Todos los productos activos</option>
+                    @foreach (var c in Model.Categorias)
+                    {
+                        <option value="@c.Nombre">@c.Nombre</option>
+                    }
+                </select>
+            </label>
+            <p class="toma-dialog-note">Crear la toma y guardar conteos no modifica las existencias operativas hasta que confirmes la finalización. Cada producto puede participar en una sola toma abierta por sucursal.</p>
+        </div>
+        <footer class="toma-dialog-foot">
+            <button type="button" class="toma-btn toma-btn-secondary" data-close-toma>Cancelar</button>
+            <button type="submit" class="toma-btn toma-btn-primary">Crear toma</button>
+        </footer>
+    </form>
+</dialog>
+@section Scripts { <script src="~/inventario-tomas.js" asp-append-version="true" defer></script> }

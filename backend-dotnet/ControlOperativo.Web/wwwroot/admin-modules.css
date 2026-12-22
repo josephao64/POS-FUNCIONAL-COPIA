@@ -1,0 +1,318 @@
+/* Module presentation follows the shared SISTEMI theme. Each module keeps
+   its internal grids, controls, and financial column alignment. */
+@media screen {
+  .admin-panel {
+    --admin-module-inset: clamp(16px, 2.4vw, 32px);
+    --admin-module-gap: clamp(16px, 2vw, 24px);
+    --admin-panel-radius: 14px;
+    --admin-control-radius: 9px;
+    --admin-control-height: 42px;
+  }
+
+  .admin-panel .content-card:has(> .admin-module) {
+    padding: var(--admin-module-inset);
+    border-color: var(--line);
+    border-radius: var(--admin-panel-radius);
+    box-shadow: none;
+  }
+
+  .admin-panel .content-card > .admin-module {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    color: var(--ink);
+  }
+
+  .admin-panel .content-card > .admin-module-form {
+    max-width: 64rem;
+  }
+
+  .admin-panel .content-card > .login-card.admin-module-form {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    max-width: 36rem;
+  }
+
+  .admin-panel .admin-module > .admin-module-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-flow: row wrap;
+    gap: 12px 20px;
+    margin: 0 0 var(--admin-module-gap);
+    padding: 0 0 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .admin-panel .admin-module-heading > div:first-child {
+    min-width: 0;
+  }
+
+  .admin-panel .admin-module .admin-module-heading h1 {
+    max-width: none;
+    margin: 0;
+    color: var(--ink);
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -.03em;
+  }
+
+  .admin-panel .admin-module-heading :is(.eyebrow, .hp-eyebrow, .provider-eyebrow, .recipe-eyebrow, .result-eyebrow, .receipt-kicker) {
+    display: block;
+    margin: 0 0 6px;
+    color: var(--brand-text);
+    font-size: .6875rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+  }
+
+  .admin-panel .admin-module-heading h1 + p {
+    max-width: 72ch;
+    margin: 6px 0 0;
+    color: var(--ink-muted);
+    font-size: .875rem;
+    line-height: 1.55;
+  }
+
+  .admin-panel .admin-module-heading :is(.heading-actions, .branch-heading-actions, .provider-head-actions, .bank-actions, .cg-top-actions, .closure-heading-actions, .hp-header-actions, .report-actions) {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .admin-panel .admin-module-heading :is(
+    a.primary-link, a.primary-button, a.secondary-link, a.secondary-button,
+    a.hp-button, a.provider-button, a.recipe-action, .bank-actions > a, .result-button
+  ) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: var(--admin-control-height);
+    padding: 8px 14px;
+    border: 1px solid var(--brand-border);
+    border-radius: var(--admin-control-radius);
+    background: var(--surface);
+    color: var(--brand-text);
+    font: inherit;
+    font-size: .8125rem;
+    font-weight: 650;
+    line-height: 1.3;
+    text-align: center;
+    text-decoration: none;
+    white-space: normal;
+  }
+
+  .admin-panel .admin-module-heading :is(
+    a.primary-link, a.primary-button, a.hp-primary, a.hp-button-primary,
+    a.provider-button-primary, a.recipe-action
+  ) {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: var(--surface);
+  }
+
+  .admin-panel .admin-module > :is(.back-link, .provider-back, a.hp-button) {
+    display: inline-flex;
+    margin-bottom: 12px;
+  }
+
+  .admin-panel .admin-module .admin-module-filter {
+    box-sizing: border-box;
+    gap: 10px 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--admin-panel-radius);
+    background: var(--surface-soft);
+  }
+
+  .admin-panel .admin-module :is(.admin-module-filter, .receipt-branch-picker) label,
+  .admin-panel .admin-module-form label,
+  .admin-panel .admin-module-heading .receipt-branch-picker > span {
+    color: var(--ink);
+  }
+
+  .admin-panel .admin-module :is(.admin-module-filter, .receipt-branch-picker) :is(
+    select, input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="submit"])
+  ),
+  .admin-panel .admin-module-form :is(
+    select, input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="submit"], [type="file"]), textarea
+  ) {
+    box-sizing: border-box;
+    min-height: var(--admin-control-height);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--admin-control-radius);
+    background-color: var(--surface);
+    color: var(--ink);
+  }
+
+  .admin-panel .admin-module input[type="file"] {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--admin-control-height);
+    padding: 0 10px 0 0;
+    overflow: hidden;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--admin-control-radius);
+    background: var(--surface);
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  .admin-panel .admin-module input[type="file"]::file-selector-button {
+    min-height: calc(var(--admin-control-height) - 2px);
+    margin: 0 12px 0 0;
+    padding: 8px 14px;
+    border: 0;
+    border-right: 1px solid var(--brand-border);
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .admin-panel .admin-module input[type="file"]:not(:disabled):hover::file-selector-button {
+    background: var(--brand-soft-2);
+  }
+
+  .admin-panel .admin-module input[type="file"]:not(:disabled):active::file-selector-button {
+    background: var(--brand);
+    color: var(--surface);
+  }
+
+  .admin-panel .admin-module input[type="file"]:disabled,
+  .admin-panel .admin-module input[type="file"]:disabled::file-selector-button {
+    background: var(--surface-soft);
+    color: var(--ink-muted);
+    cursor: not-allowed;
+  }
+
+  .admin-panel .admin-module .admin-action-icon {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  .admin-panel .admin-module .cg-top-actions .secondary-link { gap: 8px; }
+  .admin-panel .admin-module .cg-top-actions .secondary-link:hover {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+  }
+  .admin-panel .admin-module .cg-top-actions .secondary-link:active { background: var(--brand-soft-2); }
+
+  .admin-panel .admin-module .cg-table-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-panel .admin-module .cg-search-input {
+    flex: 1 1 240px;
+    width: 280px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: var(--admin-control-height);
+    padding: 9px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--admin-control-radius);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .admin-panel .admin-module .cg-search-input::placeholder { color: var(--ink-muted); opacity: 1; }
+
+  .admin-panel .admin-module .cg-table-tools .filter-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: var(--admin-control-height);
+    padding: 9px 16px;
+    border: 1px solid var(--brand);
+    border-radius: var(--admin-control-radius);
+    background: var(--brand);
+    color: var(--surface);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+  .admin-panel .admin-module .cg-table-tools .filter-button:not(:disabled):hover {
+    background: var(--brand-hover);
+    border-color: var(--brand-hover);
+  }
+  .admin-panel .admin-module .cg-table-tools .filter-button:not(:disabled):active {
+    background: var(--brand-dark);
+    border-color: var(--brand-dark);
+  }
+  .admin-panel .admin-module .cg-table-tools .filter-button:disabled { opacity: .6; cursor: not-allowed; }
+
+  .admin-panel .admin-module .admin-module-table :is(th, td) {
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .admin-panel .admin-module .admin-module-table thead th {
+    padding-block: 11px;
+    background: var(--surface-soft);
+    color: var(--ink-muted);
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1.35;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  .admin-panel .admin-module :is(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .admin-panel {
+    --admin-module-inset: 14px;
+  }
+
+  .admin-panel .admin-module > .admin-module-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-panel .admin-module-heading .receipt-branch-picker {
+    flex-basis: auto;
+    width: 100%;
+  }
+}
+
+/* Aviso emergente de éxito o error */
+.notice-dialog{width:min(440px,calc(100vw - 28px));margin:auto;padding:24px;border:1px solid #dce6e9;border-top:5px solid #28777a;border-radius:14px;background:#fff;color:#193044;box-shadow:0 22px 70px #102c3a42}
+.notice-dialog.is-error{border-top-color:#a23c3c}
+.notice-dialog::backdrop{background:#102c3a80;backdrop-filter:blur(2px)}
+.notice-dialog h2{margin:0 0 10px;font-size:21px}
+.notice-dialog p{margin:0 0 8px;color:#38515d;font-size:15px;line-height:1.5}
+.notice-dialog form{display:flex;justify-content:flex-end;margin:16px 0 0}
+.notice-dialog-button{min-height:42px;padding:0 24px;border:0;border-radius:9px;background:#28777a;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.notice-dialog.is-error .notice-dialog-button{background:#a23c3c}
+.notice-dialog-button:focus-visible{outline:3px solid #28777a55;outline-offset:2px}

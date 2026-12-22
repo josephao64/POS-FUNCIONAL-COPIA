@@ -1,0 +1,14 @@
+{
+  "profile": "product-admin",
+  "sourceRoots": ["backend-dotnet/ControlOperativo.Web/wwwroot"],
+  "locale": "es-GT",
+  "canonicalMap": "UX-CONTRACT.md",
+  "requiredCapabilities": ["Select/Listbox", "Date", "Form", "Scrollbar"],
+  "ownership": { "Select/Listbox": "native", "Date": "native" },
+  "requiredCommands": ["build", "checks"],
+  "commands": {
+    "build": "dotnet build backend-dotnet/ControlOperativo.sln --nologo",
+    "checks": "dotnet run --project backend-dotnet/ControlOperativo.Checks"
+  },
+  "evidence": { "failurePaths": "backend-dotnet/ControlOperativo.Checks/browser.cjs" }
+}

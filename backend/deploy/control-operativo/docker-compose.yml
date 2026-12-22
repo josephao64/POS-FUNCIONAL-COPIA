@@ -1,0 +1,47 @@
+# Instancia de producción de control-operativo (control-operativo.sistemi.com.gt) en el servidor compartido.
+# Stack independiente: su propio Postgres, volumen y API.
+# Lo despliega .github/workflows/deploy-prod.yml en /home/deploy/control-operativo (ver deploy.sh).
+name: control-operativo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: control_operativo
+      POSTGRES_USER: control_operativo
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requerido en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U control_operativo -d control_operativo"]
+      interval: 5s
+      retries: 20
+
+  api:
+    image: control-operativo-api:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 8080
+      DATABASE_URL: postgres://control_operativo:${DB_PASSWORD}@postgres:5432/control_operativo
+      # JWT_SECRET y ALLOWED_ORIGINS vienen de .env (no se versionan)
+      # SUPERADMIN_BOOTSTRAP_TOKEN habilita la creación inicial desde el login si aún no existe superadmin.
+      SUPERADMIN_BOOTSTRAP_TOKEN: ${SUPERADMIN_BOOTSTRAP_TOKEN:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      internal: {}
+      proxy:
+        # El proxy inverso del servidor enruta control-operativo.sistemi.com.gt -> control-operativo-api:8080
+        aliases: [control-operativo-api]
+
+networks:
+  internal: {}
+  proxy:
+    external: true
+
+volumes:
+  pgdata: {}

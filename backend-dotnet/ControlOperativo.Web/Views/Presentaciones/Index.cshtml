@@ -1,0 +1,552 @@
+@using System.Globalization
+@using ControlOperativo.Application.Abstractions
+@model ControlOperativo.Web.Models.PresentacionesIndexViewModel
+@{
+    ViewData["Title"] = "Agrupaciones y presentaciones";
+    var inv = CultureInfo.InvariantCulture;
+    var branchName = Model.Sucursales.FirstOrDefault(x => x.Id == Model.SucursalId)?.Nombre ?? Model.SucursalId;
+    var canOpenGroupModal = Model.TodosGrupos.Count >= 1 || Model.ProductosParaAgrupar.Count >= 2;
+}
+<link rel="stylesheet" href="~/presentaciones.css" asp-append-version="true" />
+<section class="branch-page product-catalog-page presentaciones-page admin-module"
+         data-presentaciones-page
+         data-sucursal-id="@Model.SucursalId">
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <span class="eyebrow">CATÁLOGO · AGRUPACIONES JERÁRQUICAS</span>
+            <h1>Agrupaciones y presentaciones</h1>
+            <p>Organiza productos y agrupaciones en múltiples niveles para navegar en el POS de @branchName sin fusionar ni modificar nombres, precios, recetas ni inventarios originales.</p>
+        </div>
+        <div class="heading-actions">
+            @if (canOpenGroupModal)
+            {
+                <button type="button" class="secondary-link catalog-action" data-open-unify>Agrupar productos / agrupaciones</button>
+            }
+            <button type="button" class="primary-link catalog-action" data-open-create>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Nuevo producto con presentaciones
+            </button>
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string success) { <div class="success-banner" role="status">@success</div> }
+    @if (TempData["Error"] is string error) { <div class="error-banner" role="alert">@error</div> }
+
+    <nav class="product-type-tabs" aria-label="Secciones del catálogo de productos">
+        <a href="@Url.Action("Index", "Productos", new { sucursalId = Model.SucursalId })">Productos</a>
+        <a class="selected" href="@Url.Action("Index", "Presentaciones", new { sucursalId = Model.SucursalId == "all" ? null : Model.SucursalId })">Agrupaciones</a>
+        <a href="@Url.Action("Categorias", "Productos", new { sucursalId = Model.SucursalId == "all" ? null : Model.SucursalId })">Categorías</a>
+    </nav>
+
+    @if (Model.Sugerencias.Count > 0)
+    {
+        <section class="pres-suggestions-card" aria-label="Sugerencias para agrupar productos existentes">
+            <div class="pres-suggestions-head">
+                <div>
+                    <span class="eyebrow">AGRUPACIÓN SEGURA · SUGERENCIAS DETECTADAS</span>
+                    <h2>Productos existentes que pueden agruparse sin perder información</h2>
+                    <p>Agruparlos conserva intactos sus nombres originales, precios, recetas, existencias e historial de ventas.</p>
+                </div>
+            </div>
+            <div class="pres-suggestions-grid">
+                @foreach (var s in Model.Sugerencias)
+                {
+                    var idsJson = System.Text.Json.JsonSerializer.Serialize(s.Productos.Select(p => p.Id));
+                    <article class="pres-suggestion-item">
+                        <div>
+                            <strong>@s.NombreSugerido</strong>
+                            <small>@(string.IsNullOrWhiteSpace(s.Categoria) ? "Sin categoría" : s.Categoria) · @s.Productos.Count productos detectados</small>
+                            <div class="pres-chip-list">
+                                @foreach (var item in s.Productos)
+                                {
+                                    <span class="pres-chip">@item.Nombre · @string.Format(inv, "Q {0:N2}", item.PrecioVenta)</span>
+                                }
+                            </div>
+                        </div>
+                        <button type="button"
+                                class="catalog-row-action"
+                                data-prepare-suggestion
+                                data-nombre="@s.NombreSugerido"
+                                data-categoria="@s.Categoria"
+                                data-tipo="@s.Tipo"
+                                data-ids='@Html.Raw(idsJson)'>Preparar agrupación</button>
+                    </article>
+                }
+            </div>
+        </section>
+    }
+
+    <form method="get" class="admin-module-filter product-filters" role="search" data-pres-search-form>
+        <input type="search" name="q" value="@Model.Consulta" placeholder="Buscar agrupador, subagrupación, producto, categoría o código…" aria-label="Buscar agrupaciones" autocomplete="off" />
+        @if (Model.EsSuperadmin)
+        {
+            <select name="sucursalId" aria-label="Sucursal">
+                @foreach (var branch in Model.Sucursales)
+                {
+                    <option value="@branch.Id" selected="@(Model.SucursalId == branch.Id)">@branch.Nombre</option>
+                }
+            </select>
+        }
+        <button type="submit" class="filter-button pres-search-button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+            Buscar
+        </button>
+        <a class="cg-clear-filter" data-pres-search-reset href="@Url.Action("Index", new { sucursalId = Model.SucursalId })" hidden="@(string.IsNullOrWhiteSpace(Model.Consulta))">Restablecer</a>
+        <strong class="product-count" data-pres-count role="status">@Model.Grupos.Count @(Model.Grupos.Count == 1 ? "agrupación" : "agrupaciones")</strong>
+    </form>
+
+    <div data-pres-results>
+
+    @if (Model.Grupos.Count > 0)
+    {
+        <div class="user-table-wrap">
+            <table class="admin-module-table user-table pres-groups-table">
+                <thead>
+                    <tr>
+                        <th>Agrupador / Jerarquía</th>
+                        <th>Categoría</th>
+                        <th>Subagrupaciones y productos</th>
+                        <th>Rango de precios</th>
+                        <th class="pc-actions-col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var grupo in Model.Grupos)
+                {
+                    var subs = grupo.Subgrupos ?? [];
+                    var indentPx = Math.Min(grupo.Nivel - 1, 5) * 20;
+                    var totalProds = grupo.TotalProductosRecursivo > 0 ? grupo.TotalProductosRecursivo : grupo.Presentaciones.Count;
+                    <tr class="@(grupo.Nivel > 1 ? "pres-row-nested" : "pres-row-root")">
+                        <td>
+                            <div class="pres-group-cell" style="padding-left:@(indentPx)px">
+                                <div class="pres-group-title-line">
+                                    @if (grupo.Nivel > 1)
+                                    {
+                                        <span class="pres-tree-branch" aria-hidden="true">└</span>
+                                    }
+                                    <span class="pres-level-badge is-lvl-@Math.Min(grupo.Nivel, 4)">Nivel @grupo.Nivel</span>
+                                    <strong>@grupo.Nombre</strong>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(grupo.GrupoPadreNombre))
+                                {
+                                    <small class="pres-path-hint">@grupo.RutaJerarquia</small>
+                                }
+                                <small>
+                                    @if (subs.Count > 0)
+                                    {
+                                        <span>@subs.Count @(subs.Count == 1 ? "subagrupación" : "subagrupaciones") · </span>
+                                    }
+                                    <span>@totalProds @(totalProds == 1 ? "producto" : "productos")</span>
+                                    <span> · @(grupo.Activo ? "Activo" : "Inactivo")</span>
+                                </small>
+                            </div>
+                        </td>
+                        <td>
+                            <span>@(string.IsNullOrWhiteSpace(grupo.Categoria) ? "Sin categoría" : grupo.Categoria)</span>
+                        </td>
+                        <td>
+                            <div class="pres-chip-list">
+                                @foreach (var sub in subs)
+                                {
+                                    <a class="pres-chip pres-chip-subgroup @(!sub.Activo ? "is-inactive" : "")"
+                                       asp-action="Detalle" asp-route-id="@sub.Id" asp-route-sucursalId="@Model.SucursalId">
+                                        <strong>📁 @sub.Nombre</strong>
+                                        <span>(@sub.TotalProductosRecursivo prod.)</span>
+                                    </a>
+                                }
+                                @foreach (var p in grupo.Presentaciones)
+                                {
+                                    <span class="pres-chip @(!p.Activo ? "is-inactive" : "")">
+                                        <strong>@p.NombreCompleto</strong> · @string.Format(inv, "Q {0:N2}", p.PrecioVenta) · Stock @p.Existencia.ToString("0.###", inv)
+                                    </span>
+                                }
+                                @if (subs.Count == 0 && grupo.Presentaciones.Count == 0)
+                                {
+                                    <small class="pres-empty-note">Sin elementos asociados aún</small>
+                                }
+                            </div>
+                        </td>
+                        <td>@(totalProds > 0 ? ReglasPresentaciones.FormatearRangoPrecio(grupo.PrecioMinimo, grupo.PrecioMaximo) : "—")</td>
+                        <td class="user-actions">
+                            <div class="category-row-actions">
+                                <a class="catalog-row-action" asp-action="Detalle" asp-route-id="@grupo.Id" asp-route-sucursalId="@Model.SucursalId">Administrar</a>
+                                <form asp-action="DesagruparGrupo" asp-route-id="@grupo.Id" method="post" onsubmit="return confirm('¿Desagrupar «@grupo.Nombre»? Ningún producto ni subagrupación se eliminará ni perderá sus datos.');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                                    <button type="submit" class="catalog-row-action category-disable">Desagrupar</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(Model.Consulta))
+    {
+        <div class="branch-empty">
+            <strong>Ninguna agrupación coincide con «@Model.Consulta»</strong>
+            <span>Busca por agrupador, subagrupación, producto, categoría o código. Todos los productos siguen visibles en la pestaña Productos.</span>
+        </div>
+    }
+    else
+    {
+        <div class="branch-empty">
+            <strong>Aún no hay agrupaciones configuradas</strong>
+            <span>Crea un producto con presentaciones o agrupa productos y agrupaciones existentes sin modificar sus nombres ni perder historial.</span>
+        </div>
+    }
+    </div>
+</section>
+
+<dialog id="pres-create-dialog" class="product-editor-dialog pres-dialog" aria-labelledby="pres-create-title">
+    <header class="product-dialog-heading">
+        <div>
+            <span class="eyebrow">CATÁLOGO · PRESENTACIONES</span>
+            <h2 id="pres-create-title">Nuevo producto con presentaciones</h2>
+            <p>Configura el producto principal y agrega cada presentación con su precio, unidad, código y receta.</p>
+        </div>
+        <button type="button" class="product-dialog-close" data-pres-close="pres-create-dialog" aria-label="Cerrar">×</button>
+    </header>
+    <form id="pres-create-form" asp-action="Crear" method="post" class="pres-modal-form">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+        <div class="error-banner pres-modal-error" data-form-error role="alert" hidden></div>
+
+        <section class="product-editor-section">
+            <header><span>01</span><div><h2>Datos del producto principal</h2><p>Se mostrará como una sola tarjeta en el punto de venta.</p></div></header>
+            <div class="product-editor-grid">
+                <label class="wide">
+                    <span>Nombre del producto principal</span>
+                    <input name="Nombre" maxlength="120" required placeholder="Ej. Elote en vaso" />
+                </label>
+                <label>
+                    <span>Tipo de producto</span>
+                    <select name="Tipo" id="pres-create-type">
+                        <option value="NoTransformado">Producto directo</option>
+                        <option value="Transformado">Producto preparado (con receta)</option>
+                        <option value="Insumo">Insumo</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Categoría</span>
+                    <select name="Categoria">
+                        <option value="">Sin categoría</option>
+                        @foreach (var c in Model.Categorias)
+                        {
+                            <option value="@c.Nombre">@c.Nombre</option>
+                        }
+                    </select>
+                </label>
+                <label data-create-kitchen-field>
+                    <span>Tiempo estimado en cocina (min) <small>Opcional</small></span>
+                    <input name="TiempoEstimadoMinutos" type="number" min="1" max="1440" placeholder="Ej. 10" />
+                </label>
+                <label class="product-editor-check" data-create-kitchen-field>
+                    <input type="checkbox" name="RequiereCocina" value="true" />
+                    <input type="hidden" name="RequiereCocina" value="false" />
+                    <span>Enviar orden a cocina</span>
+                </label>
+                <label class="product-editor-check">
+                    <input type="checkbox" name="Activo" value="true" checked />
+                    <input type="hidden" name="Activo" value="false" />
+                    <span>Producto activo</span>
+                </label>
+            </div>
+        </section>
+
+        <section class="product-editor-section">
+            <header>
+                <span>02</span>
+                <div class="pres-sec-head-row">
+                    <div><h2>Presentaciones</h2><p>Cada presentación tiene su propio precio, unidad, código e inventario/receta.</p></div>
+                    <button type="button" class="secondary-button" id="pres-add-row">+ Agregar presentación</button>
+                </div>
+            </header>
+            <div id="pres-rows-list" class="pres-rows-list"></div>
+        </section>
+
+        <footer class="product-editor-footer">
+            <button type="button" class="secondary-button" data-pres-close="pres-create-dialog">Cancelar</button>
+            <button type="submit" class="primary-button">Guardar producto y presentaciones</button>
+        </footer>
+    </form>
+</dialog>
+
+<dialog id="pres-unify-dialog" class="product-editor-dialog pres-dialog" aria-labelledby="pres-unify-title">
+    <header class="product-dialog-heading">
+        <div>
+            <span class="eyebrow">AGRUPADOR JERÁRQUICO · SIN PÉRDIDA DE DATOS</span>
+            <h2 id="pres-unify-title">Agrupar productos y agrupaciones existentes</h2>
+            <p>Crea un agrupador para organizar agrupaciones existentes (ej. Café caliente + Café frío dentro de Cafés) y/o productos individuales sin modificar ni concatenar sus nombres originales.</p>
+        </div>
+        <button type="button" class="product-dialog-close" data-pres-close="pres-unify-dialog" aria-label="Cerrar">×</button>
+    </header>
+    <form id="pres-unify-form" asp-action="Unificar" method="post" class="pres-modal-form">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+        <input type="hidden" name="Tipo" id="unify-tipo" value="NoTransformado" />
+        <div class="error-banner pres-modal-error" data-form-error role="alert" hidden></div>
+
+        <section class="product-editor-section">
+            <header><span>01</span><div><h2>Datos del agrupador</h2><p>Funciona como contenedor de navegación en el POS; los productos y agrupaciones conservan sus IDs, nombres, precios, recetas, fotos e inventarios.</p></div></header>
+            <div class="product-editor-grid">
+                <label class="wide">
+                    <span>Nombre del agrupador</span>
+                    <input name="NombrePrincipal" id="unify-nombre" maxlength="120" required placeholder="Ej. CAFÉS" />
+                </label>
+                <label>
+                    <span>Agrupador padre <small>Opcional (para multinivel)</small></span>
+                    <select name="GrupoPadreId" id="unify-parent">
+                        <option value="">Nivel principal (raíz)</option>
+                        @foreach (var g in Model.TodosGrupos)
+                        {
+                            <option value="@g.Id">Nivel @g.Nivel · @g.RutaJerarquia</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    <span>Categoría en POS</span>
+                    <select name="Categoria" id="unify-categoria">
+                        <option value="">Usar categoría de sus productos</option>
+                        @foreach (var c in Model.Categorias)
+                        {
+                            <option value="@c.Nombre">@c.Nombre</option>
+                        }
+                    </select>
+                </label>
+                <label class="wide">
+                    <span>Foto representativa del agrupador <small>Opcional</small></span>
+                    <select name="FotoProductoId" id="unify-foto">
+                        <option value="">Usar la primera foto disponible de sus productos o subagrupaciones</option>
+                        @foreach (var cand in Model.ProductosParaAgrupar.Where(c => c.FotoActualizadaAt is not null))
+                        {
+                            <option value="@cand.Id">@cand.Nombre</option>
+                        }
+                    </select>
+                </label>
+            </div>
+        </section>
+
+        @if (Model.TodosGrupos.Count > 0)
+        {
+            <section class="product-editor-section">
+                <header>
+                    <span>02</span>
+                    <div>
+                        <h2>Agrupaciones existentes a incluir <small>(Opcional)</small></h2>
+                        <p>Selecciona agrupaciones previamente creadas para colocarlas dentro de este agrupador conservando sus productos.</p>
+                    </div>
+                </header>
+                <input type="search" id="unify-subgroups-search" class="pres-unify-search" placeholder="Buscar agrupaciones existentes por nombre o categoría…" autocomplete="off" />
+                <div class="pres-unify-table-wrap pres-unify-table-wrap-sm">
+                    <table class="admin-module-table pres-unify-table">
+                        <thead>
+                            <tr>
+                                <th>Usar</th>
+                                <th>Agrupación existente</th>
+                                <th>Contenido</th>
+                                <th>Orden</th>
+                            </tr>
+                        </thead>
+                        <tbody id="unify-subgroups-tbody">
+                        @for (var i = 0; i < Model.TodosGrupos.Count; i++)
+                        {
+                            var g = Model.TodosGrupos[i];
+                            <tr data-unify-sub-row data-id="@g.Id" data-search="@g.Nombre @g.RutaJerarquia @g.Categoria">
+                                <td>
+                                    <input type="checkbox" data-unify-sub-check name="Subgrupos[@i].Incluir" value="true" />
+                                    <input type="hidden" name="Subgrupos[@i].GrupoId" value="@g.Id" />
+                                </td>
+                                <td>
+                                    <strong>@g.Nombre</strong>
+                                    <small>Nivel @g.Nivel · @(string.IsNullOrWhiteSpace(g.GrupoPadreNombre) ? "Raíz" : g.RutaJerarquia) @(string.IsNullOrWhiteSpace(g.Categoria) ? "" : $"· {g.Categoria}")</small>
+                                </td>
+                                <td>
+                                    <strong>@g.TotalProductosRecursivo prod.</strong>
+                                    @if ((g.Subgrupos?.Count ?? 0) > 0)
+                                    {
+                                        <small>@g.Subgrupos!.Count subagrup.</small>
+                                    }
+                                </td>
+                                <td>
+                                    <input type="number" data-unify-sub-order name="Subgrupos[@i].Orden" min="1" value="@(i + 1)" disabled style="width:68px" />
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
+        <section class="product-editor-section">
+            <header>
+                <span>@(Model.TodosGrupos.Count > 0 ? "03" : "02")</span>
+                <div>
+                    <h2>Productos individuales a incluir <small>(Opcional si ya elegiste agrupaciones)</small></h2>
+                    <p>El nombre original de cada producto NO se modificará. La etiqueta corta es opcional.</p>
+                </div>
+            </header>
+            <input type="search" id="unify-search" class="pres-unify-search" placeholder="Buscar productos por nombre, categoría, código o agrupación actual…" autocomplete="off" />
+            <div class="pres-unify-table-wrap">
+                <table class="admin-module-table pres-unify-table">
+                    <thead>
+                        <tr>
+                            <th>Usar</th>
+                            <th>Producto (conserva nombre original)</th>
+                            <th>Precio / Stock</th>
+                            <th>Etiqueta corta <small>(Opcional)</small></th>
+                            <th>Orden</th>
+                        </tr>
+                    </thead>
+                    <tbody id="unify-candidates-tbody">
+                    @for (var i = 0; i < Model.ProductosParaAgrupar.Count; i++)
+                    {
+                        var c = Model.ProductosParaAgrupar[i];
+                        <tr data-unify-row data-id="@c.Id" data-nombre="@c.Nombre" data-tipo="@c.Tipo" data-categoria="@c.Categoria" data-search="@c.Nombre @c.Categoria @c.Codigo @c.GrupoNombreActual">
+                            <td>
+                                <input type="checkbox" data-unify-check name="Filas[@i].Incluir" value="true" />
+                                <input type="hidden" name="Filas[@i].ProductoId" value="@c.Id" />
+                            </td>
+                            <td>
+                                <strong>@c.Nombre</strong>
+                                <small>
+                                    @(string.IsNullOrWhiteSpace(c.Categoria) ? "Sin categoría" : c.Categoria) · @(c.Tipo == "Transformado" ? "Preparado" : "Directo") · @c.Unidad
+                                    @if (!string.IsNullOrWhiteSpace(c.GrupoNombreActual))
+                                    {
+                                        <span class="pres-current-group-tag">En: @c.GrupoNombreActual</span>
+                                    }
+                                </small>
+                            </td>
+                            <td>
+                                <strong>@string.Format(inv, "Q {0:N2}", c.PrecioVenta)</strong>
+                                <small>Stock: @c.Existencia.ToString("0.###", inv)</small>
+                            </td>
+                            <td>
+                                <input type="text" data-unify-pres name="Filas[@i].PresentacionNombre" maxlength="60" placeholder="Opcional (usa nombre original)" disabled />
+                            </td>
+                            <td>
+                                <input type="number" data-unify-order name="Filas[@i].Orden" min="1" value="@(i + 1)" disabled style="width:68px" />
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="product-editor-footer">
+            <button type="button" class="secondary-button" data-pres-close="pres-unify-dialog">Cancelar</button>
+            <button type="submit" class="primary-button">Crear agrupador</button>
+        </footer>
+    </form>
+</dialog>
+
+<template id="pres-row-template">
+    <article class="pres-variant-card" data-pres-row>
+        <div class="pres-variant-head">
+            <strong data-pres-row-title>Presentación</strong>
+            <button type="button" class="catalog-row-action category-delete" data-pres-remove>Quitar</button>
+        </div>
+        <div class="product-editor-grid">
+            <label>
+                <span>Nombre de presentación</span>
+                <input data-field="PresentacionNombre" maxlength="60" required placeholder="Ej. 12 onzas" />
+            </label>
+            <label data-sale-only>
+                <span>Precio de venta (Q)</span>
+                <input data-field="PrecioVenta" type="number" min="0" step="0.01" required placeholder="Ej. 25.00" />
+            </label>
+            <label>
+                <span>Unidad de medida</span>
+                <select data-field="Unidad">
+                    @foreach (var u in ReglasPresentaciones.UnidadesValidas)
+                    {
+                        <option value="@u">@u</option>
+                    }
+                </select>
+            </label>
+            <label>
+                <span>Código / SKU <small>Opcional</small></span>
+                <input data-field="Codigo" maxlength="60" placeholder="Ej. ELO-8OZ" />
+            </label>
+            <label>
+                <span>Código de barras <small>Opcional</small></span>
+                <input data-field="CodigoBarras" maxlength="100" />
+            </label>
+            <label>
+                <span>Costo unitario (Q)</span>
+                <input data-field="CostoUnitario" type="number" min="0" step="0.0001" value="0" />
+            </label>
+            <label>
+                <span>Stock mínimo</span>
+                <input data-field="StockMinimo" type="number" min="0" step="0.001" value="0" />
+            </label>
+            <label>
+                <span>Proveedor habitual</span>
+                <select data-field="ProveedorId">
+                    <option value="">Sin proveedor</option>
+                    @foreach (var prov in Model.Proveedores)
+                    {
+                        <option value="@prov.Id">@prov.Nombre</option>
+                    }
+                </select>
+            </label>
+            <label class="product-editor-check" data-sale-only>
+                <input type="checkbox" data-field="Vendible" value="true" checked />
+                <input type="hidden" data-field="Vendible" value="false" />
+                <span>Mostrar en caja</span>
+            </label>
+            <input type="hidden" data-field="Activo" value="true" />
+        </div>
+        <div class="pres-variant-recipe" data-recipe-box hidden>
+            <div class="pres-variant-recipe-head">
+                <strong>Receta de esta presentación</strong>
+                <button type="button" class="secondary-button" data-add-ing>+ Agregar ingrediente</button>
+            </div>
+            <div class="product-editor-grid">
+                <label>
+                    <span>Rendimiento</span>
+                    <input data-field="Rendimiento" type="number" min="0.001" step="0.001" value="1" />
+                </label>
+                <label>
+                    <span>Momento de consumo</span>
+                    <select data-field="ModoConsumo">
+                        <option value="venta">Al vender</option>
+                        <option value="produccion">Al producir</option>
+                    </select>
+                </label>
+                <label class="product-editor-check">
+                    <input type="checkbox" data-field="RecetaActiva" value="true" checked />
+                    <input type="hidden" data-field="RecetaActiva" value="false" />
+                    <span>Activar receta</span>
+                </label>
+            </div>
+            <div class="pres-ing-list" data-ing-list></div>
+        </div>
+    </article>
+</template>
+
+<template id="pres-ing-template">
+    <div class="pres-ing-row" data-ing-row>
+        <select data-ing-field="ProductoId">
+            <option value="">Selecciona un ingrediente o insumo…</option>
+            @foreach (var ing in Model.IngredientesDisponibles)
+            {
+                <option value="@ing.Id">@ing.Nombre · @ing.Unidad</option>
+            }
+        </select>
+        <input data-ing-field="Cantidad" type="number" min="0.001" step="0.001" value="1" placeholder="Cantidad" />
+        <select data-ing-field="EsOpcional" aria-label="Personalización en POS">
+            <option value="false" selected>Obligatorio</option>
+            <option value="true">Opcional</option>
+        </select>
+        <button type="button" class="remove-product-ingredient" data-remove-ing aria-label="Quitar ingrediente">×</button>
+    </div>
+</template>
+
+@section Scripts {
+    <script src="~/presentaciones.js" asp-append-version="true" defer></script>
+}

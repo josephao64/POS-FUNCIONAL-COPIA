@@ -1,0 +1,12 @@
+@model ControlOperativo.Web.Models.ProveedorFormViewModel
+@{ ViewData["CapturaManualProveedor"] = true; }
+<form asp-controller="Proveedores" asp-action="Nuevo" method="post" class="provider-create-form" autocomplete="off" data-provider-create-form>
+    @Html.AntiForgeryToken()
+    <div class="provider-create-form-body">
+        <partial name="_FormularioCampos" model="Model" />
+    </div>
+    <footer class="provider-create-form-actions">
+        <button type="button" class="provider-button" data-provider-create-close>Cancelar</button>
+        <button type="submit" class="provider-button provider-button-primary">Crear proveedor</button>
+    </footer>
+</form>

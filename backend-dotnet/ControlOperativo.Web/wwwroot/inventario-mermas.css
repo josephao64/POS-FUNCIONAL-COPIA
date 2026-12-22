@@ -1,0 +1,41 @@
+.merma-page{display:grid;gap:20px}
+.merma-page .admin-module-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:0}
+.merma-page h1{font-size:26px;line-height:1.25;margin:0 0 8px}
+.merma-page .admin-module-heading p{margin:0;color:var(--ink-muted);font-size:14px;max-width:68ch}
+.merma-page input,.merma-page select,.merma-page textarea{font:inherit;font-size:14px;color:var(--ink);border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:10px 12px;min-height:44px}
+.merma-page textarea{resize:vertical}
+.merma-page input[readonly]{background:var(--surface-soft)}
+.merma-page button,.merma-page .secondary-button{font:inherit;font-size:14px;font-weight:600;min-height:44px;white-space:nowrap;text-decoration:none;flex-shrink:0}
+.merma-page button{border:1px solid var(--line);border-radius:9px;padding:10px 16px;cursor:pointer}
+.merma-page .primary-link{border-color:var(--brand);background:var(--brand);color:#fff}
+.merma-page .secondary-button{background:var(--surface);color:var(--brand);display:inline-flex;align-items:center;justify-content:center}
+.merma-page .secondary-button:hover{background:var(--surface-soft)}
+.merma-page h2{font-size:18px;margin:0 0 8px}
+.merma-location{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.merma-location select{width:min(100%,320px)}
+.merma-register{padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius,9px)}
+.merma-help{color:var(--ink-muted);font-size:13px;margin:6px 0;max-width:75ch}
+.merma-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(110px,1fr) minmax(140px,1fr);gap:14px;max-width:1000px}
+.merma-fields label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.merma-fields input,.merma-fields select,.merma-fields textarea{width:100%;min-width:0;box-sizing:border-box}
+.merma-search{display:flex;gap:8px;margin-bottom:10px}
+.merma-product-field{grid-row:span 2}
+.merma-lot-field{grid-column:2 / -1}
+.merma-reason-field{grid-column:1 / -1}
+.merma-submit{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;max-width:1000px}
+.merma-submit button:disabled{opacity:.6;cursor:wait}
+.merma-history-heading,.merma-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+.merma-history-heading span{color:var(--ink-muted);font-size:13px}
+.merma-table{max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.merma-table table{width:100%;min-width:850px}
+.merma-table th{text-align:left;background:var(--surface-soft);font-size:12px;color:var(--ink-muted);font-weight:700}
+.merma-table th,.merma-table td{padding:12px;border-bottom:1px solid var(--line);line-height:1.45}
+.merma-table table{border-collapse:collapse;font-size:13px}
+.merma-table td{vertical-align:top;max-width:280px;overflow-wrap:anywhere}
+.merma-table tr:last-child td{border-bottom:0}
+.merma-table small{display:block;font-size:12px;color:var(--ink-muted);margin-top:4px}
+.merma-number{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.merma-reference{overflow-wrap:anywhere;max-width:240px}
+.merma-page .validation-summary-valid,.merma-page [hidden]{display:none!important}
+.merma-page :focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+@media(max-width:760px){.merma-page h1{font-size:24px}.merma-fields{grid-template-columns:1fr 1fr}.merma-product-field,.merma-lot-field{grid-column:1 / -1;grid-row:auto}.merma-register{padding:14px}.merma-submit button{width:100%;min-height:44px}.merma-location select{flex:1;min-width:0}.merma-history-heading{align-items:baseline}.merma-table table{min-width:800px}.merma-page select{max-width:100%}}

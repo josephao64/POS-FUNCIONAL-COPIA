@@ -1,0 +1,27 @@
+@model ControlOperativo.Web.Models.GastosIndexViewModel
+@using System.Globalization
+@{ ViewData["Title"] = "Gastos"; var gt = CultureInfo.GetCultureInfo("es-GT"); var branchQuery = Model.SucursalId == "all" ? null : Model.SucursalId; }
+<section class="branch-page cg-page cg-expenses-page admin-module">
+    <header class="branch-heading cg-heading admin-module-heading">
+        <div><span class="eyebrow">FINANZAS · EGRESOS</span><h1>Gastos</h1><p>Consulta pagos de caja, administrativos y bancarios de la sucursal.</p></div>
+        <nav class="cg-top-actions" aria-label="Acciones de gastos"><a class="secondary-link" asp-controller="Compras" asp-action="Index" asp-route-sucursalId="@branchQuery">← Compras y gastos</a><a class="primary-link" asp-action="Nuevo" asp-route-sucursalId="@branchQuery" asp-permiso="compras-gastos:crear">＋ Registrar gasto</a></nav>
+    </header>
+    @if (TempData["Success"] is string success) { <div class="success-banner">@success</div> }
+    <div asp-validation-summary="All" class="error-banner"></div>
+    <section class="user-table-wrap cg-section-card">
+        <header class="cg-table-head"><div><span class="eyebrow">DETALLE</span><h2>Historial de gastos</h2><p>@Model.Gastos.Count registros encontrados · máximo 250 movimientos por consulta</p></div></header>
+        <form method="get" class="admin-module-filter lv-toolbar cg-expense-filters">
+            @if (Model.EsSuperadmin) { <label>Sucursal<select name="sucursalId"><option value="all" selected="@(Model.SucursalId == "all")">Todas las sucursales</option>@foreach (var b in Model.Sucursales) { <option value="@b.Id" selected="@(Model.SucursalId == b.Id)">@b.Nombre</option> }</select></label> }
+            else { <input type="hidden" name="sucursalId" value="@Model.SucursalId" /> }
+            <label>Desde<input type="date" name="desde" value="@Model.Desde.ToString("yyyy-MM-dd")" /></label>
+            <label>Hasta<input type="date" name="hasta" value="@Model.Hasta.ToString("yyyy-MM-dd")" /></label>
+            <label class="cg-expense-search lv-search">Buscar<input type="search" name="q" value="@Model.Buscar" placeholder="Tipo, beneficiario, proveedor o referencia" /></label>
+            <button class="filter-button" type="submit">Aplicar filtros</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Buscar)) { <a class="cg-clear-filter" asp-action="Index" asp-route-sucursalId="@branchQuery" asp-route-desde="@Model.Desde" asp-route-hasta="@Model.Hasta">Limpiar búsqueda</a> }
+        </form>
+        <div class="cg-ledger-table-wrap lv-table-wrap"><table class="lv-table admin-module-table user-table expense-table cg-expenses-table"><thead><tr><th>Fecha / sucursal</th><th>Tipo y beneficiario</th><th>Origen de pago</th><th>Detalle relacionado</th><th class="lv-num">Monto</th><th>Registró</th></tr></thead><tbody>
+        @if (Model.Gastos.Count == 0) { <tr><td colspan="6" class="expense-empty lv-empty-cell">No hay gastos que coincidan con el rango y la búsqueda.</td></tr> }
+        @foreach (var item in Model.Gastos) { <tr><td><strong>@item.Fecha.ToString("dd/MM/yyyy")</strong><small>@item.SucursalNombre</small></td><td><strong>@item.Tipo</strong><small>@item.Beneficiario@if (!string.IsNullOrWhiteSpace(item.Descripcion)) { <text> · @item.Descripcion</text> }</small></td><td>@item.PagadoPor<small>@item.FormaPago@if (!string.IsNullOrWhiteSpace(item.Referencia)) { <text> · Ref. @item.Referencia</text> }</small></td><td>@if (item.Proveedor is not null) { <span>Factura: @item.Proveedor</span> } else if (item.CuentaBancaria is not null) { <span>@item.CuentaBancaria</span> } else { <span>—</span> }@if (!string.IsNullOrWhiteSpace(item.ArchivoUrl)) { <small><a href="@item.ArchivoUrl" target="_blank" rel="noopener">Abrir comprobante</a></small> }</td><td class="money-cell lv-num">Q @item.Monto.ToString("N2", gt)</td><td>@(item.Usuario ?? "—")</td></tr> }
+        </tbody></table></div>
+    </section>
+</section>

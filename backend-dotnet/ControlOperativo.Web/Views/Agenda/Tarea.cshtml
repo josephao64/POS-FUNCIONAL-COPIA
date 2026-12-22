@@ -1,0 +1,31 @@
+@model ControlOperativo.Web.Models.TareaFormViewModel
+@{ ViewData["Title"] = Model.Id is null ? "Nueva actividad" : "Editar actividad"; }
+<section class="hp-page agenda-page agenda-task-form admin-module admin-module-form">
+    <a class="hp-button" asp-action="Index" asp-route-fecha="@Model.Fecha?.ToString("yyyy-MM-dd")" asp-route-vista="@Model.Vista" asp-route-sucursalId="@Model.SucursalId">← Volver a agenda</a>
+    <header class="hp-head admin-module-heading"><div><p class="hp-eyebrow">FINANZAS · AGENDA</p><h1>@(Model.Id is null ? "Nueva actividad" : "Editar actividad")</h1><p>Define cuándo darle seguimiento y quién puede verla.</p></div></header>
+    <form method="post" class="agenda-form">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id"/><input type="hidden" asp-for="Vista"/>@if(!Model.EsSuperadmin){<input type="hidden" asp-for="SucursalId"/>}
+        <div asp-validation-summary="ModelOnly" class="report-error" role="alert"></div>
+        <div class="agenda-form-grid">
+            <div class="report-field agenda-field-wide"><label asp-for="Titulo">Título</label><input asp-for="Titulo" maxlength="200" required/><span asp-validation-for="Titulo"></span></div>
+            <div class="report-field agenda-field-wide"><label asp-for="Descripcion">Descripción</label><textarea asp-for="Descripcion" rows="3" maxlength="2000"></textarea></div>
+            <div class="report-field"><label asp-for="Seguimiento">Tipo de seguimiento</label><select asp-for="Seguimiento"><option value="fecha">Por fecha y hora</option><option value="hasta_completar">Hasta completar</option></select><small>“Hasta completar” permanece pendiente aunque su fecha haya pasado.</small></div>
+            <div class="report-field"><label asp-for="Fecha">Fecha</label><input asp-for="Fecha" type="date" required/><span asp-validation-for="Fecha"></span></div>
+            <div class="report-field"><label asp-for="HoraInicio">Hora de inicio</label><input asp-for="HoraInicio" type="time"/><span asp-validation-for="HoraInicio"></span></div>
+            <div class="report-field"><label asp-for="HoraFin">Hora de fin</label><input asp-for="HoraFin" type="time"/><span asp-validation-for="HoraFin"></span></div>
+            <div class="report-field"><label asp-for="Prioridad">Prioridad</label><select asp-for="Prioridad"><option>Alta</option><option>Media</option><option>Baja</option></select></div>
+            <div class="report-field"><label asp-for="Estado">Estado</label><select asp-for="Estado"><option>Pendiente</option><option>En curso</option><option>Completado</option>@if(Model.Id is not null){<option>Cancelada</option>}</select></div>
+            <div class="report-field"><label asp-for="Categoria">Categoría</label><input asp-for="Categoria" maxlength="80" placeholder="Trabajo, personal…"/></div>
+            <div class="report-field"><label asp-for="Frecuencia">Repetición</label><select asp-for="Frecuencia"><option>Nunca</option><option>Diario</option><option>Semanal</option><option>Mensual</option></select></div>
+            <div class="report-field"><label asp-for="Visibilidad">Visibilidad</label><select asp-for="Visibilidad"><option value="all">Todos</option><option value="mine">Solo para mí</option><option value="branch">Por sucursal</option></select></div>
+            @if (Model.EsSuperadmin)
+            {
+                <div class="report-field"><label for="task-branch">Sucursal de la actividad</label><select id="task-branch" name="SucursalId"><option value="">Selecciona sucursal</option>@foreach(var s in Model.Sucursales){<option value="@s.Id" selected="@(Model.SucursalId == s.Id)">@s.Nombre</option>}</select><span asp-validation-for="SucursalId"></span></div>
+            }
+            <div class="report-field agenda-alert"><label class="agenda-check"><input asp-for="AlertaActiva" type="checkbox"/> Recordarme antes de la actividad</label><select asp-for="AlertaMomento"><option>Al momento</option><option>10 minutos antes</option><option>1 hora antes</option><option>1 día antes</option><option>3 días antes</option></select></div>
+            <div class="report-field"><label asp-for="AlertaCanal">Canal de alerta</label><select asp-for="AlertaCanal"><option>Pestaña emergente</option></select></div>
+        </div>
+        <div class="report-actions agenda-form-actions"><button class="hp-button hp-primary" type="submit">Guardar actividad</button><a class="hp-button" asp-action="Index" asp-route-fecha="@Model.Fecha?.ToString("yyyy-MM-dd")" asp-route-vista="@Model.Vista" asp-route-sucursalId="@Model.SucursalId">Cancelar</a></div>
+    </form>
+</section>

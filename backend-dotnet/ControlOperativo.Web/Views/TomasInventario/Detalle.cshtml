@@ -1,0 +1,261 @@
+@using System.Globalization
+@model ControlOperativo.Application.Abstractions.TomaInventarioDetalle
+@{
+    ViewData["Title"] = Model.Toma.Nombre;
+    var finalizada = Model.Toma.Estado == "Finalizada";
+    var pendientes = Model.Items.Count(x => x.Estado != "Contado");
+    var inv = CultureInfo.InvariantCulture;
+    var rowNum = 0;
+}
+<link rel="stylesheet" href="~/inventario-tomas.css" asp-append-version="true" />
+@if (!finalizada && ControlOperativo.Domain.Entities.UbicacionInventario.EsBodega(Model.Toma.SucursalId))
+{
+    <details class="cg-section-card">
+        <summary>Agregar insumo nuevo a esta toma</summary>
+        <form asp-action="NuevoInsumo" asp-route-id="@Model.Toma.Id" method="post" class="ti-fields">
+            <label>Nombre<input name="nombre" required maxlength="120" /></label>
+            <label>Código<input name="codigo" maxlength="40" /></label>
+            <label>Unidad base<input name="unidad" required value="Unidad" /></label>
+            <button type="submit" class="primary-link">Crear y contar</button>
+        </form>
+    </details>
+}
+<section class="branch-page admin-module toma-page" data-toma-grid data-toma-id="@Model.Toma.Id" data-toma-finalizada="@(finalizada ? "true" : "false")">
+    <div class="toma-topbar">
+        <a class="toma-back-link" asp-action="Index" asp-route-sucursalId="@Model.Toma.SucursalId">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
+            <span>Tomas físicas</span>
+        </a>
+    </div>
+
+    <header class="branch-heading admin-module-heading toma-heading">
+        <div>
+            <span class="eyebrow">CONTEO FÍSICO · @(finalizada ? "HISTORIAL CERRADO" : "HOJA DE CÁLCULO")</span>
+            <div class="toma-title-row">
+                <h1>@Model.Toma.Nombre</h1>
+                <span class="toma-badge @(finalizada ? "is-ok" : "is-progress")">@Model.Toma.Estado</span>
+            </div>
+            <p>@(ControlOperativo.Domain.Entities.UbicacionInventario.EsBodega(Model.Toma.SucursalId) ? "Bodega central · " : "")Creada el @Model.Toma.CreadoAt.AddHours(-6).ToString("dd/MM/yyyy HH:mm")@(Model.Toma.FinalizadoAt != null ? $" · Finalizada el {Model.Toma.FinalizadoAt.Value.AddHours(-6):dd/MM/yyyy HH:mm}" : " · Los ajustes se aplican al inventario únicamente al finalizar.")</p>
+        </div>
+        @if (!finalizada)
+        {
+            <div class="heading-actions">
+                <button type="button" class="toma-btn toma-btn-primary" data-open-toma>
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4.5 10.5 3.5 3.5 7.5-8" /></svg>
+                    <span>Finalizar y aplicar diferencias</span>
+                </button>
+            </div>
+        }
+    </header>
+
+    @if (TempData["Error"] is string error) { <div class="error-banner" role="alert">@error</div> }
+    @if (TempData["Success"] is string ok) { <div class="success-banner" role="status">@ok</div> }
+    <div class="error-banner" data-grid-error role="alert" hidden></div>
+
+    <div class="toma-kpi-grid" role="group" aria-label="Resumen y filtro rápido del conteo">
+        <button type="button" class="toma-kpi is-active" data-kpi-filter="all">
+            <span class="toma-kpi-label">Productos</span>
+            <strong class="toma-kpi-value" data-summary-total>@Model.Items.Count</strong>
+            <small class="toma-kpi-sub">Ver todos</small>
+        </button>
+        <button type="button" class="toma-kpi is-tone-warn" data-kpi-filter="pending">
+            <span class="toma-kpi-label">Pendientes / recontar</span>
+            <strong class="toma-kpi-value" data-summary-pending>@pendientes</strong>
+            <small class="toma-kpi-sub">Faltan por capturar</small>
+        </button>
+        <button type="button" class="toma-kpi is-tone-ok" data-kpi-filter="exact">
+            <span class="toma-kpi-label">Correctos</span>
+            <strong class="toma-kpi-value" data-summary-exact>@Model.Items.Count(x => x.Diferencia == 0)</strong>
+            <small class="toma-kpi-sub">Sin diferencia (0)</small>
+        </button>
+        <button type="button" class="toma-kpi is-tone-danger" data-kpi-filter="shortage">
+            <span class="toma-kpi-label">Con faltantes</span>
+            <strong class="toma-kpi-value" data-summary-shortage>@Model.Items.Count(x => x.Diferencia < 0)</strong>
+            <small class="toma-kpi-sub">Menor al sistema</small>
+        </button>
+        <button type="button" class="toma-kpi is-tone-info" data-kpi-filter="surplus">
+            <span class="toma-kpi-label">Con sobrantes</span>
+            <strong class="toma-kpi-value" data-summary-surplus>@Model.Items.Count(x => x.Diferencia > 0)</strong>
+            <small class="toma-kpi-sub">Mayor al sistema</small>
+        </button>
+    </div>
+
+    @if (!finalizada)
+    {
+        <form id="toma-antiforgery" hidden>@Html.AntiForgeryToken()</form>
+    }
+
+    <section class="toma-card">
+        <div class="toma-toolbar">
+            <div class="toma-search-box">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.3 3.3" /></svg>
+                <input type="search" data-count-search placeholder="Buscar por producto o categoría…" aria-label="Buscar producto o categoría" />
+            </div>
+            @if (!finalizada)
+            {
+                <div class="toma-shortcuts" aria-label="Atajos de teclado">
+                    <span><kbd>Enter</kbd> / <kbd>↑</kbd><kbd>↓</kbd> cambiar fila</span>
+                    <span><kbd>Tab</kbd> siguiente celda</span>
+                    <span><kbd>Ctrl+V</kbd> pegar columna Excel</span>
+                </div>
+            }
+        </div>
+
+        <div class="toma-table-wrap toma-sheet-wrap">
+            <table class="admin-module-table toma-sheet">
+                <thead>
+                    <tr>
+                        <th class="toma-col-idx">#</th>
+                        <th>Producto</th>
+                        <th class="toma-col-num">Inventario de sistema</th>
+                        <th class="toma-col-num">Contado físico</th>
+                        <th class="toma-col-num">Diferencia</th>
+                        <th>@(finalizada ? "Comentario / registro" : "Comentario")</th>
+                        <th>@(finalizada ? "Aplicación en kardex" : "Estado")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var i in Model.Items)
+                {
+                    rowNum++;
+                    var refStr = i.Referencia?.ToString("0.###", inv) ?? "";
+                    var contadoStr = i.Contado?.ToString("0.###", inv) ?? "";
+                    var diffStr = i.Diferencia?.ToString("0.###", inv) ?? "";
+                    var diffClass = i.Diferencia < 0 ? "is-diff-shortage" : i.Diferencia > 0 ? "is-diff-surplus" : i.Diferencia == 0 ? "is-diff-exact" : "is-diff-empty";
+                    var diffLabel = i.Diferencia < 0 ? "Faltante" : i.Diferencia > 0 ? "Sobrante" : i.Diferencia == 0 ? "Correcto" : "Sin contar";
+                    var rowStateClass = i.Estado == "Contado" ? $"is-counted {diffClass}" : i.Estado == "Recontar" ? "is-recount" : "is-pending";
+                    <tr data-count-row
+                        data-search="@i.Nombre @i.Categoria"
+                        data-item-id="@i.Id"
+                        data-estado="@i.Estado"
+                        data-revision="@i.Revision"
+                        data-referencia="@refStr"
+                        data-saved-count="@contadoStr"
+                        data-saved-diff="@diffStr"
+                        data-saved-comment="@i.Comentario"
+                        class="@rowStateClass">
+                        <td class="toma-col-idx">@rowNum</td>
+                        <td class="toma-cell-product">
+                            <div class="toma-row-title">
+                                <strong>@i.Nombre</strong>
+                                @if (ViewData["EmpaquesConteo"] is ILookup<string, ControlOperativo.Application.Abstractions.PresentacionEmpaqueFila> packs && packs.Contains(i.ProductoId))
+                                {
+                                    <details data-count-pack>
+                                        <summary>Calcular por empaque</summary>
+                                        <select aria-label="Presentación">
+                                            @foreach (var pack in packs[i.ProductoId])
+                                            {
+                                                <option value="@pack.FactorConversion.ToString(inv)" data-variable="@(pack.ContenidoVariable ? "1" : "0")">@pack.Nombre · @(pack.ContenidoVariable ? "variable" : pack.FactorConversion.ToString(inv)) @i.Unidad</option>
+                                            }
+                                        </select>
+                                        <label>Empaques <input type="number" min="1" step="1" value="1" /></label>
+                                        <label data-weights>Contenido real en @i.Unidad (total o valores separados por punto y coma)
+                                            <input type="text" maxlength="4000" placeholder="12.5;13" />
+                                        </label>
+                                        <button type="button">Reemplazar conteo</button>
+                                        <small role="alert"></small>
+                                    </details>
+                                }
+                                <small>@(string.IsNullOrWhiteSpace(i.Categoria) ? i.Unidad : $"{i.Categoria} · {i.Unidad}")</small>
+                            </div>
+                        </td>
+                        <td class="toma-col-num toma-cell-readonly" data-cell-ref>@(refStr == "" ? "—" : refStr)</td>
+                        @if (finalizada)
+                        {
+                            <td class="toma-col-num toma-cell-readonly">
+                                <strong>@(contadoStr == "" ? "—" : contadoStr)</strong>
+                                @if (contadoStr != "") { <small>@i.Unidad</small> }
+                            </td>
+                        }
+                        else
+                        {
+                            <td class="toma-cell-edit toma-col-num">
+                                <div class="toma-cell-input-wrap">
+                                    <input type="number"
+                                           class="toma-cell-input toma-cell-num"
+                                           min="0"
+                                           max="99999999999.999"
+                                           step="0.001"
+                                           inputmode="decimal"
+                                           value="@contadoStr"
+                                           placeholder="Escribir…"
+                                           aria-label="Cantidad física de @i.Nombre en @i.Unidad"
+                                           data-cell-count />
+                                    <span class="toma-cell-unit">@i.Unidad</span>
+                                </div>
+                            </td>
+                        }
+                        <td class="toma-col-num toma-cell-diff @diffClass" data-cell-diff>
+                            <strong data-diff-value>@(i.Diferencia?.ToString("+0.###;-0.###;0", inv) ?? "—")</strong>
+                            <small class="toma-diff-pill" data-diff-label>@diffLabel</small>
+                        </td>
+                        @if (finalizada)
+                        {
+                            <td class="toma-cell-readonly">
+                                <span>@(string.IsNullOrWhiteSpace(i.Comentario) ? "—" : i.Comentario)</span>
+                                @if (i.ContadoAt != null) { <small>@i.ContadoAt.Value.AddHours(-6).ToString("dd/MM/yyyy HH:mm")</small> }
+                            </td>
+                            <td class="toma-cell-readonly">
+                                <div class="toma-row-title">
+                                    <span>Antes: <strong>@i.Antes?.ToString("0.###", inv)</strong></span>
+                                    <small>Después: <strong>@i.Despues?.ToString("0.###", inv)</strong></small>
+                                </div>
+                            </td>
+                        }
+                        else
+                        {
+                            <td class="toma-cell-edit">
+                                <input type="text"
+                                       class="toma-cell-input toma-cell-comment"
+                                       maxlength="500"
+                                       value="@i.Comentario"
+                                       placeholder="Agregar nota…"
+                                       aria-label="Comentario de @i.Nombre"
+                                       data-cell-comment />
+                            </td>
+                            <td class="toma-cell-status" data-cell-status>
+                                <span class="toma-badge @(i.Estado == "Contado" ? "is-ok" : i.Estado == "Recontar" ? "is-warn" : "is-pending")" data-status-badge>@i.Estado</span>
+                                <small data-status-meta>@(i.Estado == "Recontar" ? "Existencia cambió; confirma cantidad" : i.ContadoAt != null ? i.ContadoAt.Value.AddHours(-6).ToString("dd/MM/yyyy HH:mm") : "")</small>
+                            </td>
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</section>
+
+@if (!finalizada)
+{
+    <dialog id="new-toma" class="toma-dialog" aria-labelledby="finish-title">
+        <form asp-action="Finalizar" asp-route-id="@Model.Toma.Id" method="post" class="toma-dialog-form">
+            <header class="toma-dialog-head">
+                <div>
+                    <span class="eyebrow">CIERRE Y AJUSTE DE KARDEX</span>
+                    <h2 id="finish-title">Aplicar diferencias al inventario</h2>
+                </div>
+                <button type="button" class="toma-icon-close" data-close-toma aria-label="Cerrar ventana">×</button>
+            </header>
+            <div class="toma-dialog-body">
+                @if (ControlOperativo.Domain.Entities.UbicacionInventario.EsBodega(Model.Toma.SucursalId))
+                {
+                <details>
+                    <summary>Valorizar entradas de inventario (opcional)</summary>
+                    <p>Indica el costo por unidad base en quetzales. Solo se aplica a diferencias positivas.</p>
+                    @foreach (var fila in Model.Items)
+                    {
+                        <label>@fila.Nombre <input type="number" min="0.0001" step="0.0001" name="costos[@fila.Id]" /></label>
+                    }
+                </details>
+                }
+                <p class="toma-dialog-note">Se sumará o restará la diferencia guardada a la existencia actual de cada producto en una sola transacción. Las ventas y compras posteriores al conteo se conservan y la toma quedará cerrada como historial auditable.</p>
+            </div>
+            <footer class="toma-dialog-foot">
+                <button type="button" class="toma-btn toma-btn-secondary" data-close-toma>Seguir revisando</button>
+                <button type="submit" class="toma-btn toma-btn-primary">Confirmar y finalizar</button>
+            </footer>
+        </form>
+    </dialog>
+}
+@section Scripts { <script src="~/inventario-tomas.js" asp-append-version="true" defer></script> }

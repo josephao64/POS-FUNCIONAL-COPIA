@@ -1,0 +1,114 @@
+@model ControlOperativo.Web.Models.AgendaViewModel
+@using ControlOperativo.Application.Abstractions
+@using System.Globalization
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Agenda";
+    var culture = CultureInfo.GetCultureInfo("es-GT");
+    var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-6));
+    string UrlFor(DateOnly date, string vista) => Url.Action("Index", new { fecha = date.ToString("yyyy-MM-dd"), vista, sucursalId = Model.SucursalId }) ?? "#";
+    string TaskUrl(AgendaItem item) => Url.Action("Editar", new { id = item.Id, fecha = Model.Fecha.ToString("yyyy-MM-dd"), vista = Model.Vista, sucursalId = Model.SucursalId }) ?? "#";
+}
+<section class="hp-page agenda-page admin-module">
+    <form id="agenda-import-token" hidden>@Html.AntiForgeryToken()</form>
+    <header class="hp-head admin-module-heading"><div><p class="hp-eyebrow">FINANZAS · ORGANIZACIÓN</p><h1>Agenda</h1><p>Vencimientos, liquidaciones y actividades de trabajo en un solo calendario.</p></div>
+        <a class="hp-button hp-primary" asp-action="Nueva" asp-route-fecha="@Model.Fecha.ToString("yyyy-MM-dd")" asp-route-vista="@Model.Vista" asp-route-sucursalId="@Model.SucursalId">+ Añadir actividad</a></header>
+    @if (TempData["Success"] is string success) { <div class="report-success" role="status">@success</div> }
+    <form method="get" class="admin-module-filter hp-filters agenda-filters">
+        @if (Model.EsSuperadmin) { <div class="report-field"><label for="agenda-branch">Sucursal</label><select id="agenda-branch" name="sucursalId"><option value="all" selected="@(Model.SucursalId == "all")">Todas las sucursales</option>@foreach(var s in Model.Sucursales){<option value="@s.Id" selected="@(Model.SucursalId == s.Id)">@s.Nombre</option>}</select></div> }
+        <div class="report-field"><label for="agenda-date">Fecha</label><input id="agenda-date" type="date" name="fecha" value="@Model.Fecha.ToString("yyyy-MM-dd")" /></div>
+        <div class="report-field"><label for="agenda-view">Vista</label><select id="agenda-view" name="vista"><option value="mes" selected="@(Model.Vista == "mes")">Mes</option><option value="semana" selected="@(Model.Vista == "semana")">Semana</option><option value="dia" selected="@(Model.Vista == "dia")">Día</option><option value="agenda" selected="@(Model.Vista == "agenda")">Agenda · 30 días</option></select></div>
+        <button class="hp-button hp-primary" type="submit">Ir a fecha</button>
+    </form>
+    <div class="agenda-reminder-controls">
+        <button class="hp-button" id="agenda-enable-notifications" type="button" hidden>Activar avisos del navegador</button>
+        <p id="agenda-notification-status" role="status" aria-live="polite">Preparando recordatorios…</p>
+    </div>
+    @if (Model.SeguimientosPendientes.Count > 0 || Model.SeguimientosCompletados.Count > 0)
+    {
+        <section class="agenda-followups" aria-label="Actividades hasta completar">
+            <header><div><h2>Hasta completar <span>@Model.SeguimientosPendientes.Count</span></h2><p>Estas actividades permanecen pendientes aunque pase su fecha.</p></div></header>
+            @if (Model.SeguimientosPendientes.Count == 0) { <p class="report-note">No hay actividades pendientes.</p> }
+            @foreach (var item in Model.SeguimientosPendientes)
+            {
+                <article><div><a href="@TaskUrl(item)"><strong>@item.Titulo</strong></a><p>@item.Descripcion</p><small>Desde @item.InicioAt.AddHours(-6).ToString("dd/MM/yyyy") · Prioridad @item.Prioridad</small></div>
+                    <form asp-action="Completar" asp-route-id="@item.Id" method="post"><input type="hidden" name="fecha" value="@Model.Fecha.ToString("yyyy-MM-dd")"/><input type="hidden" name="vista" value="@Model.Vista"/><input type="hidden" name="sucursalId" value="@Model.SucursalId"/><button class="hp-button hp-primary" type="submit">Completar</button></form></article>
+            }
+            @if (Model.SeguimientosCompletados.Count > 0) { <details><summary>Completadas recientemente (@Model.SeguimientosCompletados.Count)</summary>@foreach(var item in Model.SeguimientosCompletados){<article><div><strong>@item.Titulo</strong><p>Finalizada @item.CompletadoAt?.AddHours(-6).ToString("dd/MM/yyyy HH:mm") por @(item.CompletadoPor ?? "—")</p></div><form asp-action="Reabrir" asp-route-id="@item.Id" method="post"><input type="hidden" name="fecha" value="@Model.Fecha.ToString("yyyy-MM-dd")"/><input type="hidden" name="vista" value="@Model.Vista"/><input type="hidden" name="sucursalId" value="@Model.SucursalId"/><button class="hp-button" type="submit">Reabrir</button></form></article>}</details> }
+        </section>
+    }
+    <div class="agenda-toolbar"><a class="hp-button" href="@UrlFor(Model.Vista == "mes" ? Model.Fecha.AddMonths(-1) : Model.Fecha.AddDays(-7), Model.Vista)" aria-label="Periodo anterior">‹ Anterior</a><h2>@(Model.Vista == "mes" ? Model.Fecha.ToString("MMMM yyyy", culture) : $"{Model.Fecha:dd/MM/yyyy} · {Model.Vista}")</h2><a class="hp-button" href="@UrlFor(Model.Vista == "mes" ? Model.Fecha.AddMonths(1) : Model.Fecha.AddDays(7), Model.Vista)" aria-label="Periodo siguiente">Siguiente ›</a><a class="hp-button" href="@UrlFor(today, Model.Vista)">Hoy</a></div>
+    @if (Model.Vista == "mes")
+    {
+        <div class="agenda-calendar" role="grid" aria-label="Calendario de @Model.Fecha.ToString("MMMM yyyy", culture)">
+            @foreach (var weekday in new[] { "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" }) { <div class="agenda-weekday" role="columnheader">@weekday</div> }
+            @foreach (var day in Model.Dias)
+            {
+                var shown = day.Eventos;
+                <section class="agenda-day @(day.DelMes ? "" : "agenda-day-out") @(day.Fecha == today ? "agenda-day-today" : "")" role="gridcell" aria-label="@day.Fecha.ToString("dd MMMM", culture)">
+                    <a class="agenda-day-number" href="@UrlFor(day.Fecha, "dia")">@day.Fecha.Day</a>
+                    @foreach (var item in shown.Take(4))
+                    {
+                        var task = item.Tipo == "Tarea";
+                        var href = task ? TaskUrl(item) : item.Enlace ?? "#";
+                        <a class="agenda-event agenda-event-@item.Tipo.ToLowerInvariant()" href="@href" title="@item.Titulo · @item.Descripcion" @if(task){<text>data-reminder="@item.AlertaJson" data-start="@item.InicioAt.ToString("O")" data-title="@item.Titulo" data-description="@item.Descripcion"</text>}><strong>@item.Titulo</strong><small>@(task ? item.InicioAt.AddHours(-6).ToString("HH:mm") : item.Descripcion)</small></a>
+                    }
+                    @if (shown.Count > 4) { <a class="agenda-more" href="@UrlFor(day.Fecha, "dia")">+ @(shown.Count - 4) más</a> }
+                </section>
+            }
+        </div>
+    }
+    else
+    {
+        var listed = Model.Vista is "dia" ? Model.Eventos.Where(x => DateOnly.FromDateTime(x.InicioAt.AddHours(-6)) == Model.Fecha) : Model.Eventos;
+        @if (!listed.Any()) { <div class="report-empty"><strong>No hay eventos para mostrar.</strong><p>Prueba otro periodo o agrega una actividad.</p></div> }
+        @foreach (var dayGroup in listed.GroupBy(x => DateOnly.FromDateTime(x.InicioAt.AddHours(-6))).OrderBy(x => x.Key))
+        {
+            <section class="agenda-list-day"><h3>@dayGroup.Key.ToString("dddd dd 'de' MMMM", culture)</h3>
+                @foreach (var item in dayGroup)
+                {
+                    var task = item.Tipo == "Tarea";
+                    <article class="agenda-list-event agenda-event-@item.Tipo.ToLowerInvariant()" @if(task){<text>data-reminder="@item.AlertaJson" data-start="@item.InicioAt.ToString("O")" data-title="@item.Titulo" data-description="@item.Descripcion"</text>}><div class="agenda-event-time">@(task ? item.InicioAt.AddHours(-6).ToString("HH:mm") : "Todo el día")</div><div><small>@item.Tipo · @item.Sucursal</small><h4>@item.Titulo</h4><p>@item.Descripcion</p></div>
+                        @if(task){<a class="hp-button" href="@TaskUrl(item)">Editar</a>}else if(item.Enlace is not null){<a class="hp-button" href="@item.Enlace">Abrir</a>}
+                    </article>
+                }
+            </section>
+        }
+    }
+</section>
+@section Scripts {
+@{
+    var reminderTasks = Model.Eventos
+        .Where(item => item.Tipo == "Tarea" && item.Estado is not ("Completado" or "Cancelada"))
+        .Select(item => new { id = item.Id, start = item.InicioAt.ToString("O"), title = item.Titulo,
+            description = item.Descripcion, estado = item.Estado, alerta = item.AlertaJson,
+            url = TaskUrl(item) });
+}
+<script>window.sistemiAgendaReminderConfig = @Html.Raw(JsonSerializer.Serialize(new { usuarioUid = Model.UsuarioUid, tareas = reminderTasks }));</script>
+<script src="~/agenda-reminders.js" asp-append-version="true"></script>
+<script>
+(() => {
+  const agendaReminders = window.SistemiAgendaReminders;
+  agendaReminders?.initialize(window.sistemiAgendaReminderConfig || {}, window);
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem('events') || 'null'); } catch { saved = null; }
+  if (Array.isArray(saved) && saved.length) {
+    const tareas = saved.filter(event => event && event.title && event.start && event.end).slice(0, 500).map(event => ({
+      titulo: event.title, descripcion: event.description || '', inicioAt: new Date(event.start).toISOString(), finAt: new Date(event.end).toISOString(),
+      prioridad: event.priority || 'Media', estado: event.status || 'Pendiente', categoria: event.category || '', frecuencia: event.frequency || 'Nunca',
+      alerta: { activa: !!event.alert, momento: event.alertTime || 'Al momento', canal: event.alertChannel || 'Pestaña emergente' },
+      visibilidad: event.visibility || 'all', sucursalId: event.visibility === 'branch' ? (event.branchId || null) : null,
+      seguimiento: event.seguimiento === 'hasta_completar' ? 'hasta_completar' : 'fecha', origenLocal: `${event.start}|${event.title}`.slice(0, 200)
+    }));
+    if (tareas.length) {
+      const token = document.querySelector('#agenda-import-token input[name="__RequestVerificationToken"]')?.value;
+      fetch('/finanzas/agenda/tareas/importar?sucursalId=@Model.SucursalId', { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token || '' }, body: JSON.stringify({ tareas }) })
+        .then(response => response.ok ? response.json() : Promise.reject())
+        .then(() => { localStorage.setItem('events_importados', localStorage.getItem('events')); localStorage.removeItem('events'); location.reload(); })
+        .catch(() => {});
+    }
+  }
+})();
+</script>
+}

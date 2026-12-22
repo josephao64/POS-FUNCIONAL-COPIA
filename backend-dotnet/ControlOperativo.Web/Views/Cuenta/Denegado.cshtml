@@ -1,0 +1,21 @@
+@{
+    ViewData["Title"] = "Acceso denegado";
+}
+<section class="login-card">
+    <span class="eyebrow">PERMISOS</span>
+    <h1>Acceso denegado</h1>
+    <p>Tu cuenta no tiene acceso a esta sección.</p>
+    <a class="primary-link" href="/" data-access-denied-home>Volver al inicio</a>
+    <button class="primary-link" type="button" data-access-denied-close hidden>Cerrar y volver a Cuadres</button>
+</section>
+<script>
+(() => {
+    if (window.parent === window) return;
+    const home = document.querySelector('[data-access-denied-home]');
+    const close = document.querySelector('[data-access-denied-close]');
+    if (!home || !close) return;
+    home.hidden = true;
+    close.hidden = false;
+    close.addEventListener('click', () => window.parent.postMessage({ type: 'closure-modal-close' }, window.location.origin));
+})();
+</script>

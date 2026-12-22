@@ -1,0 +1,555 @@
+.pos-ticket {
+  line-height: 1.35;
+}
+.pos-ticket header {
+  padding: 4px 0 2px;
+}
+.pos-ticket .ticket-logo {
+  display: block;
+  width: auto;
+  max-width: 145px;
+  height: auto;
+  max-height: 58px;
+  margin: 0 auto 8px;
+  object-fit: contain;
+}
+.pos-ticket header h2 {
+  margin: 3px 0;
+  font-size: 17px;
+  letter-spacing: .02em;
+}
+.pos-ticket header p {
+  margin: 4px 0 10px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.pos-ticket.is-fel header p {
+  padding: 7px;
+  border: 1px solid #8ca1a4;
+  border-radius: 5px;
+}
+.pos-ticket .ticket-section-label {
+  margin: 11px 0 6px;
+  padding: 4px 0;
+  border-top: 1px solid #a6afb3;
+  border-bottom: 1px solid #d3d9dc;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.pos-ticket .ticket-meta {
+  column-gap: 10px;
+  row-gap: 5px;
+}
+.pos-ticket .ticket-meta strong {
+  max-width: 43mm;
+  overflow-wrap: anywhere;
+}
+.pos-ticket.is-fel table {
+  margin-top: 4px;
+}
+.pos-ticket .ticket-total {
+  padding: 7px 0;
+  border-bottom: 1px solid #a6afb3;
+}
+.pos-ticket footer {
+  padding-top: 9px;
+}
+.pos-ticket .ticket-unpaid {
+  margin: 10px 0;
+  padding: 7px 10px;
+  border: 2px solid #991b1b;
+  border-radius: 6px;
+  background: #fef2f2;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  color: #991b1b;
+}
+.pos-ticket.is-unpaid header p {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.pos-ticket.is-unpaid footer {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+  color: #475569;
+  font-weight: 600;
+}
+.pos-ticket .ticket-dev-kitchen-notice {
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border: 1.5px solid #d97706;
+  border-left: 5px solid #d97706;
+  border-radius: 9px;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+}
+.pos-ticket .ticket-dev-kitchen-badge {
+  display: inline-block;
+  margin-bottom: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.pos-ticket .ticket-dev-kitchen-sub {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #f59e0b;
+  font-size: 11.5px;
+  color: #92400e;
+}
+.pos-ticket.is-kitchen-sim {
+  max-width: 440px !important;
+  margin: 0 auto !important;
+}
+.pos-ticket .ticket-kitchen-sheet {
+  padding: 16px 18px;
+  border: 1.5px dashed #64748b;
+  border-radius: 10px;
+  background: #fcfdfc;
+}
+.pos-ticket .ticket-kitchen-sheet + .ticket-kitchen-sheet {
+  margin-top: 14px;
+}
+.pos-ticket .ticket-kitchen-head {
+  display: block !important;
+  text-align: center !important;
+  padding: 0 0 10px !important;
+  border-bottom: 1.5px dashed #94a3b8;
+  margin-bottom: 10px;
+}
+.pos-ticket .ticket-kitchen-head h2 {
+  margin: 0 0 3px;
+  font-size: 19px !important;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: #0f172a;
+}
+.pos-ticket .ticket-kitchen-head p {
+  margin: 0;
+  font-size: 11.5px !important;
+  color: #475569;
+  font-weight: 600;
+}
+.pos-ticket .ticket-kitchen-origin {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.pos-ticket .ticket-kitchen-note {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+  font-size: 12px;
+}
+.pos-ticket .ticket-kitchen-items {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.pos-ticket .ticket-kitchen-item {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+.pos-ticket .ticket-kitchen-item-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+}
+.pos-ticket .ticket-kitchen-item-obs {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #334155;
+}
+.pos-ticket .ticket-kitchen-item-excl {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #b91c1c;
+}
+#ticket-modal .ticket-modal{width:min(860px,calc(100vw - 32px));max-width:none;max-height:92dvh;padding:28px;overflow:auto}
+#ticket-modal .pos-ticket{width:100%;max-width:none;margin:0;font-size:13px;line-height:1.5}
+#ticket-modal .pos-ticket header{display:grid;grid-template-columns:72px minmax(0,1fr);gap:3px 18px;align-items:center;text-align:left;padding:0 0 14px}
+#ticket-modal .pos-ticket .ticket-logo{grid-row:span 2;width:72px;max-width:72px;max-height:68px;margin:0}
+#ticket-modal .pos-ticket header h2{margin:0;font-size:24px}
+#ticket-modal .pos-ticket header p{margin:0;font-size:12px}
+#ticket-modal .ticket-dash{margin:14px 0;border-top-style:solid;border-color:var(--line-strong)}
+#ticket-modal .ticket-meta{grid-template-columns:minmax(100px,1fr) minmax(0,2fr);gap:6px 16px}
+#ticket-modal .ticket-meta strong{max-width:none}
+#ticket-modal .pos-ticket table{table-layout:fixed}
+#ticket-modal .pos-ticket :is(th,td){padding:10px 8px;font-size:12px;border-bottom:1px solid var(--line)}
+#ticket-modal .pos-ticket th{background:var(--surface-soft)}
+#ticket-modal .pos-ticket :is(th,td):first-child{width:52%;max-width:none}
+#ticket-modal .pos-ticket :is(th,td):nth-child(2){width:10%}
+#ticket-modal .pos-ticket :is(th,td):nth-child(n+3){width:19%}
+#ticket-modal .ticket-total,#ticket-modal .ticket-payment{width:52%;margin:18px 0 0 auto}
+#ticket-modal .ticket-total :is(span,strong){font-size:23px}
+#ticket-modal .pos-ticket footer{font-size:12px;padding-top:10px}
+#ticket-modal .ticket-actions{position:sticky;bottom:-28px;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:20px;padding:16px 0 0;background:var(--surface)}
+#ticket-modal .ticket-actions button{min-height:44px;padding:10px 18px}
+@media(max-height:760px){
+ #ticket-modal .ticket-modal{padding:18px 20px;max-height:calc(100dvh - 20px)}
+ #ticket-modal .pos-ticket header{grid-template-columns:56px minmax(0,1fr);gap:2px 14px;padding-bottom:10px}
+ #ticket-modal .pos-ticket .ticket-logo{width:56px;max-width:56px;max-height:52px}
+ #ticket-modal .pos-ticket header h2{font-size:20px}
+ #ticket-modal .ticket-dash{margin:10px 0}
+ #ticket-modal .pos-ticket :is(th,td){padding:7px 6px}
+ #ticket-modal .ticket-total,#ticket-modal .ticket-payment{margin-top:12px}
+ #ticket-modal .ticket-total :is(span,strong){font-size:20px}
+ #ticket-modal .ticket-actions{bottom:-18px;margin-top:14px;padding:10px 0 0}
+}
+@media(max-width:600px){
+ #ticket-modal .ticket-modal{width:calc(100vw - 16px);padding:18px;max-height:94dvh}
+ #ticket-modal .pos-ticket header{grid-template-columns:54px minmax(0,1fr);gap:3px 12px}
+ #ticket-modal .pos-ticket .ticket-logo{width:54px;max-width:54px;max-height:52px}
+ #ticket-modal .pos-ticket header h2{font-size:19px}
+ #ticket-modal .pos-ticket :is(th,td){padding:8px 3px;font-size:11px}
+ #ticket-modal .ticket-total,#ticket-modal .ticket-payment{width:100%}
+ #ticket-modal .ticket-actions{bottom:-18px}
+ #ticket-modal .ticket-actions button{flex:1}
+}
+@media print {
+  /* El navegador usa la hoja elegida (carta/A4); la impresión directa conserva su formato térmico. */
+  body:has(#ticket-modal:not([hidden])),
+  body:has(#ticket-modal:not([hidden])) .admin-container,
+  body:has(#ticket-modal:not([hidden])) .admin-content,
+  body:has(#ticket-modal:not([hidden])) .content-card {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  body:has(#ticket-modal:not([hidden])) .admin-container > :not(.admin-content),
+  body:has(#ticket-modal:not([hidden])) .admin-content > :not(.content-card),
+  body:has(#ticket-modal:not([hidden])) .content-card > :not(#ticket-modal) { display: none !important; }
+  body:has(#ticket-modal:not([hidden])) .pos-modal-backdrop#ticket-modal {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  body:has(#ticket-modal:not([hidden])) .ticket-modal {
+    position: static;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    page: pos-sheet;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    font: 11pt/1.45 Arial, sans-serif;
+    color: black;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket header {
+    display: grid;
+    grid-template-columns: 24mm minmax(0, 1fr);
+    gap: 2mm 6mm;
+    align-items: center;
+    text-align: left;
+    padding: 0 0 5mm;
+    break-inside: avoid;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-logo {
+    grid-row: span 2;
+    width: 24mm;
+    max-width: 24mm;
+    max-height: 22mm;
+    margin: 0;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket header h2 { margin: 0; font-size: 22pt; }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket header p { margin: 0; font-size: 11pt; }
+  body:has(#ticket-modal:not([hidden])) .ticket-meta { grid-template-columns: 45mm minmax(0, 1fr); gap: 2mm 5mm; }
+  body:has(#ticket-modal:not([hidden])) .ticket-meta strong { max-width: none; }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket table { table-layout: fixed; margin-top: 6mm; }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket thead { display: table-header-group; }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket tr { break-inside: avoid; }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket :is(th,td) { padding: 3mm 2mm; font-size: 11pt; border-bottom: 1px solid #d3d9dc; }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket th { background: #f3f5f5; }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket :is(th,td):first-child { width: 52%; max-width: none; }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket :is(th,td):nth-child(2) { width: 10%; }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket :is(th,td):nth-child(n+3) { width: 19%; }
+  body:has(#ticket-modal:not([hidden])) .ticket-total,
+  body:has(#ticket-modal:not([hidden])) .ticket-payment { width: 48%; margin: 5mm 0 0 auto; break-inside: avoid; }
+  body:has(#ticket-modal:not([hidden])) .ticket-total :is(span,strong) { font-size: 20pt; }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket footer { margin-top: 4mm; padding-top: 3mm; font-size: 10pt; break-inside: avoid; }
+  .pos-ticket,
+  .pos-ticket * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .pos-ticket .ticket-logo {
+    max-height: 58px;
+  }
+}
+@page pos-sheet { size: 80mm auto; margin: 2mm; }
+@page comanda-sheet { size: 80mm 200mm; margin: 2mm; }
+
+@media print {
+  body:has(#ticket-modal:not([hidden]) #ticket-content.is-kitchen-sim) {
+    page: comanda-sheet !important;
+  }
+  body:has(#ticket-content.is-kitchen-sim) #ticket-modal .ticket-modal {
+    page: comanda-sheet !important;
+    width: 76mm !important;
+    max-width: 76mm !important;
+  }
+  body:has(#ticket-content.is-kitchen-sim) #ticket-content {
+    box-sizing: border-box;
+    width: 76mm !important;
+    max-width: 76mm !important;
+    margin: 0 !important;
+    columns: 1 !important;
+  }
+  #ticket-content.is-kitchen-sim .ticket-kitchen-sheet { break-inside: auto; }
+  #ticket-content.is-kitchen-sim .ticket-kitchen-sheet + .ticket-kitchen-sheet { break-before: page; }
+  #ticket-content.is-kitchen-sim .ticket-kitchen-item { break-inside: avoid; }
+}
+
+@media print {
+ body:has(#ticket-modal:not([hidden])) .ticket-modal,
+ body:has(#ticket-modal:not([hidden])) .pos-ticket{width:76mm;max-width:76mm;margin:0;padding:0}
+ body:has(#ticket-modal:not([hidden])) .pos-ticket{font:10px/1.35 Arial,sans-serif}
+ body:has(#ticket-modal:not([hidden])) .pos-ticket header{display:block;text-align:center;padding:0 0 3mm}
+ body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-logo{width:auto;max-width:32mm;max-height:15mm;margin:0 auto 2mm}
+ body:has(#ticket-modal:not([hidden])) .pos-ticket header h2{font-size:15px;margin:1mm 0}
+ body:has(#ticket-modal:not([hidden])) .pos-ticket header p{font-size:10px;margin:1mm 0}
+ body:has(#ticket-modal:not([hidden])) .ticket-meta{grid-template-columns:1fr auto;gap:1mm 2mm}
+ body:has(#ticket-modal:not([hidden])) .ticket-meta strong{max-width:46mm}
+ body:has(#ticket-modal:not([hidden])) .pos-ticket table{margin-top:3mm}
+ body:has(#ticket-modal:not([hidden])) .pos-ticket :is(th,td){padding:1.5mm .5mm;font-size:10px}
+ body:has(#ticket-modal:not([hidden])) .pos-ticket th{font-size:9px;background:white}
+ body:has(#ticket-modal:not([hidden])) .ticket-total,
+ body:has(#ticket-modal:not([hidden])) .ticket-payment{width:100%;margin:3mm 0 0;gap:1mm}
+ body:has(#ticket-modal:not([hidden])) .ticket-total :is(span,strong){font-size:16px}
+ body:has(#ticket-modal:not([hidden])) .ticket-dash{margin:2mm 0;border-top:1px dashed #a6afb3}
+ body:has(#ticket-modal:not([hidden])) .pos-ticket footer{margin-top:2mm;padding-top:1mm;font-size:9px}
+}
+
+
+.pos-ticket .ticket-courtesy-banner {
+  margin: 8px 0 4px;
+  padding: 6px 10px;
+  border: 1.5px solid #0f766e;
+  border-radius: 6px;
+  background: #f0fdfa;
+  color: #0f766e;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.pos-ticket .ticket-discount-summary {
+  margin: 10px 0 0;
+  padding: 8px 0 4px;
+  border-top: 1px dashed #a6afb3;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.pos-ticket .ticket-discount-summary > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+}
+
+.pos-ticket .ticket-discount-summary > div > span {
+  white-space: nowrap;
+  color: #334155;
+}
+
+.pos-ticket .ticket-discount-summary > div > strong {
+  text-align: right;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+#ticket-modal .pos-ticket .ticket-discount-summary {
+  width: 52%;
+  margin: 12px 0 0 auto;
+}
+
+#ticket-modal .pos-ticket .ticket-discount-summary + .ticket-total {
+  margin-top: 8px;
+}
+
+@media (max-width: 600px) {
+  #ticket-modal .pos-ticket .ticket-discount-summary {
+    width: 100%;
+  }
+}
+
+@media print {
+  body:has(#ticket-modal:not([hidden])) #ticket-modal .pos-ticket .ticket-discount-summary,
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-discount-summary {
+    width: 100%;
+    margin: 2mm 0 0;
+    padding: 2mm 0 1mm;
+    gap: 1mm;
+    font-size: 10px;
+    border-top: 1px dashed #a6afb3;
+    break-inside: avoid;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-discount-summary > div {
+    gap: 6px;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-discount-summary > div > span {
+    color: #000;
+    white-space: nowrap;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-discount-summary > div > strong {
+    text-align: right;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-discount-summary + .ticket-total {
+    margin-top: 1.5mm;
+    padding-top: 1.5mm;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-courtesy-banner {
+    margin: 2mm 0;
+    padding: 1.5mm 2mm;
+    border: 1px solid #000;
+    border-radius: 3px;
+    background: #fff;
+    color: #000;
+    font-size: 10px;
+  }
+  body:has(#ticket-modal:not([hidden])) .ticket-print-status,
+  body:has(#ticket-modal:not([hidden])) .ticket-actions,
+  body:has(#ticket-modal:not([hidden])) .pos-modal-close {
+    display: none !important;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-unpaid {
+    margin: 2mm 0;
+    padding: 1.5mm 2mm;
+    border: 1.5px solid #000;
+    border-radius: 2px;
+    background: #fff;
+    color: #000;
+    font-size: 14px;
+    letter-spacing: .12em;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket.is-unpaid header p {
+    border: 1px solid #000;
+    background: #fff;
+    color: #000;
+    font-size: 9px;
+    padding: 1mm 2mm;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-dev-kitchen-notice {
+    margin: 0 0 2.5mm;
+    padding: 1.5mm 2mm;
+    border: 1px dashed #000;
+    border-radius: 2px;
+    background: #fff;
+    color: #000;
+    font-size: 9px;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-dev-kitchen-badge {
+    border: 1px solid #000;
+    background: #fff;
+    color: #000;
+    font-size: 8px;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket.is-kitchen-sim {
+    max-width: 76mm !important;
+    margin: 0 !important;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-kitchen-sheet {
+    padding: 0;
+    border: 0;
+    background: #fff;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-kitchen-item {
+    padding: 1.5mm 0;
+    border: 0;
+    border-bottom: 1px dotted #94a3b8;
+  }
+  body:has(#ticket-modal:not([hidden])) .pos-ticket .ticket-kitchen-origin {
+    background: #000;
+    color: #fff;
+    font-size: 9px;
+    padding: 1mm 2.5mm;
+  }
+}
+
+.ticket-print-status {
+  margin-top: 14px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 500;
+}
+.ticket-print-status[hidden] {
+  display: none !important;
+}
+.ticket-print-status.is-error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+.ticket-print-status.is-ok {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #065f46;
+}
+.ticket-print-status.is-info {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+  color: #075985;
+}

@@ -1,0 +1,598 @@
+@model IReadOnlyList<ControlOperativo.Domain.Entities.PosVenta>
+@using ControlOperativo.Domain.Entities
+@{
+    ViewData["Title"] = "Ventas recientes";
+    var sucursales = (List<ControlOperativo.Domain.Entities.Sucursal>)ViewBag.Sucursales;
+    var sucursalesMap = (Dictionary<string, string>)ViewBag.SucursalesMap;
+    var usuariosMap = (Dictionary<string, string>)ViewBag.UsuariosMap;
+    var itemsByVenta = (Dictionary<string, List<PosVentaItem>>)ViewBag.ItemsByVenta;
+    var sucursalSeleccionada = (string)ViewBag.SucursalSeleccionada;
+    var busqueda = (string)ViewBag.Busqueda;
+    var totalMonto = (decimal)ViewBag.TotalMonto;
+    var totalCantidad = (int)ViewBag.TotalCantidad;
+    var totalAnuladas = (int)(ViewBag.TotalAnuladas ?? 0);
+    var puedeAnularModulo = ViewBag.PuedeAnularModulo is true;
+    var ventasAnulables = (HashSet<string>?)ViewBag.VentasAnulables ?? new HashSet<string>();
+    var comprobanteTipos = (Dictionary<string, string>?)ViewBag.ComprobanteTipos ?? new Dictionary<string, string>();
+    var voidPayloadsJson = (string?)ViewBag.VoidPayloadsJson ?? "{}";
+    var esSuperadmin = User.IsInRole("superadmin");
+    var printCfg = (ControlOperativo.Application.Abstractions.CocinaImpresionConfig?)ViewBag.PrintConfig ?? new ControlOperativo.Application.Abstractions.CocinaImpresionConfig("");
+    var printers = (IReadOnlyList<string>?)ViewBag.Printers ?? Array.Empty<string>();
+}
+<section class="branch-page cg-page admin-module">
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <span class="eyebrow">VENTAS Y PUNTO DE VENTA</span>
+            <h1>Ventas recientes</h1>
+            <p>Registro y consulta de tickets y ventas procesadas en el punto de venta (POS).</p>
+        </div>
+        <div class="cg-top-actions">
+            <a class="secondary-link" href="/caja"><svg class="admin-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 5V3h8v2M4 11h16M9 15h6"/></svg>Ver caja</a>
+        </div>
+    </header>
+
+    @if (esSuperadmin)
+    {
+        <form method="get" class="admin-module-filter branch-filter" style="margin-bottom: 16px;">
+            @if (ViewData["PosPanel"] is true) { <input type="hidden" name="posPanel" value="true" /> }
+            <label for="sales-scope">Sucursal</label>
+            <select id="sales-scope" name="sucursalId" onchange="this.form.submit()">
+                <option value="all" selected="@(sucursalSeleccionada == "all" || string.IsNullOrEmpty(sucursalSeleccionada))">Todas las sucursales</option>
+                @foreach (var s in sucursales)
+                {
+                    <option value="@s.Id" selected="@(sucursalSeleccionada == s.Id)">@s.Nombre</option>
+                }
+            </select>
+            @if (!string.IsNullOrEmpty(busqueda))
+            {
+                <input type="hidden" name="q" value="@busqueda" />
+            }
+        </form>
+    }
+
+    @if (ViewData["PosPanel"] is not true)
+    {
+    <section class="cg-stats-grid" aria-label="Resumen de ventas">
+        <article class="cg-stat-card">
+            <span class="cg-stat-icon cg-stat-icon--compras" aria-hidden="true" style="background:#eaf5ef; color:#16794c;">$</span>
+            <div class="cg-stat-body">
+                <small>Total vendido (vigentes)</small>
+                <strong>Q @totalMonto.ToString("N2")</strong>
+                <span>@totalCantidad venta@(totalCantidad == 1 ? "" : "s") vigentes@(totalAnuladas > 0 ? $" · {totalAnuladas} anulada{(totalAnuladas == 1 ? "" : "s")}" : "")</span>
+            </div>
+        </article>
+        <article class="cg-stat-card">
+            <span class="cg-stat-icon cg-stat-icon--gastos" aria-hidden="true" style="background:#eff6ff; color:#2563eb;">#</span>
+            <div class="cg-stat-body">
+                <small>Último ticket emitido</small>
+                <strong>@(Model.Count > 0 ? $"Ticket #{Model[0].Numero}" : "Sin ventas")</strong>
+                <span>@(Model.Count > 0 ? ControlOperativo.Domain.Entities.FechaOperativa.AHoraGuatemala(Model[0].CreatedAt).ToString("dd/MM/yyyy HH:mm") : "—")</span>
+            </div>
+        </article>
+    </section>
+    }
+
+    <section class="user-table-wrap cg-section-card">
+        <header class="cg-table-head">
+            <div>
+                <h2>Historial de tickets</h2>
+                <p>Últimas 100 ventas realizadas en el sistema</p>
+            </div>
+            <form method="get" class="cg-table-tools">
+                @if (ViewData["PosPanel"] is true) { <input type="hidden" name="posPanel" value="true" /> }
+                @if (!string.IsNullOrEmpty(sucursalSeleccionada) && sucursalSeleccionada != "all")
+                {
+                    <input type="hidden" name="sucursalId" value="@sucursalSeleccionada" />
+                }
+                <input class="cg-search-input" type="search" name="q" value="@busqueda" placeholder="Buscar por cliente o # ticket..." aria-label="Buscar ventas" />
+                <button class="filter-button" type="submit"><svg class="admin-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>Buscar</button>
+            </form>
+        </header>
+
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;background:#f8fbfb;border-bottom:1px solid #e5edef;">
+            <label for="sales-list-printer-select" style="font-size:12px;font-weight:700;color:#344956;">Impresora para tickets:</label>
+            <select id="sales-list-printer-select" style="min-height:40px;padding:0 10px;border:1px solid #cfdce0;border-radius:8px;background:#fff;font-size:12px;">
+                <option value="__browser__">Navegador (diálogo del sistema)</option>
+                @foreach (var p in printers)
+                {
+                    <option value="@p" selected="@string.Equals(p, printCfg.ImpresoraVentas, StringComparison.OrdinalIgnoreCase)">@p</option>
+                }
+                @if (!string.IsNullOrWhiteSpace(printCfg.ImpresoraVentas) && !printers.Any(p => string.Equals(p, printCfg.ImpresoraVentas, StringComparison.OrdinalIgnoreCase)))
+                {
+                    <option value="@printCfg.ImpresoraVentas" selected>@printCfg.ImpresoraVentas</option>
+                }
+                <option value="__custom__">Otra impresora o IP:9100…</option>
+            </select>
+            <select id="sales-list-printer-mode" style="min-height:40px;padding:0 10px;border:1px solid #cfdce0;border-radius:8px;background:#fff;font-size:12px;">
+                <option value="Navegador" selected="@(printCfg.ImpresoraVentasModo == "Navegador")">Navegador</option>
+                <option value="Windows" selected="@(printCfg.ImpresoraVentasModo == "Windows")">Windows</option>
+                <option value="EscPosRaw" selected="@(printCfg.ImpresoraVentasModo == "EscPosRaw")">ESC/POS RAW</option>
+                <option value="Tcp9100" selected="@(printCfg.ImpresoraVentasModo == "Tcp9100")">Red IP:9100</option>
+            </select>
+            <input type="text" id="sales-list-printer-custom" value="@printCfg.ImpresoraVentas" placeholder="Nombre o IP:9100" hidden style="min-height:40px;padding:0 10px;border:1px solid #cfdce0;border-radius:8px;font-size:12px;" />
+            <span id="sales-list-print-status" role="status" style="font-size:12px;color:#176b4a;font-weight:600;"></span>
+        </div>
+
+        <table class="lv-table admin-module-table user-table purchases-table">
+            <thead>
+                <tr>
+                    <th>Ticket #</th>
+                    <th>Fecha y Hora</th>
+                    <th>Sucursal</th>
+                    <th>Cajero</th>
+                    <th>Cliente</th>
+                    <th>Pago</th>
+                    <th>Detalle de productos</th>
+                    <th class="lv-num">Total</th>
+                    <th class="lv-actions">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in Model)
+                {
+                    var items = itemsByVenta.GetValueOrDefault(v.Id) ?? new List<PosVentaItem>();
+                    var sucursalNombre = sucursalesMap.GetValueOrDefault(v.SucursalId) ?? v.SucursalId;
+                    var cajeroNombre = usuariosMap.GetValueOrDefault(v.CreatedBy) ?? v.CreatedBy;
+                    var esAnulada = v.Estado == "Anulada";
+                    var puedeAnular = puedeAnularModulo && ventasAnulables.Contains(v.Id);
+                    var anuloNombre = !string.IsNullOrWhiteSpace(v.AnuladaPorNombre)
+                        ? v.AnuladaPorNombre
+                        : (!string.IsNullOrWhiteSpace(v.AnuladaPor) ? usuariosMap.GetValueOrDefault(v.AnuladaPor, v.AnuladaPor) : "");
+                    var tipoComp = comprobanteTipos.GetValueOrDefault(v.Id, "Ticket");
+
+                    <tr class="@(esAnulada ? "venta-row-voided" : "")">
+                        <td>
+                            <strong>#@v.Numero</strong>
+                            <span class="pedido-modalidad pedido-modalidad--@PedidoModalidad.Clase(v.MesaId is null ? "" : v.MesaCodigo, v.OrigenPedido)">@PedidoModalidad.Etiqueta(v.MesaId is null ? "" : v.MesaCodigo, v.OrigenPedido)</span>
+                            @if (esAnulada)
+                            {
+                                <span class="venta-badge venta-badge--voided">Anulada</span>
+                            }
+                            else if (tipoComp == "FEL")
+                            {
+                                <span class="venta-badge venta-badge--fel">FEL</span>
+                            }
+                        </td>
+                        <td>
+                            <strong>@ControlOperativo.Domain.Entities.FechaOperativa.AHoraGuatemala(v.CreatedAt).ToString("dd/MM/yyyy")</strong>
+                            <small>@ControlOperativo.Domain.Entities.FechaOperativa.AHoraGuatemala(v.CreatedAt).ToString("HH:mm")</small>
+                        </td>
+                        <td>
+                            <span class="role-pill">@sucursalNombre</span>
+                        </td>
+                        <td>
+                            @cajeroNombre
+                        </td>
+                        <td>
+                            @(string.IsNullOrWhiteSpace(v.Cliente) ? "Consumidor final" : v.Cliente)
+                            @if (esAnulada)
+                            {
+                                <small class="venta-void-meta">
+                                    Anuló: @(string.IsNullOrWhiteSpace(anuloNombre) ? "—" : anuloNombre)
+                                    @if (v.AnuladaAt.HasValue)
+                                    {
+                                        <text> · @ControlOperativo.Domain.Entities.FechaOperativa.AHoraGuatemala(v.AnuladaAt.Value).ToString("dd/MM/yyyy HH:mm")</text>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(v.AnuladaMotivo))
+                                    {
+                                        <br /><text>Motivo: @v.AnuladaMotivo</text>
+                                    }
+                                </small>
+                            }
+                        </td>
+                        <td>
+                            @if (v.EsCortesia)
+                            {
+                                <span class="role-pill" style="background:#ccfbf1;color:#0f766e;border:1px solid #5eead4;font-weight:700;">Cortesía (100%)</span>
+                            }
+                            else
+                            {
+                                <span class="role-pill" style="background: #f1f5f9; color: #334155;">@v.FormaPago</span>
+                            }
+                            @if (v.DescuentoPorcentaje > 0)
+                            {
+                                <small style="display:block;color:@(v.EsCortesia ? "#0f766e" : "#1d4ed8");font-weight:600;margin-top:2px;">
+                                    @if (!v.EsCortesia)
+                                    {
+                                        <text>Desc. @v.DescuentoPorcentaje.ToString("0.##")% · </text>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(v.DescuentoCodigo))
+                                    {
+                                        <text>Código: @v.DescuentoCodigo</text>
+                                    }
+                                    else if (!string.IsNullOrWhiteSpace(v.DescuentoAutorizadoNombre))
+                                    {
+                                        <text>Autorizó: @v.DescuentoAutorizadoNombre</text>
+                                    }
+                                </small>
+                            }
+                            @if (v.FormaPago == "Efectivo" && v.Recibido > v.Total && !esAnulada)
+                            {
+                                <small>Cambio: Q @v.Cambio.ToString("N2")</small>
+                            }
+                        </td>
+                        <td>
+                            <div style="font-size: 12px; line-height: 1.45;">
+                                @foreach (var item in items)
+                                {
+                                    <div class="venta-item-line">
+                                        <strong>@item.Cantidad.ToString("0.###")</strong> × @item.ProductoNombre
+                                        <span style="color: #64748b;">(Q @item.Subtotal.ToString("N2"))</span>
+                                        @if (item.DestinoAnulacion == "Merma")
+                                        {
+                                            <span class="venta-badge venta-badge--merma">Merma</span>
+                                        }
+                                        else if (item.DestinoAnulacion == "Devolucion")
+                                        {
+                                            <span class="venta-badge venta-badge--devolucion">Devuelto</span>
+                                        }
+                                        @if (item.ComplementoNombre is { } complemento)
+                                        {
+                                            <div style="color:#475569;">Complemento: @complemento × @item.Cantidad.ToString("0.###")</div>
+                                        }
+                                    </div>
+                                }
+                                @if (items.Count == 0)
+                                {
+                                    <span style="color: #94a3b8;">Sin detalle</span>
+                                }
+                            </div>
+                        </td>
+                        <td class="money-cell lv-num" style="font-weight: 700; color: @(esAnulada ? "#94a3b8" : v.EsCortesia ? "#0f766e" : "#16794c"); @(esAnulada ? "text-decoration:line-through;" : "")">
+                            Q @v.Total.ToString("N2")
+                            @if (v.DescuentoMonto > 0 && !esAnulada)
+                            {
+                                <small style="display:block;font-weight:500;color:#64748b;font-size:11px;">Subt. Q @v.Subtotal.ToString("N2") · -Q @v.DescuentoMonto.ToString("N2")</small>
+                            }
+                        </td>
+                        <td class="lv-actions">
+                            <div class="venta-actions-group">
+                                @if (!esAnulada)
+                                {
+                                    <button type="button" class="lv-action" data-print-sale="@v.Id" aria-label="Reimprimir comprobante #@v.Numero">Reimprimir</button>
+                                }
+                                @if (puedeAnular)
+                                {
+                                    <button type="button" class="lv-action venta-action-void" data-open-void-sale="@v.Id" aria-label="Anular venta #@v.Numero">Anular</button>
+                                }
+                                else if (esAnulada)
+                                {
+                                    <span class="venta-action-muted">Anulada</span>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="9" class="expense-empty" style="text-align: center; padding: 32px; color: #64748b;">
+                            @(string.IsNullOrEmpty(busqueda) ? "Aún no se han registrado ventas en esta sucursal." : "No se encontraron ventas con ese criterio de búsqueda.")
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+</section>
+<form id="sales-print-token" hidden>@Html.AntiForgeryToken()</form>
+<script id="ventas-void-data" type="application/json">@Html.Raw(voidPayloadsJson)</script>
+<div id="sales-print-area" style="display:none"></div>
+
+<!-- Modal: Anular venta con selección de productos desechados (merma) o recuperables -->
+<dialog id="void-sale-modal" class="venta-void-dialog" aria-labelledby="void-sale-title">
+    <form id="void-sale-form" method="dialog" novalidate>
+        <header class="venta-void-head">
+            <div>
+                <span class="venta-void-eyebrow">ANULACIÓN DE VENTA · CAJA E INVENTARIO</span>
+                <h2 id="void-sale-title">Anular venta</h2>
+                <p id="void-sale-subtitle"></p>
+            </div>
+            <button type="button" class="venta-void-close" id="void-sale-close" aria-label="Cerrar">×</button>
+        </header>
+
+        <div class="venta-void-body">
+            <div id="void-sale-external-alert" class="venta-void-alert" hidden></div>
+
+            <div class="venta-void-section-head">
+                <strong>Destino de inventario por producto</strong>
+                <small>Los productos preparados que deben desecharse pasan a <b>Merma</b> sin volver a existencias ni duplicar consumos.</small>
+            </div>
+            <div id="void-sale-items" class="venta-void-items"></div>
+
+            <div class="venta-void-quick-reasons" aria-label="Motivos frecuentes">
+                <span>Motivos rápidos:</span>
+                <button type="button" class="venta-reason-chip" data-void-reason="Pedido preparado devuelto por el cliente">Devuelto por cliente</button>
+                <button type="button" class="venta-reason-chip" data-void-reason="Error en preparación de cocina">Error en preparación</button>
+                <button type="button" class="venta-reason-chip" data-void-reason="Producto dañado o derramado">Producto dañado</button>
+                <button type="button" class="venta-reason-chip" data-void-reason="Error de cobro en caja">Error de cobro</button>
+            </div>
+
+            <label class="venta-void-field">
+                <span>Motivo de anulación * <small id="void-reason-count">0 / 300</small></span>
+                <textarea id="void-sale-reason" rows="2" maxlength="300" required placeholder="Indica por qué se anula la venta y el motivo del desecho o devolución…"></textarea>
+            </label>
+
+            <div id="void-sale-error" class="venta-void-error" role="alert" hidden></div>
+            <div id="void-sale-result" class="venta-void-result" role="status" hidden></div>
+        </div>
+
+        <footer class="venta-void-foot">
+            <button type="button" class="secondary-link" id="void-sale-cancel">Cancelar</button>
+            <button type="submit" class="venta-void-submit" id="void-sale-confirm">Confirmar anulación</button>
+        </footer>
+    </form>
+</dialog>
+
+<style>
+.venta-row-voided { background: #fafafa; color: #64748b; }
+.venta-row-voided td { opacity: .88; }
+.venta-badge { display: inline-block; margin-left: 5px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; vertical-align: middle; }
+.venta-badge--voided { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+.venta-badge--fel { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+.venta-badge--merma { background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }
+.venta-badge--devolucion { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+.venta-void-meta { display: block; margin-top: 3px; font-size: 11px; color: #991b1b; line-height: 1.35; }
+.venta-item-line { margin-bottom: 2px; }
+.venta-actions-group { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+.venta-action-void { border-color: #fecaca !important; background: #fef2f2 !important; color: #b91c1c !important; font-weight: 700; }
+.venta-action-void:hover { background: #fee2e2 !important; border-color: #ef4444 !important; }
+.venta-action-muted { font-size: 11.5px; color: #94a3b8; font-weight: 600; }
+
+.venta-void-dialog { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid #dbe5e8; border-radius: 16px; background: #fff; box-shadow: 0 24px 60px rgba(15, 23, 42, .25); overflow: hidden; }
+.venta-void-dialog::backdrop { background: rgba(15, 23, 42, .52); }
+.venta-void-dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); }
+.venta-void-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid #e2e8f0; background: #fff7f7; }
+.venta-void-eyebrow { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: #b91c1c; }
+.venta-void-head h2 { margin: 2px 0 2px; font-size: 18px; color: #0f172a; }
+.venta-void-head p { margin: 0; font-size: 12.5px; color: #475569; }
+.venta-void-close { width: 34px; height: 34px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #475569; font-size: 20px; line-height: 1; cursor: pointer; }
+.venta-void-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.venta-void-alert { padding: 10px 12px; border-radius: 10px; border: 1px solid #fcd34d; background: #fffbeb; color: #92400e; font-size: 12.5px; line-height: 1.4; }
+.venta-void-section-head strong { display: block; font-size: 13px; color: #0f172a; }
+.venta-void-section-head small { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
+.venta-void-items { display: flex; flex-direction: column; gap: 8px; }
+.venta-void-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+.venta-void-item-info { min-width: 190px; flex: 1 1 220px; }
+.venta-void-item-info strong { display: block; font-size: 13px; color: #0f172a; }
+.venta-void-item-info small { display: block; font-size: 11.5px; color: #64748b; margin-top: 2px; }
+.venta-void-dest-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.venta-dest-opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 12px; font-weight: 700; color: #334155; cursor: pointer; }
+.venta-dest-opt input { margin: 0; }
+.venta-dest-opt.is-merma:has(input:checked) { border-color: #ea580c; background: #fff7ed; color: #9a3412; }
+.venta-dest-opt.is-dev:has(input:checked) { border-color: #15803d; background: #f0fdf4; color: #166534; }
+.venta-void-quick-reasons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: #475569; }
+.venta-reason-chip { padding: 4px 9px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.venta-reason-chip:hover { border-color: #0f766e; background: #edf9f7; color: #0f766e; }
+.venta-void-field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 700; color: #1e293b; }
+.venta-void-field > span { display: flex; justify-content: space-between; align-items: center; }
+.venta-void-field textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 9px; font: inherit; font-weight: 400; resize: vertical; }
+.venta-void-error { padding: 9px 12px; border-radius: 9px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 12.5px; font-weight: 600; }
+.venta-void-result { padding: 11px 13px; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; font-size: 12.5px; line-height: 1.45; }
+.venta-void-result ul { margin: 6px 0 0 18px; padding: 0; }
+.venta-void-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+.venta-void-submit { padding: 9px 16px; border: 0; border-radius: 9px; background: #dc2626; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+.venta-void-submit:hover:not(:disabled) { background: #b91c1c; }
+.venta-void-submit:disabled { opacity: .6; cursor: wait; }
+
+@@media print {
+  body:has(#sales-print-area.is-printing) * { visibility: hidden !important; }
+  body:has(#sales-print-area.is-printing) #sales-print-area,
+  body:has(#sales-print-area.is-printing) #sales-print-area * { visibility: visible !important; }
+  body:has(#sales-print-area.is-printing) #sales-print-area { display: block !important; position: absolute; top: 0; left: 0; width: 76mm; font-family: Arial, sans-serif; font-size: 11px; color: #000; }
+}
+</style>
+@section Scripts {
+<script>
+(() => {
+  const sel = document.getElementById('sales-list-printer-select');
+  const mode = document.getElementById('sales-list-printer-mode');
+  const custom = document.getElementById('sales-list-printer-custom');
+  const status = document.getElementById('sales-list-print-status');
+  const token = document.querySelector('#sales-print-token input')?.value || '';
+  const area = document.getElementById('sales-print-area');
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
+
+  sel?.addEventListener('change', () => {
+    if (sel.value === '__browser__') { mode.value = 'Navegador'; custom.hidden = true; }
+    else if (sel.value === '__custom__') { custom.hidden = false; if (mode.value === 'Navegador') mode.value = 'Tcp9100'; }
+    else { custom.hidden = true; custom.value = sel.value; if (mode.value === 'Navegador') mode.value = 'Windows'; }
+  });
+  mode?.addEventListener('change', () => {
+    if (mode.value === 'Navegador') { sel.value = '__browser__'; custom.hidden = true; }
+    else if (sel.value === '__browser__') { sel.value = '__custom__'; custom.hidden = false; }
+  });
+
+  document.querySelectorAll('[data-print-sale]').forEach(btn => btn.addEventListener('click', async () => {
+    const id = btn.dataset.printSale;
+    const chosenMode = mode?.value || 'Navegador';
+    const chosenPrinter = chosenMode === 'Navegador' || sel?.value === '__browser__' ? '' : (sel?.value === '__custom__' ? custom.value.trim() : sel.value);
+    btn.disabled = true;
+    status.textContent = 'Enviando ticket…';
+    try {
+      const r = await fetch(`/ventas/${encodeURIComponent(id)}/imprimir`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+        body: JSON.stringify({ impresora: chosenPrinter, modo: chosenMode })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { status.textContent = j.message || 'Error al imprimir.'; return; }
+      if (j.usarNavegador && j.venta && area) {
+        const v = j.venta;
+        const hasDesc = Number(v.descuentoPorcentaje || 0) > 0;
+        const subt = Number(v.subtotal || 0) > 0 ? Number(v.subtotal) : (Number(v.total || 0) + Number(v.descuentoMonto || 0));
+        const pagoLabel = v.formaPago === 'Cortesia' ? 'Cortesía' : v.formaPago;
+        const descHtml = hasDesc
+          ? `<div style="display:flex;justify-content:space-between;gap:8px"><span style="white-space:nowrap">Subtotal</span><span>Q ${subt.toFixed(2)}</span></div><div style="display:flex;justify-content:space-between;gap:8px"><span style="white-space:nowrap">${v.esCortesia ? 'Cortesía (100%)' : `Descuento (${Number(v.descuentoPorcentaje)}%)`}</span><span>-Q ${Number(v.descuentoMonto || 0).toFixed(2)}</span></div>${v.descuentoCodigo ? `<div style="display:flex;justify-content:space-between;gap:8px"><span style="white-space:nowrap">Código</span><strong style="text-align:right">${esc(v.descuentoCodigo)}</strong></div>` : ''}${v.descuentoAutorizadoPor ? `<div style="display:flex;justify-content:space-between;gap:8px"><span style="white-space:nowrap">Autorizó</span><strong style="text-align:right">${esc(v.descuentoAutorizadoPor)}</strong></div>` : ''}`
+          : '';
+        const mesaLabel = v.mesaCodigo ? `${v.mesaCodigo}${v.mesaNombre ? ` · ${v.mesaNombre}` : ''}` : '';
+        area.innerHTML = `<h3 style="text-align:center;margin:0">${esc(v.sucursal)}</h3><p style="text-align:center;margin:4px 0 8px">Ticket #${esc(v.numero)}<br>${esc(v.fechaComprobante)}${mesaLabel ? `<br>Mesa: ${esc(mesaLabel)}` : ''}</p><hr/><div>${(v.items || []).map(i => `<div style="display:flex;justify-content:space-between"><span>${esc(i.cantidad)}x ${esc(i.producto)}${i.complementoNombre ? `<br>Complemento: ${esc(i.complementoNombre)}` : ''}</span><strong>Q ${Number(i.subtotal || 0).toFixed(2)}</strong></div>`).join('')}</div><hr/>${descHtml}<div style="display:flex;justify-content:space-between"><strong>TOTAL</strong><strong>Q ${Number(v.total || 0).toFixed(2)}</strong></div><p>Pago: ${esc(pagoLabel)}</p>`;
+        area.classList.add('is-printing');
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        await new Promise(resolve => {
+          let done = false;
+          const clean = () => {
+            if (done) return;
+            done = true;
+            window.removeEventListener('afterprint', clean);
+            area.classList.remove('is-printing');
+            resolve();
+          };
+          window.addEventListener('afterprint', clean, { once: true });
+          setTimeout(clean, 1800);
+          try { window.print(); } catch { clean(); }
+        });
+        status.textContent = '';
+      } else {
+        status.textContent = j.message || 'Ticket impreso.';
+      }
+    } catch { status.textContent = 'Error de conexión al imprimir.'; }
+    finally { btn.disabled = false; }
+  }));
+
+  // Anulación de ventas con clasificación Merma / Devolución por producto
+  const voidData = JSON.parse(document.getElementById('ventas-void-data')?.textContent || '{}');
+  const voidDialog = document.getElementById('void-sale-modal');
+  const voidForm = document.getElementById('void-sale-form');
+  const voidTitle = document.getElementById('void-sale-title');
+  const voidSubtitle = document.getElementById('void-sale-subtitle');
+  const voidExtAlert = document.getElementById('void-sale-external-alert');
+  const voidItemsEl = document.getElementById('void-sale-items');
+  const voidReason = document.getElementById('void-sale-reason');
+  const voidReasonCount = document.getElementById('void-reason-count');
+  const voidError = document.getElementById('void-sale-error');
+  const voidResult = document.getElementById('void-sale-result');
+  const voidConfirmBtn = document.getElementById('void-sale-confirm');
+  const voidCancelBtn = document.getElementById('void-sale-cancel');
+  let activeVoidSale = null;
+  let voidCompleted = false;
+
+  function closeVoidModal() {
+    if (voidDialog?.open) voidDialog.close();
+    if (voidCompleted) location.reload();
+  }
+
+  document.getElementById('void-sale-close')?.addEventListener('click', closeVoidModal);
+  voidCancelBtn?.addEventListener('click', closeVoidModal);
+  voidDialog?.addEventListener('cancel', () => { if (voidCompleted) location.reload(); });
+  voidReason?.addEventListener('input', () => {
+    if (voidReasonCount) voidReasonCount.textContent = `${voidReason.value.length} / 300`;
+    if (voidError) voidError.hidden = true;
+  });
+  document.querySelectorAll('[data-void-reason]').forEach(chip => chip.addEventListener('click', () => {
+    if (!voidReason) return;
+    voidReason.value = chip.dataset.voidReason || '';
+    voidReason.dispatchEvent(new Event('input'));
+    voidReason.focus();
+  }));
+
+  document.querySelectorAll('[data-open-void-sale]').forEach(btn => btn.addEventListener('click', () => {
+    const sale = voidData[btn.dataset.openVoidSale];
+    if (!sale || !voidDialog) return;
+    activeVoidSale = sale;
+    voidCompleted = false;
+    voidTitle.textContent = `Anular venta #${sale.numero}`;
+    voidSubtitle.textContent = `${sale.cliente} · ${sale.formaPago} · Total Q ${Number(sale.total || 0).toFixed(2)}`;
+    const warnings = [];
+    if (sale.formaPago === 'Tarjeta' || sale.formaPago === 'Transferencia')
+      warnings.push('Esta venta fue pagada con tarjeta/transferencia: al anular se revertirá en caja del turno, pero recuerda gestionar aparte el reverso bancario.');
+    if (sale.formaPago === 'PedidosYa')
+      warnings.push('Esta venta corresponde a PedidosYa: recuerda gestionar aparte la cancelación o ajuste en la plataforma.');
+    if (sale.tipoComprobante === 'FEL')
+      warnings.push('Esta venta tiene comprobante FEL: recuerda emitir la anulación o nota de crédito fiscal en INFILE.');
+    if (warnings.length) {
+      voidExtAlert.innerHTML = warnings.map(w => `<div>⚠ ${esc(w)}</div>`).join('');
+      voidExtAlert.hidden = false;
+    } else {
+      voidExtAlert.hidden = true;
+      voidExtAlert.innerHTML = '';
+    }
+
+    voidItemsEl.innerHTML = (sale.items || []).map(item => {
+      const defMerma = Boolean(item.preparado);
+      const stockMeta = item.descontoInventario
+        ? 'Descontó inventario al vender (Merma reclasifica sin volver a descontar)'
+        : 'Sin descuento previo de inventario (Merma descontará insumos 1 sola vez)';
+      return `<div class="venta-void-item" data-void-item-id="${esc(item.id)}">` +
+        `<div class="venta-void-item-info">` +
+          `<strong>${esc(item.cantidad)} × ${esc(item.nombre)} · Q ${Number(item.subtotal || 0).toFixed(2)}</strong>` +
+          `${item.complemento ? `<small>Complemento: ${esc(item.complemento)} × ${esc(item.cantidad)}</small>` : ''}` +
+          `<small>${esc(stockMeta)}</small>` +
+        `</div>` +
+        `<div class="venta-void-dest-group" role="radiogroup" aria-label="Destino de ${esc(item.nombre)}">` +
+          `<label class="venta-dest-opt is-merma"><input type="radio" name="dest-${esc(item.id)}" value="Merma" ${defMerma ? 'checked' : ''} /> Desechar (Merma)</label>` +
+          `<label class="venta-dest-opt is-dev"><input type="radio" name="dest-${esc(item.id)}" value="Devolucion" ${!defMerma ? 'checked' : ''} /> Devolver a inventario</label>` +
+        `</div>` +
+      `</div>`;
+    }).join('');
+
+    voidReason.value = '';
+    voidReason.disabled = false;
+    voidReasonCount.textContent = '0 / 300';
+    voidError.hidden = true;
+    voidResult.hidden = true;
+    voidConfirmBtn.hidden = false;
+    voidConfirmBtn.disabled = false;
+    voidConfirmBtn.textContent = 'Confirmar anulación';
+    voidCancelBtn.textContent = 'Cancelar';
+    voidDialog.showModal();
+  }));
+
+  voidForm?.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!activeVoidSale || voidConfirmBtn.disabled) return;
+    const motivo = (voidReason.value || '').trim();
+    if (motivo.length < 3) {
+      voidError.textContent = 'Indica un motivo de anulación obligatorio (mínimo 3 caracteres).';
+      voidError.hidden = false;
+      voidReason.focus();
+      return;
+    }
+    const itemsPayload = [];
+    voidItemsEl.querySelectorAll('[data-void-item-id]').forEach(row => {
+      const itemId = Number(row.dataset.voidItemId);
+      const checked = row.querySelector('input[type="radio"]:checked');
+      itemsPayload.push({ itemId, destino: checked?.value || 'Merma' });
+    });
+
+    voidError.hidden = true;
+    voidConfirmBtn.disabled = true;
+    voidConfirmBtn.textContent = 'Anulando venta…';
+    try {
+      const r = await fetch(`/ventas/${encodeURIComponent(activeVoidSale.id)}/anular`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+        body: JSON.stringify({ motivo, items: itemsPayload })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        voidError.textContent = j.message || 'No se pudo anular la venta.';
+        voidError.hidden = false;
+        voidConfirmBtn.disabled = false;
+        voidConfirmBtn.textContent = 'Confirmar anulación';
+        return;
+      }
+      const d = j.data || {};
+      voidCompleted = true;
+      voidReason.disabled = true;
+      voidItemsEl.querySelectorAll('input').forEach(i => { i.disabled = true; });
+      const bullets = [
+        `Productos en merma: ${d.itemsMerma || 0} (reclasificados: ${d.movimientosReclasificados || 0}, consumos nuevos: ${d.movimientosMermaNuevos || 0}).`,
+        ...(d.itemsDevolucion ? [`Productos devueltos a inventario: ${d.itemsDevolucion} (${d.movimientosDevolucion || 0} movimiento(s) de devolución).`] : []),
+        ...((d.avisos || []).map(a => a))
+      ];
+      voidResult.innerHTML = `<strong>Venta #${esc(d.numero || activeVoidSale.numero)} anulada correctamente.</strong><ul>${bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`;
+      voidResult.hidden = false;
+      voidConfirmBtn.hidden = true;
+      voidCancelBtn.textContent = 'Cerrar y actualizar';
+    } catch {
+      voidError.textContent = 'Error de conexión al intentar anular la venta.';
+      voidError.hidden = false;
+      voidConfirmBtn.disabled = false;
+      voidConfirmBtn.textContent = 'Confirmar anulación';
+    }
+  });
+})();
+</script>
+}
+

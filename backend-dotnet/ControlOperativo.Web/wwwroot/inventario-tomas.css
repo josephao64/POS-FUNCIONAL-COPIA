@@ -1,0 +1,938 @@
+.toma-page {
+    max-width: none !important;
+    width: 100%;
+    color: var(--ink);
+}
+
+.toma-page [hidden] {
+    display: none !important;
+}
+
+/* Navegación superior y encabezado */
+.toma-topbar {
+    margin: 0 0 10px;
+}
+
+.toma-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--brand-text);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.toma-back-link svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.toma-back-link:hover {
+    background: var(--brand-soft);
+    border-color: var(--brand-border);
+    color: var(--brand-dark);
+}
+
+.toma-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* Botones propios del módulo (alta especificidad dentro del panel admin) */
+.toma-page :is(button.toma-btn, a.toma-btn),
+.toma-dialog button.toma-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: 9px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.toma-page :is(button.toma-btn, a.toma-btn) svg,
+.toma-dialog button.toma-btn svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.toma-page :is(button.toma-btn-primary, a.toma-btn-primary),
+.toma-dialog button.toma-btn-primary {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(var(--brand-rgb), 0.18);
+}
+
+.toma-page :is(button.toma-btn-primary, a.toma-btn-primary):not(:disabled):hover,
+.toma-dialog button.toma-btn-primary:not(:disabled):hover {
+    border-color: var(--brand-hover);
+    background: var(--brand-hover);
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(var(--brand-rgb), 0.24);
+}
+
+.toma-page :is(button.toma-btn-secondary, a.toma-btn-secondary),
+.toma-dialog button.toma-btn-secondary {
+    border-color: var(--brand-border);
+    background: var(--surface);
+    color: var(--brand-text);
+}
+
+.toma-page :is(button.toma-btn-secondary, a.toma-btn-secondary):not(:disabled):hover,
+.toma-dialog button.toma-btn-secondary:not(:disabled):hover {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+}
+
+.toma-page :is(button.toma-btn-sm, a.toma-btn-sm) {
+    min-height: 34px;
+    padding: 6px 12px;
+    font-size: 12px;
+    border-radius: 8px;
+}
+
+.toma-page button.toma-btn:disabled,
+.toma-dialog button.toma-btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+}
+
+/* Tarjetas KPI y filtros rápidos */
+.toma-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 0 0 16px;
+}
+
+.toma-kpi-grid--compact {
+    grid-template-columns: repeat(3, minmax(170px, 1fr));
+}
+
+.toma-page .toma-kpi {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: 86px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--brand-border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+    font-family: inherit;
+    box-shadow: 0 2px 8px rgba(31, 45, 51, 0.03);
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.toma-page button.toma-kpi {
+    cursor: pointer;
+}
+
+.toma-page button.toma-kpi:hover {
+    border-color: var(--brand-border);
+    background: #fafdfd;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(31, 45, 51, 0.06);
+}
+
+.toma-page button.toma-kpi.is-active {
+    border-color: var(--brand);
+    border-top-color: var(--brand);
+    background: var(--brand-soft);
+    box-shadow: inset 0 0 0 1px var(--brand);
+}
+
+.toma-page .toma-kpi.is-tone-ok {
+    border-top-color: var(--ok);
+}
+
+.toma-page .toma-kpi.is-tone-danger {
+    border-top-color: var(--danger);
+}
+
+.toma-page .toma-kpi.is-tone-warn {
+    border-top-color: var(--warn);
+}
+
+.toma-page .toma-kpi.is-tone-info {
+    border-top-color: var(--info);
+}
+
+.toma-kpi-label {
+    color: var(--ink-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.toma-kpi-value {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.toma-kpi.is-tone-danger .toma-kpi-value,
+.toma-shortage {
+    color: #b13232;
+}
+
+.toma-kpi.is-tone-ok .toma-kpi-value,
+.toma-exact {
+    color: #2b6d46;
+}
+
+.toma-kpi.is-tone-info .toma-kpi-value,
+.toma-surplus {
+    color: #2c5f8a;
+}
+
+.toma-kpi.is-tone-warn .toma-kpi-value {
+    color: var(--warn-text);
+}
+
+.toma-kpi-sub {
+    color: var(--ink-muted);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+/* Contenedor principal de tabla y barra de herramientas */
+.toma-card {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: 0 6px 20px rgba(31, 45, 51, 0.04);
+    overflow: hidden;
+}
+
+.toma-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #f9fbfb;
+    border-bottom: 1px solid var(--line);
+}
+
+.toma-filter-bar {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0;
+}
+
+.toma-field-inline {
+    display: grid;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.toma-field-inline select {
+    min-width: 220px;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.toma-field-inline select:focus {
+    outline: none;
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.14);
+}
+
+.toma-count-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand-text);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.toma-search-box {
+    position: relative;
+    flex: 1 1 280px;
+    max-width: 400px;
+}
+
+.toma-search-box svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: var(--ink-muted);
+    stroke-width: 2;
+    stroke-linecap: round;
+    pointer-events: none;
+}
+
+.toma-page .toma-search-box input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    padding: 0 12px 0 36px;
+    border: 1px solid var(--line-strong);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.toma-page .toma-search-box input:focus,
+.toma-page .toma-search-box input:focus-visible {
+    outline: none;
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.14);
+}
+
+.toma-shortcuts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    color: var(--ink-muted);
+    font-size: 12px;
+}
+
+.toma-shortcuts kbd {
+    display: inline-block;
+    padding: 2px 6px;
+    margin: 0 1px;
+    border: 1px solid var(--line-strong);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+/* Tablas del módulo (listado e inventario tipo hoja de cálculo) */
+.toma-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    background: var(--surface);
+}
+
+.toma-list-table,
+.toma-sheet {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.toma-list-table {
+    min-width: 720px;
+}
+
+.toma-sheet {
+    min-width: 940px;
+}
+
+.admin-panel .admin-module .toma-card :is(.toma-list-table, .toma-sheet) thead th {
+    padding: 11px 14px;
+    background: #f1f6f6;
+    color: #465a63;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border-bottom: 2px solid #cfe0e0;
+    white-space: nowrap;
+}
+
+.toma-sheet thead th {
+    border-right: 1px solid #dfeaea;
+}
+
+.toma-sheet thead th:last-child,
+.toma-sheet tbody td:last-child {
+    border-right: 0;
+}
+
+.admin-panel .admin-module .toma-card :is(.toma-list-table, .toma-sheet) tbody td {
+    display: table-cell;
+    vertical-align: middle;
+    padding: 11px 14px;
+    border-bottom: 1px solid #e7efef;
+    font-size: 13px;
+    color: var(--ink);
+}
+
+.toma-sheet tbody td {
+    border-right: 1px solid #e7efef;
+    padding: 9px 13px;
+}
+
+.toma-list-table tbody tr:hover td {
+    background: #f8fbfb;
+}
+
+.toma-row-title {
+    display: grid;
+    gap: 2px;
+}
+
+.toma-row-title strong {
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.toma-row-title small,
+.toma-sheet td small {
+    display: block;
+    color: var(--ink-muted);
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+.toma-date-cell {
+    color: var(--ink-muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.toma-col-actions {
+    text-align: right !important;
+    white-space: nowrap;
+}
+
+/* Columnas y celdas estilo Excel en Detalle */
+.toma-col-idx {
+    width: 42px;
+    text-align: center !important;
+    color: var(--ink-muted) !important;
+    background: #f4f8f8 !important;
+    font-size: 11px !important;
+    font-weight: 600;
+    user-select: none;
+}
+
+.toma-col-num {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.toma-cell-product {
+    min-width: 220px;
+    background: var(--surface);
+}
+
+.toma-cell-readonly {
+    background: #fafcfc;
+}
+
+.toma-sheet tbody tr:hover td.toma-cell-product,
+.toma-sheet tbody tr:hover td.toma-cell-readonly,
+.toma-sheet tbody tr:hover td.toma-cell-status {
+    background: #f4f9f9;
+}
+
+/* Colores semánticos por fila según estado y diferencia (faltante / sobrante / igual) */
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-shortage td.toma-col-idx {
+    box-shadow: inset 4px 0 0 #c65353;
+    background: #fdf2f2 !important;
+    color: #9e2f2f !important;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-shortage td.toma-cell-product,
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-shortage td.toma-cell-readonly,
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-shortage td.toma-cell-status {
+    background: #fff9f9;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-surplus td.toma-col-idx {
+    box-shadow: inset 4px 0 0 #4a7397;
+    background: #eff5fa !important;
+    color: #2b5982 !important;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-surplus td.toma-cell-product,
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-surplus td.toma-cell-readonly,
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-surplus td.toma-cell-status {
+    background: #f7fafd;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-exact td.toma-col-idx {
+    box-shadow: inset 4px 0 0 #4f8a65;
+    background: #eef6f1 !important;
+    color: #2b6b44 !important;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-exact td.toma-cell-product,
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-exact td.toma-cell-readonly,
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-diff-exact td.toma-cell-status {
+    background: #f7fbf9;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-pending td.toma-col-idx {
+    box-shadow: inset 4px 0 0 #d6a545;
+    background: #fcf7eb !important;
+    color: #8a6418 !important;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-recount td.toma-col-idx {
+    box-shadow: inset 4px 0 0 #c65353;
+    background: #fdecec !important;
+    color: #a53232 !important;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-recount td {
+    background: #fff8f5;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-error td {
+    background: #fff4f4;
+}
+
+/* Celda de diferencia resaltada con color + etiqueta textual */
+.admin-panel .admin-module .toma-card .toma-sheet tbody td.toma-cell-diff {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    min-width: 118px;
+}
+
+.toma-cell-diff strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.toma-cell-diff .toma-diff-pill {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody td.toma-cell-diff.is-diff-empty {
+    background: #fafcfc;
+    color: var(--ink-muted);
+}
+
+.toma-cell-diff.is-diff-empty .toma-diff-pill {
+    background: #eef2f4;
+    color: #5f717a;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody td.toma-cell-diff.is-diff-shortage {
+    background: #fbeaea;
+    color: #a53232;
+}
+
+.toma-cell-diff.is-diff-shortage .toma-diff-pill {
+    background: #f6d5d5;
+    color: #8f2525;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody td.toma-cell-diff.is-diff-surplus {
+    background: #e9f1f8;
+    color: #255885;
+}
+
+.toma-cell-diff.is-diff-surplus .toma-diff-pill {
+    background: #d3e3f2;
+    color: #1f4b73;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody td.toma-cell-diff.is-diff-exact {
+    background: #e8f2ec;
+    color: #286740;
+}
+
+.toma-cell-diff.is-diff-exact .toma-diff-pill {
+    background: #cfe5d7;
+    color: #215736;
+}
+
+/* Celdas editables sin doble borde de enfoque */
+.admin-panel .admin-module .toma-card .toma-sheet tbody td.toma-cell-edit {
+    padding: 0;
+    background: #ffffff;
+    min-width: 155px;
+    position: relative;
+    cursor: text;
+    transition: background-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody td.toma-cell-edit:hover {
+    background: #f3f9f9;
+    box-shadow: inset 0 0 0 1px var(--brand-border);
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody td.toma-cell-edit:focus-within {
+    background: #edf7f7;
+    box-shadow: inset 0 0 0 2px var(--brand);
+    z-index: 1;
+}
+
+.admin-panel .admin-module .toma-card .toma-sheet tbody tr.is-error td.toma-cell-edit:focus-within {
+    background: #fff5f5;
+    box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+.toma-cell-input-wrap {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 46px;
+}
+
+.admin-panel .admin-module .toma-page input.toma-cell-input,
+.toma-page input.toma-cell-input {
+    box-sizing: border-box;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    padding: 10px 12px;
+    min-height: 46px;
+    width: 100%;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.admin-panel .admin-module .toma-page input.toma-cell-input:focus,
+.admin-panel .admin-module .toma-page input.toma-cell-input:focus-visible,
+.toma-page input.toma-cell-input:focus,
+.toma-page input.toma-cell-input:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+}
+
+.toma-page input.toma-cell-input::placeholder {
+    color: #95a6ad;
+    font-weight: 400;
+}
+
+.toma-page input.toma-cell-num {
+    text-align: right;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding-right: 6px;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.toma-page input.toma-cell-num::-webkit-outer-spin-button,
+.toma-page input.toma-cell-num::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.toma-cell-unit {
+    padding: 2px 10px 2px 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+    user-select: none;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.toma-page input.toma-cell-comment {
+    min-width: 210px;
+}
+
+.toma-cell-status {
+    min-width: 148px;
+    background: #fafcfc;
+}
+
+/* Etiquetas de estado */
+.toma-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+.toma-badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.toma-badge.is-pending {
+    background: var(--warn-bg);
+    border-color: var(--warn-border);
+    color: var(--warn-text);
+}
+
+.toma-badge.is-progress,
+.toma-badge.is-saving {
+    background: var(--brand-soft);
+    border-color: var(--brand-border);
+    color: var(--brand-text);
+}
+
+.toma-badge.is-ok {
+    background: var(--ok-bg);
+    border-color: var(--ok-border);
+    color: #2d6a45;
+}
+
+.toma-badge.is-warn {
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+    color: #a13a3a;
+}
+
+.toma-empty {
+    display: grid;
+    gap: 6px;
+    padding: 42px 20px;
+    text-align: center;
+}
+
+.toma-empty strong {
+    font-size: 15px;
+    color: var(--ink);
+}
+
+.toma-empty span {
+    font-size: 13px;
+    color: var(--ink-muted);
+}
+
+/* Diálogos modales */
+.toma-dialog {
+    box-sizing: border-box;
+    width: min(520px, calc(100vw - 28px));
+    max-height: 90dvh;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 24px 64px rgba(24, 36, 42, 0.24);
+    overflow: hidden;
+}
+
+.toma-dialog::backdrop {
+    background: var(--backdrop);
+    backdrop-filter: blur(2px);
+}
+
+.toma-dialog-form {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+}
+
+.toma-dialog-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+.toma-dialog-head .eyebrow {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--brand-text);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+}
+
+.toma-dialog-head h2 {
+    margin: 0;
+    font-size: 20px;
+    color: var(--ink);
+}
+
+.toma-icon-close {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--ink-muted);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.toma-icon-close:hover {
+    background: var(--surface-soft);
+    color: var(--ink);
+}
+
+.toma-dialog-body {
+    display: grid;
+    gap: 14px;
+    padding: 18px 22px;
+    overflow: auto;
+}
+
+.toma-dialog-field {
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.toma-dialog-field input,
+.toma-dialog-field select {
+    box-sizing: border-box;
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.toma-dialog-field input:focus,
+.toma-dialog-field select:focus {
+    outline: none;
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.14);
+}
+
+.toma-dialog-note {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--brand-border);
+    border-radius: 10px;
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.toma-dialog-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 22px;
+    background: var(--surface-soft);
+    border-top: 1px solid var(--line);
+}
+
+@media (max-width: 960px) {
+    .toma-kpi-grid {
+        grid-template-columns: repeat(3, minmax(140px, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .toma-kpi-grid,
+    .toma-kpi-grid--compact {
+        grid-template-columns: repeat(2, minmax(130px, 1fr));
+    }
+
+    .toma-toolbar,
+    .toma-filter-bar {
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .toma-field-inline,
+    .toma-field-inline select,
+    .toma-search-box {
+        width: 100%;
+        max-width: none;
+    }
+
+    .toma-shortcuts {
+        display: none;
+    }
+
+    .toma-dialog-foot {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+}

@@ -1,0 +1,81 @@
+# Control Operativo .NET 10 en rest.sistemi.com.gt (servidor compartido 159.223.172.62).
+# Stack independiente: su propio PostgreSQL, migraciones SQL y la app MVC.
+# Lo despliega .github/workflows/deploy-rest.yml en /home/deploy/rest (ver deploy.sh).
+# HTTPS lo da el Caddy compartido de /opt/proxy, que llega a `web` por la red externa "proxy" con el alias "rest-web".
+name: rest
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: control_operativo
+      POSTGRES_USER: control_operativo
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requerido en .env}
+      TZ: America/Guatemala
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U control_operativo -d control_operativo"]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    image: postgres:16-alpine
+    restart: "no"
+    entrypoint: ["/bin/sh", "/scripts/migrate-db.sh"]
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: control_operativo
+      PGUSER: control_operativo
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./migrations:/migrations:ro
+      - ./migrate-db.sh:/scripts/migrate-db.sh:ro
+    networks: [internal]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: control-operativo-web:${APP_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      TZ: America/Guatemala
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=control_operativo;Username=control_operativo;Password=${DB_PASSWORD};Maximum Pool Size=${DB_MAX_POOL_SIZE:-90}
+      DataProtection__KeysPath: /keys
+      AllowedHosts: rest.sistemi.com.gt;rest-web;localhost
+      SUPERADMIN_BOOTSTRAP_TOKEN: ${SUPERADMIN_BOOTSTRAP_TOKEN:-}
+      # Contenedor del proxy Caddy en la red "proxy": se resuelve a su IP al iniciar y solo él puede enviar X-Forwarded-*.
+      ForwardedHeaders__KnownProxyHosts: ${FORWARDED_HEADERS_KNOWN_PROXY_HOSTS:-proxy-caddy-1}
+      # Opcional y menos estricto: CIDR de la red "proxy". La comparten todas las aplicaciones del servidor.
+      ForwardedHeaders__KnownNetworks: ${FORWARDED_HEADERS_KNOWN_NETWORKS:-}
+      # Opcional: IPs de proxy separadas por punto y coma.
+      ForwardedHeaders__KnownProxies: ${FORWARDED_HEADERS_KNOWN_PROXIES:-}
+      # SSO de administradores (Keycloak, realm sistemi). Con las variables vacías el botón no aparece y todo sigue igual.
+      Sso__Enabled: ${SSO_ENABLED:-true}
+      Sso__Authority: ${SSO_AUTHORITY:-}
+      Sso__ClientId: ${SSO_CLIENT_ID:-}
+      Sso__ClientSecret: ${SSO_CLIENT_SECRET:-}
+      Sso__RequiredGroup: ${SSO_REQUIRED_GROUP:-}
+    volumes:
+      - dataprotection-keys:/keys
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      internal: {}
+      proxy:
+        aliases: [rest-web]
+
+networks:
+  internal: {}
+  proxy:
+    external: true
+
+volumes:
+  pgdata: {}
+  dataprotection-keys: {}

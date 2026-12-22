@@ -1,0 +1,16 @@
+@{
+    ViewData["Title"] = "Ocurrió un problema";
+    var requestId = ViewData["RequestId"] as string;
+}
+
+<main class="error-page" role="alert">
+    <span class="error-page-mark" aria-hidden="true">!</span>
+    <p class="error-page-eyebrow">CONTROL OPERATIVO</p>
+    <h1>No pudimos completar la solicitud</h1>
+    <p>Ocurrió un inconveniente inesperado. Intenta nuevamente en unos minutos.</p>
+    @if (!string.IsNullOrWhiteSpace(requestId))
+    {
+        <p class="error-page-reference">Referencia para soporte <code>@requestId</code></p>
+    }
+    <a class="error-page-link" href="/">Volver al sistema</a>
+</main>

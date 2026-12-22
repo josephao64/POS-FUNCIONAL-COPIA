@@ -1,0 +1,197 @@
+@model ControlOperativo.Web.Models.TurnosAbiertosViewModel
+@{
+    ViewData["Title"] = "Turnos abiertos";
+    var hasAllCounts = Model.SucursalId == "all";
+    var countsByBranch = hasAllCounts
+        ? Model.Aperturas.GroupBy(x => x.SucursalId).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal)
+        : new Dictionary<string, int>(StringComparer.Ordinal);
+    var activeBranchName = Model.SucursalId == "all"
+        ? "Todas las sucursales"
+        : (Model.Sucursales.FirstOrDefault(s => s.Id == Model.SucursalId)?.Nombre ?? "Sucursal seleccionada");
+    var activeCount = Model.Aperturas.Count;
+    var summaryLabel = activeCount == 1 ? "1 turno abierto" : $"{activeCount} turnos abiertos";
+    var estadoHref = Model.EsSuperadmin && Model.SucursalId != "all"
+        ? $"/caja?sucursalId={Uri.EscapeDataString(Model.SucursalId)}"
+        : "/caja";
+}
+@section Head {
+    <link rel="stylesheet" href="~/turnos-abiertos.css" asp-append-version="true" />
+}
+<section class="branch-page cash-page admin-module" data-turnos-page>
+    <div class="branch-heading admin-module-heading">
+        <div>
+            <span class="eyebrow">SUPERVISIÓN · CAJA</span>
+            <h1>Turnos abiertos</h1>
+            <p>Monitorea las aperturas activas y anula únicamente las que no tengan movimientos.</p>
+        </div>
+        <div class="admin-module-actions">
+            @if (Model.EsSuperadmin)
+            {
+                <a class="secondary-button" href="/caja/configuracion-arqueo">Cajas y denominaciones</a>
+            }
+            <a class="secondary-button" href="@estadoHref" data-turnos-estado-link>Estado de caja</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] is string success) { <div class="success-banner">@success</div> }
+    @if (TempData["Error"] is string error) { <div class="error-banner">@error</div> }
+
+    <div class="turnos-filter-bar" role="search" aria-label="Filtros de turnos abiertos">
+        <div class="turnos-filter-controls">
+            @if (Model.EsSuperadmin)
+            {
+                <div class="turnos-branch-field">
+                    <span class="turnos-field-label" id="turnos-branch-label">Sucursal</span>
+                    <div class="turnos-dropdown" data-turnos-dropdown>
+                        <input type="hidden" name="sucursalId" value="@Model.SucursalId" data-turnos-hidden-input />
+                        <button type="button"
+                                class="turnos-dropdown-trigger"
+                                data-turnos-trigger
+                                role="combobox"
+                                aria-haspopup="listbox"
+                                aria-expanded="false"
+                                aria-controls="turnos-branch-listbox"
+                                aria-labelledby="turnos-branch-label turnos-branch-value">
+                            <span class="turnos-dropdown-value-wrap">
+                                <span class="turnos-dropdown-value" id="turnos-branch-value" data-turnos-value>@activeBranchName</span>
+                                <span class="turnos-count-badge @(activeCount > 0 ? "has-turns" : "")" data-turnos-trigger-badge>@activeCount</span>
+                            </span>
+                            <svg class="turnos-dropdown-chevron" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="m4 6 4 4 4-4" />
+                            </svg>
+                        </button>
+
+                        <div class="turnos-dropdown-panel" data-turnos-panel hidden>
+                            <div class="turnos-dropdown-search-wrap">
+                                <svg class="turnos-dropdown-search-icon" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                    <circle cx="9" cy="9" r="5.5" />
+                                    <path d="m13.5 13.5 3.5 3.5" />
+                                </svg>
+                                <input type="search"
+                                       class="turnos-dropdown-search"
+                                       data-turnos-branch-search
+                                       placeholder="Buscar sucursal…"
+                                       autocomplete="off"
+                                       spellcheck="false"
+                                       aria-label="Buscar sucursal" />
+                            </div>
+
+                            <ul class="turnos-dropdown-list" id="turnos-branch-listbox" role="listbox" aria-label="Seleccionar sucursal" data-turnos-listbox>
+                                <li id="turnos-opt-all"
+                                    class="turnos-dropdown-option"
+                                    role="option"
+                                    data-value="all"
+                                    data-label="Todas las sucursales"
+                                    data-count="@(hasAllCounts ? activeCount.ToString() : "")"
+                                    aria-selected="@(Model.SucursalId == "all" ? "true" : "false")">
+                                    <span class="turnos-option-main">
+                                        <svg class="turnos-option-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"/></svg>
+                                        <span class="turnos-option-label">Todas las sucursales</span>
+                                    </span>
+                                    @if (hasAllCounts)
+                                    {
+                                        <span class="turnos-count-badge @(activeCount > 0 ? "has-turns" : "")">@activeCount</span>
+                                    }
+                                </li>
+
+                                @for (var i = 0; i < Model.Sucursales.Count; i++)
+                                {
+                                    var s = Model.Sucursales[i];
+                                    var isSelected = Model.SucursalId == s.Id;
+                                    var hasBranchCount = hasAllCounts || isSelected;
+                                    var branchCount = isSelected && !hasAllCounts ? activeCount : (countsByBranch.TryGetValue(s.Id, out var c) ? c : 0);
+                                    <li id="turnos-opt-@i"
+                                        class="turnos-dropdown-option"
+                                        role="option"
+                                        data-value="@s.Id"
+                                        data-label="@s.Nombre"
+                                        data-count="@(hasBranchCount ? branchCount.ToString() : "")"
+                                        aria-selected="@(isSelected ? "true" : "false")">
+                                        <span class="turnos-option-main">
+                                            <svg class="turnos-option-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"/></svg>
+                                            <span class="turnos-option-label">@s.Nombre</span>
+                                        </span>
+                                        @if (hasBranchCount)
+                                        {
+                                            <span class="turnos-count-badge @(branchCount > 0 ? "has-turns" : "")">@branchCount</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                            <p class="turnos-dropdown-empty" data-turnos-branch-empty hidden>No se encontraron sucursales.</p>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <div class="turnos-search-field">
+                <svg class="turnos-search-icon" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="9" cy="9" r="5.5" />
+                    <path d="m13.5 13.5 3.5 3.5" />
+                </svg>
+                <input type="search"
+                       class="turnos-search-input"
+                       data-turnos-table-search
+                       placeholder="Buscar cajero, caja o turno…"
+                       autocomplete="off"
+                       spellcheck="false"
+                       aria-label="Buscar en turnos abiertos" />
+            </div>
+        </div>
+
+        <span class="turnos-summary-pill @(activeCount > 0 ? "has-turns" : "")" data-turnos-summary role="status" aria-live="polite">
+            <span class="turnos-summary-dot" aria-hidden="true"></span>
+            <span data-turnos-summary-text>@summaryLabel</span>
+        </span>
+    </div>
+
+    <div class="user-table-wrap">
+        <table class="admin-module-table user-table cash-turns-table">
+            <thead>
+                <tr>
+                    <th>Sucursal</th>
+                    <th>Caja física</th>
+                    <th>Turno / fecha</th>
+                    <th>Cajero</th>
+                    <th>Inicio</th>
+                    <th>Fondo inicial</th>
+                    <th>Movimientos</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+            <tbody data-turnos-tbody>
+                @if (Model.Aperturas.Count == 0)
+                {
+                    <tr data-turnos-empty-server><td colspan="8" class="expense-empty">No hay turnos abiertos en el filtro seleccionado.</td></tr>
+                }
+                @foreach (var a in Model.Aperturas)
+                {
+                    var cajaLabel = a.CajaNombre ?? "Sin caja asociada";
+                    <tr data-turnos-row data-search="@($"{a.SucursalNombre} {cajaLabel} {a.TurnoNombre} {a.Username}")">
+                        <td><strong>@a.SucursalNombre</strong></td>
+                        <td>@cajaLabel</td>
+                        <td>@a.TurnoNombre<small>@a.Fecha.ToString("dd/MM/yyyy")</small></td>
+                        <td>@a.Username</td>
+                        <td>@ControlOperativo.Domain.Entities.FechaOperativa.AHoraGuatemala(a.InicioAt).ToString("dd/MM/yyyy HH:mm")</td>
+                        <td class="money-cell">Q @a.EfectivoInicial.ToString("N2")</td>
+                        <td>@a.Movimientos</td>
+                        <td>
+                            <details class="cash-cancel">
+                                <summary>Anular</summary>
+                                <form method="post" action="/caja/turnos/@a.Id/anular">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                                    <input name="Motivo" maxlength="300" required placeholder="Motivo de anulación" />
+                                    <button type="submit">Confirmar</button>
+                                </form>
+                            </details>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+@section Scripts {
+    <script src="~/turnos-abiertos.js" asp-append-version="true" defer></script>
+}

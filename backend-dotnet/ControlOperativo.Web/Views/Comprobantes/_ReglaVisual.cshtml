@@ -1,0 +1,41 @@
+@model ControlOperativo.Web.Models.ReceiptRuleVisualViewModel
+@{
+    var method = Model.Method;
+    var rule = Model.Rule;
+    var modality = rule?.Modalidad ?? "Ticket";
+    var prefix = $"{method}-{Guid.NewGuid():N}";
+    var start = rule?.HoraInicio?.ToString("HH:mm") ?? "";
+    var end = rule?.HoraFin?.ToString("HH:mm") ?? "";
+}
+<div class="receipt-config-block">
+    <div class="receipt-control-heading"><div><strong>Tipo de comprobante</strong><span>Selecciona cómo se atenderán las ventas</span></div></div>
+    <div class="receipt-mode-grid" role="radiogroup" aria-label="Tipo de comprobante">
+        <label class="receipt-mode-option"><input id="@prefix-ticket" type="radio" name="modalidad" value="Ticket" checked="@(modality == "Ticket")" /><span class="receipt-mode-symbol">▤</span><span><strong>Ticket</strong><small>Comprobante interno</small></span><i>✓</i></label>
+        <label class="receipt-mode-option"><input id="@prefix-fel" type="radio" name="modalidad" value="FEL" checked="@(modality == "FEL")" /><span class="receipt-mode-symbol">F</span><span><strong>Solo FEL</strong><small>Pendiente integrar INFILE</small></span><i>✓</i></label>
+        <label class="receipt-mode-option"><input id="@prefix-mixto" type="radio" name="modalidad" value="Mixto" checked="@(modality == "Mixto")" /><span class="receipt-mode-symbol">⇆</span><span><strong>Automático</strong><small>Alterna Ticket y FEL</small></span><i>✓</i></label>
+        <label class="receipt-mode-option"><input id="@prefix-manual" type="radio" name="modalidad" value="Manual" checked="@(modality == "Manual")" /><span class="receipt-mode-symbol">☝</span><span><strong>Elegir al cobrar</strong><small>Decisión en cada venta</small></span><i>✓</i></label>
+    </div>
+</div>
+<div class="receipt-pattern-panel" data-pattern-panel>
+    <div class="receipt-control-heading"><div><strong>Secuencia automática</strong><span>Agrega pasos en el orden que deben repetirse</span></div><small>Venta @(rule?.Contador ?? 0) del ciclo</small></div>
+    <input type="hidden" name="patron" value="@(rule?.Patron ?? "Ticket")" data-pattern-value />
+    <div class="receipt-pattern-builder"><div class="receipt-pattern-steps" data-pattern-steps></div><div class="receipt-pattern-actions"><button type="button" data-add-pattern="Ticket"><span>＋</span> Ticket</button><button type="button" data-add-pattern="FEL"><span>＋</span> FEL</button></div></div>
+</div>
+<div class="receipt-schedule-grid">
+    <div class="receipt-config-block receipt-days-block">
+        <div class="receipt-control-heading"><div><strong>Días activos</strong><span>Sin selección significa todos los días</span></div><button type="button" class="receipt-text-action" data-all-days>Todos</button></div>
+        <input type="hidden" name="diasSemana" value="@rule?.DiasSemana" data-days-value />
+        <div class="receipt-day-picker">@foreach(var day in Model.Days){<button type="button" data-day="@day.Value" class="@(Model.SelectedDays.Contains(day.Value) ? "is-selected" : "")" aria-pressed="@(Model.SelectedDays.Contains(day.Value) ? "true" : "false")">@day.Label</button>}</div>
+    </div>
+    <div class="receipt-config-block receipt-time-block">
+        <div class="receipt-control-heading"><div><strong>Horario</strong><span>Elige cuándo se aplica</span></div></div>
+        <input type="hidden" name="horaInicio" value="@start" data-time-start /><input type="hidden" name="horaFin" value="@end" data-time-end />
+        <div class="receipt-time-presets"><button type="button" data-start="" data-end="">Todo el día</button><button type="button" data-start="06:00" data-end="12:00">Mañana</button><button type="button" data-start="12:00" data-end="18:00">Tarde</button><button type="button" data-start="18:00" data-end="23:59">Noche</button></div>
+    </div>
+</div>
+<div class="receipt-options-row">
+    <input type="hidden" name="impresionAutomatica" value="true" />
+    <div class="receipt-option-switch"><div><strong>Impresión automática</strong><small>Al confirmar el pago, el POS envía el comprobante a la impresora de venta de la terminal.</small></div></div>
+    <input type="hidden" name="prioridad" value="@(rule?.Prioridad ?? (method == "General" ? 0 : 100))" />
+</div>
+<div class="receipt-rule-footer"><label class="receipt-reset-choice"><input type="checkbox" name="reiniciar" value="true" /><span>↻</span> Reiniciar secuencia</label><button class="receipt-save" type="submit"><span aria-hidden="true">✓</span> Guardar configuración</button></div>

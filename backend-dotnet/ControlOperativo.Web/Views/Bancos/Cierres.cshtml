@@ -1,0 +1,43 @@
+@model CierresBancariosViewModel
+@{
+    ViewData["Title"] = "Conciliación bancaria";
+    string MesTexto(DateOnly d) => d.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("es-GT"));
+}
+<section class="bank-page admin-module">
+    <header class="bank-heading admin-module-heading"><div><h1>Conciliación bancaria</h1><p>Compara el saldo del sistema con el estado de cuenta del banco.</p></div><div class="bank-actions"><a href="/bancos">Volver a Bancos</a></div></header>
+    @if (TempData["BankSuccess"] is string success) { <div class="bank-alert success" role="status">@success</div> }
+    @if (TempData["BankError"] is string error) { <div class="bank-alert error" role="alert">@error</div> }
+    <section class="bank-section">
+        <h2>Revisar un mes</h2>
+        <form method="get" asp-action="Cierres" class="admin-module-filter bank-filters bank-close-picker">
+            <label>Cuenta<select asp-for="CuentaId"><option value="">Selecciona una cuenta</option>@foreach(var c in Model.Cuentas){<option value="@c.Id">@c.Banco · @c.Numero · @c.Nombre</option>}</select></label>
+            <label>Mes a conciliar<input type="date" asp-for="Mes" /></label>
+            <button class="primary-button" type="submit">Consultar saldo</button>
+        </form>
+        @if(Model.Preview is not null)
+        {
+            <div class="bank-close-preview"><div><span>Saldo calculado al @Model.Mes.AddMonths(1).AddDays(-1).ToString("dd/MM/yyyy")</span><strong>Q @Model.Preview.SaldoSistema.ToString("N2")</strong></div>
+                <div><span>Movimientos registrados en el mes</span><strong>@Model.Preview.Movimientos</strong></div>
+                <div><span>Último mes conciliado</span><strong>@(Model.Preview.UltimoMesCerrado is null ? "Ninguno" : MesTexto(Model.Preview.UltimoMesCerrado.Value))</strong></div></div>
+            @if(Model.Preview.YaCerrado){<div class="bank-alert error">Este mes ya está conciliado. El registro no se puede volver a cerrar.</div>}
+            else if(Model.Mes.AddMonths(1).AddDays(-1) >= DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-6))){<div class="bank-alert error">El mes todavía no ha terminado y no se puede conciliar.</div>}
+            else
+            {
+                <form asp-action="CerrarMes" method="post" class="bank-form bank-close-form">
+                    @Html.AntiForgeryToken()<input type="hidden" name="CuentaId" value="@Model.CuentaId" /><input type="hidden" name="Mes" value="@Model.Mes.ToString("yyyy-MM-dd")" />
+                    <label>Saldo final según el banco (Q)<input name="SaldoBanco" type="number" step="0.01" required /></label>
+                    <label>Observación <small>Obligatoria si hay diferencia</small><input name="Observacion" maxlength="500" /></label>
+                    <button class="primary-button" type="submit">Conciliar mes</button>
+                </form>
+            }
+        }
+    </section>
+    <section class="bank-section">
+        <header class="bank-section-heading"><div><h2>Conciliaciones registradas</h2><p>Los ajustes confirmados quedan como movimientos fechados al cierre del mes.</p></div><span>@Model.Cierres.Count registro(s)</span></header>
+        <div class="bank-table-wrap" tabindex="0" role="region" aria-label="Historial de conciliaciones"><table class="admin-module-table bank-table"><thead><tr><th>Mes</th><th>Cuenta</th><th>Saldo sistema</th><th>Saldo banco</th><th>Diferencia</th><th>Observación</th><th>Registrado</th></tr></thead><tbody>
+            @foreach(var cierre in Model.Cierres){<tr><td>@MesTexto(cierre.Mes)</td><td>@cierre.Cuenta</td><td>Q @cierre.SaldoSistema.ToString("N2")</td><td>Q @cierre.SaldoBanco.ToString("N2")</td><td class="@(cierre.Diferencia >= 0 ? "bank-positive" : "bank-negative")">Q @cierre.Diferencia.ToString("N2")</td><td>@(string.IsNullOrWhiteSpace(cierre.Observacion) ? "—" : cierre.Observacion)</td><td>@cierre.CerradoAt.HoraGuatemala().ToString("dd/MM/yyyy HH:mm")</td></tr>}
+        </tbody></table>
+        @if(Model.Cierres.Count == 0){<div class="branch-empty"><strong>No hay conciliaciones registradas</strong><span>Las conciliaciones aparecerán en este historial.</span></div>}
+        </div>
+    </section>
+</section>

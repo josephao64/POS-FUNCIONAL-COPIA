@@ -1,0 +1,106 @@
+@using System.Globalization
+@model ControlOperativo.Application.Abstractions.CargaInventarioDetalleResultado
+@{
+    ViewData["Title"] = "Detalle de carga de inventario";
+    var inv = CultureInfo.InvariantCulture;
+    var movimientosCount = Model.Items.Count(x => !string.IsNullOrWhiteSpace(x.MovimientoId));
+}
+<link rel="stylesheet" href="~/inventario-cargas.css" asp-append-version="true" />
+
+<section class="branch-page admin-module ci-page">
+    <div class="ci-topbar">
+        <a class="ci-back-link" href="/inventario/cargas?sucursalId=@Model.SucursalId&tab=historial">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
+            <span>Historial de cargas</span>
+        </a>
+    </div>
+
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <span class="eyebrow">INVENTARIO · DETALLE DE CARGA</span>
+            <h1>Detalle de carga #@Model.Id[..Math.Min(8, Model.Id.Length)]</h1>
+            <p>ID único: <code>@Model.Id</code> · Registrada el @Model.FechaUtc.AddHours(-6).ToString("dd/MM/yyyy HH:mm", inv) (hora de Guatemala).</p>
+        </div>
+        <div class="heading-actions">
+            <a class="secondary-link catalog-action" href="/productos?inventario=true&sucursalId=@Model.SucursalId">Ver en Kardex</a>
+            <a class="secondary-link catalog-action" href="/inventario/cargas?sucursalId=@Model.SucursalId&tab=historial">Volver al historial</a>
+        </div>
+    </header>
+
+    <div class="ci-kpi-grid ci-kpi-grid--detail">
+        <article class="ci-kpi-card">
+            <span class="ci-kpi-label">Sucursal</span>
+            <strong class="ci-kpi-value">@Model.Sucursal</strong>
+            <small class="ci-kpi-sub">Responsable: @Model.Responsable</small>
+        </article>
+        <article class="ci-kpi-card">
+            <span class="ci-kpi-label">Modalidad</span>
+            <strong class="ci-kpi-value">@(Model.Modalidad == "Inicial" ? "Carga inicial" : "Reposición")</strong>
+            <small class="ci-kpi-sub">@Model.FechaUtc.AddHours(-6).ToString("dd/MM/yyyy HH:mm", inv)</small>
+        </article>
+        <article class="ci-kpi-card is-accent">
+            <span class="ci-kpi-label">Productos / Kardex</span>
+            <strong class="ci-kpi-value">@Model.CantidadProductos / @movimientosCount</strong>
+            <small class="ci-kpi-sub">Registrados en lote / con movimiento</small>
+        </article>
+    </div>
+
+    <section class="cg-section-card ci-section">
+        <div class="cg-table-head">
+            <div>
+                <span class="eyebrow">DETALLE DE MOVIMIENTOS</span>
+                <h2>Productos incluidos en la carga</h2>
+            </div>
+            <span class="cg-result-count">@Model.Items.Count @(Model.Items.Count == 1 ? "producto" : "productos")</span>
+        </div>
+
+        <div class="user-table-wrap">
+            <table class="admin-module-table user-table">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th>Existencia anterior</th>
+                        <th>@(Model.Modalidad == "Inicial" ? "Conteo registrado" : "Cantidad ingresada")</th>
+                        <th>Variación Kardex</th>
+                        <th>Existencia posterior</th>
+                        <th>Costo unitario</th>
+                        <th>Estado Kardex</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var r in Model.Items)
+                {
+                    <tr>
+                        <td>
+                            <strong>@r.Nombre</strong>
+                            @if (!string.IsNullOrWhiteSpace(r.Codigo))
+                            {
+                                <small class="ci-sub-cell">@r.Codigo</small>
+                            }
+                        </td>
+                        <td class="ci-num">@r.ExistenciaAnterior.ToString("0.###", inv) @r.Unidad</td>
+                        <td class="ci-num">@r.CantidadIngresada.ToString("0.###", inv) @r.Unidad</td>
+                        <td class="ci-num">
+                            <span class="ci-delta @(r.CambioKardex > 0 ? "is-pos" : r.CambioKardex < 0 ? "is-neg" : "is-zero")">
+                                @(r.CambioKardex == 0 ? "0 (sin cambio)" : r.CambioKardex.ToString("+0.###;-0.###;0", inv))
+                            </span>
+                        </td>
+                        <td class="ci-num"><strong>@r.ExistenciaPosterior.ToString("0.###", inv) @r.Unidad</strong></td>
+                        <td class="ci-num">Q @r.CostoUnitario.ToString("N2", inv)</td>
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(r.MovimientoId))
+                            {
+                                <span class="status-on">Registrado</span>
+                            }
+                            else
+                            {
+                                <span class="status-pending">Sin variación</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</section>

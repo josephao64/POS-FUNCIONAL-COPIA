@@ -1,0 +1,41 @@
+{
+  "id": "/",
+  "name": "SISTEMI POS Restaurante",
+  "short_name": "SISTEMI POS",
+  "description": "Sistema de punto de venta, mesas, comandas e inventario para restaurantes.",
+  "lang": "es-GT",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#172d34",
+  "categories": ["business", "food", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/sistemi-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/sistemi-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/sistemi-icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/sistemi-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

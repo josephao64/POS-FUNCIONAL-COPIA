@@ -1,0 +1,211 @@
+@using ControlOperativo.Application.Abstractions
+@model ControlOperativo.Web.Models.CategoriaAdministracionViewModel
+@{
+    ViewData["Title"] = "Categorías";
+    var totalPaginas = Math.Max(1, (int)Math.Ceiling(Model.TotalRegistros / (double)Model.TamanoPagina));
+    var desdeReg = Model.TotalRegistros == 0 ? 0 : ((Model.Pagina - 1) * Model.TamanoPagina) + 1;
+    var hastaReg = Model.TotalRegistros == 0 ? 0 : Math.Min(Model.TotalRegistros, Model.Pagina * Model.TamanoPagina);
+    string SortState(string col) => Model.OrdenarPor == col ? (Model.Direccion == "asc" ? "ascending" : "descending") : "none";
+}
+<section class="branch-page product-catalog-page category-admin-page admin-module"
+         data-categories-admin
+         data-list-url="@Url.Action("ListaCategorias", "Productos")"
+         data-index-url="@Url.Action("Categorias", "Productos")"
+         data-default-page-size="@ReglasCatalogoProductos.TamanoPaginaPorDefecto">
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <span class="eyebrow">CATÁLOGO · PRODUCTOS</span>
+            <h1>Categorías</h1>
+            <p>Organiza las categorías disponibles para los productos y el menú del punto de venta.</p>
+        </div>
+        <div class="heading-actions">
+            <a class="secondary-link catalog-action" href="/productos/menu-pos?sucursalId=@Model.SucursalId">Configurar menú POS</a>
+            <button class="primary-link catalog-action" type="button" data-category-create>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Crear categoría
+            </button>
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string success) { <div class="success-banner" role="status">@success</div> }
+    @if (TempData["Error"] is string error) { <div class="error-banner" role="alert">@error</div> }
+    <div id="cat-feedback" role="status" hidden></div>
+
+    <nav class="product-type-tabs" aria-label="Secciones del catálogo de productos">
+        <a href="@Url.Action("Index", "Productos", new { sucursalId = Model.SucursalId })">Productos</a>
+        <a href="@Url.Action("Index", "Presentaciones", new { sucursalId = Model.SucursalId == "all" ? null : Model.SucursalId })">Presentaciones</a>
+        <a class="selected" href="@Url.Action("Categorias", "Productos", new { sucursalId = Model.SucursalId == "all" ? null : Model.SucursalId })">Categorías</a>
+    </nav>
+
+    <form method="get" class="admin-module-filter product-filters category-search" id="cat-filter-form">
+        <label>Sucursal <select name="sucursalId" id="cat-filter-sucursal">
+            @foreach (var sucursal in Model.Sucursales)
+            {
+                <option value="@sucursal.Id" selected="@(sucursal.Id == Model.SucursalId)">@sucursal.Nombre</option>
+            }
+        </select></label>
+        <input type="hidden" name="tamano" id="cat-filter-tamano" value="@Model.TamanoPagina" />
+        <input type="hidden" name="orden" id="cat-filter-orden" value="@Model.OrdenarPor" />
+        <input type="hidden" name="dir" id="cat-filter-dir" value="@Model.Direccion" />
+        <input type="hidden" name="pagina" id="cat-filter-pagina" value="1" />
+
+        <input type="search" id="cat-filter-q" name="q" value="@Model.Consulta" placeholder="Buscar categoría por nombre…" aria-label="Buscar categoría por nombre" />
+        <select name="estado" id="cat-filter-estado" aria-label="Estado de categoría">
+            <option value="" selected="@(Model.Estado == "")">Todas</option>
+            <option value="activa" selected="@(Model.Estado == "activa")">Activas</option>
+            <option value="inactiva" selected="@(Model.Estado == "inactiva")">Inactivas</option>
+        </select>
+        <button type="submit" class="filter-button">Filtrar</button>
+        <a class="cg-clear-filter" id="cat-filter-reset" href="@Url.Action("Categorias", "Productos", new { sucursalId = Model.SucursalId == "all" ? null : Model.SucursalId })">Restablecer</a>
+        <strong class="category-total" id="cat-total-badge">@Model.TotalRegistros @(Model.TotalRegistros == 1 ? "categoría" : "categorías") · @Model.TotalActivas activas · @Model.TotalInactivas inactivas</strong>
+    </form>
+
+    <div class="pc-table-toolbar">
+        <label class="pc-page-size-control">
+            <span>Mostrar</span>
+            <select id="cat-page-size" aria-label="Categorías por página">
+                @foreach (var size in Model.TamanosPaginaPermitidos)
+                {
+                    <option value="@size" selected="@(Model.TamanoPagina == size)">@size</option>
+                }
+            </select>
+            <span>registros</span>
+        </label>
+        <div class="pc-table-status">
+            <span id="cat-loading" class="pc-loading-badge" hidden>Actualizando…</span>
+            <span id="cat-range" class="pc-range-text" hidden="@(Model.TotalRegistros == 0)">Mostrando @desdeReg–@hastaReg de @Model.TotalRegistros @(Model.TotalRegistros == 1 ? "categoría" : "categorías")</span>
+        </div>
+    </div>
+
+    <div class="error-banner" id="cat-error" role="alert" hidden></div>
+
+    <div class="user-table-wrap category-table-wrap" id="cat-table-wrap" hidden="@(Model.Categorias.Count == 0)">
+        <table class="admin-module-table user-table category-table"
+               id="cat-table"
+               data-sort-col="@Model.OrdenarPor"
+               data-sort-dir="@Model.Direccion"
+               data-page="@Model.Pagina"
+               data-page-size="@Model.TamanoPagina">
+            <thead>
+                <tr>
+                    <th aria-sort="@SortState("nombre")"><button type="button" class="pc-sort-btn" data-sort-col="nombre">Categoría <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                    <th aria-sort="@SortState("productos")"><button type="button" class="pc-sort-btn" data-sort-col="productos">Productos asociados <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                    <th aria-sort="@SortState("estado")"><button type="button" class="pc-sort-btn" data-sort-col="estado">Estado <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                    <th>Visibilidad en POS</th>
+                    <th class="pc-actions-col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="cat-tbody">
+                @foreach (var category in Model.Categorias)
+                {
+                    var blocked = category.ProductosAsociados > 0;
+                    <tr>
+                        <td><strong>@category.Nombre</strong></td>
+                        <td>@category.ProductosAsociados @(category.ProductosAsociados == 1 ? "producto" : "productos")</td>
+                        <td><span class="@(category.Activa ? "status-on" : "status-pending")">@(category.Activa ? "Activa" : "Inactiva")</span></td>
+                        <td><input class="category-pos-switch" type="checkbox" role="switch" data-visibility-id="@category.Id" checked="@category.VisiblePos" aria-label="Mostrar @category.Nombre en el POS" /></td>
+                        <td class="user-actions">
+                            <div class="category-row-actions">
+                                <button class="catalog-row-action" type="button" data-category-edit data-id="@category.Id" data-name="@category.Nombre" data-active="@category.Activa">Editar</button>
+                                <form method="post" action="/productos/categorias/@category.Id/estado" data-category-state-form>
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="q" value="@Model.Consulta" />
+                                    <input type="hidden" name="estado" value="@Model.Estado" />
+                                    <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+                                    <input type="hidden" name="activa" value="@(!category.Activa ? "true" : "false")" />
+                                    <button class="catalog-row-action @(category.Activa ? "category-disable" : "category-enable")"
+                                            type="submit"
+                                            disabled="@(category.Activa && blocked)"
+                                            title="@(category.Activa && blocked ? "Reasigna los productos asociados antes de desactivar" : null)">@(category.Activa ? "Desactivar" : "Activar")</button>
+                                </form>
+                                <button class="catalog-row-action category-delete"
+                                        type="button"
+                                        data-category-delete
+                                        data-id="@category.Id"
+                                        data-name="@category.Nombre"
+                                        data-count="@category.ProductosAsociados"
+                                        disabled="@blocked"
+                                        title="@(blocked ? "No se puede eliminar porque tiene productos asociados" : "Eliminar categoría")">Eliminar</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="branch-empty" id="cat-empty" hidden="@(Model.Categorias.Count > 0)">
+        <strong>No hay categorías que coincidan</strong>
+        <span>Crea una categoría nueva o ajusta la búsqueda y filtros.</span>
+    </div>
+
+    <nav class="pc-pagination" id="cat-pagination" aria-label="Paginación de categorías" hidden="@(Model.TotalRegistros == 0)">
+        <span id="cat-page-info">Página @Model.Pagina de @totalPaginas · @Model.TotalRegistros @(Model.TotalRegistros == 1 ? "categoría" : "categorías")</span>
+        <div class="pc-page-controls" id="cat-page-controls">
+            @if (Model.Pagina > 1)
+            {
+                <a class="pc-page-btn" data-page="@(Model.Pagina - 1)" href="@Url.Action("Categorias", new { sucursalId = Model.SucursalId, q = Model.Consulta, estado = Model.Estado, pagina = Model.Pagina - 1, tamano = Model.TamanoPagina, orden = Model.OrdenarPor, dir = Model.Direccion })">← Anterior</a>
+            }
+            @for (var p = Math.Max(1, Model.Pagina - 2); p <= Math.Min(totalPaginas, Model.Pagina + 2); p++)
+            {
+                <a class="pc-page-btn @(p == Model.Pagina ? "is-current" : "")" data-page="@p" aria-current="@(p == Model.Pagina ? "page" : null)" href="@Url.Action("Categorias", new { sucursalId = Model.SucursalId, q = Model.Consulta, estado = Model.Estado, pagina = p, tamano = Model.TamanoPagina, orden = Model.OrdenarPor, dir = Model.Direccion })">@p</a>
+            }
+            @if (Model.Pagina < totalPaginas)
+            {
+                <a class="pc-page-btn" data-page="@(Model.Pagina + 1)" href="@Url.Action("Categorias", new { sucursalId = Model.SucursalId, q = Model.Consulta, estado = Model.Estado, pagina = Model.Pagina + 1, tamano = Model.TamanoPagina, orden = Model.OrdenarPor, dir = Model.Direccion })">Siguiente →</a>
+            }
+        </div>
+    </nav>
+</section>
+
+<form id="cat-antiforgery-form" hidden>@Html.AntiForgeryToken()</form>
+
+<dialog class="category-form-dialog" data-category-dialog aria-labelledby="category-dialog-title">
+    <form method="post" data-category-form>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Consulta" value="@Model.Consulta" />
+        <input type="hidden" name="Estado" value="@Model.Estado" />
+        <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+        <header>
+            <div>
+                <span class="eyebrow">CATÁLOGO · INVENTARIO</span>
+                <h2 id="category-dialog-title">Crear categoría</h2>
+            </div>
+            <button type="button" data-category-close aria-label="Cerrar">×</button>
+        </header>
+        <div class="error-banner category-dialog-error" data-category-dialog-error role="alert" hidden></div>
+        <label for="category-name">Nombre de la categoría</label>
+        <input id="category-name" name="Nombre" maxlength="80" required autocomplete="off" placeholder="Ej. Bebidas" />
+        <p>La categoría estará disponible al crear o editar productos y al organizar el menú del punto de venta.</p>
+        <footer>
+            <button type="button" class="secondary-button" data-category-close>Cancelar</button>
+            <button type="submit" class="primary-button" data-category-submit>Guardar categoría</button>
+        </footer>
+    </form>
+</dialog>
+
+<dialog class="category-form-dialog" data-category-delete-dialog aria-labelledby="category-delete-title">
+    <form method="post" data-category-delete-form>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="q" value="@Model.Consulta" />
+        <input type="hidden" name="estado" value="@Model.Estado" />
+        <input type="hidden" name="sucursalId" value="@Model.SucursalId" />
+        <header>
+            <div>
+                <span class="eyebrow">CONFIRMAR ACCIÓN</span>
+                <h2 id="category-delete-title">Eliminar categoría</h2>
+            </div>
+            <button type="button" data-category-delete-close aria-label="Cerrar">×</button>
+        </header>
+        <div class="error-banner category-dialog-error" data-category-delete-error role="alert" hidden></div>
+        <p class="category-delete-copy">¿Seguro que deseas eliminar permanentemente la categoría <strong data-category-delete-name></strong>? Esta acción solo está disponible cuando no tiene productos asociados.</p>
+        <footer>
+            <button type="button" class="secondary-button" data-category-delete-close>Cancelar</button>
+            <button type="submit" class="primary-button category-delete-confirm" data-category-delete-submit>Eliminar categoría</button>
+        </footer>
+    </form>
+</dialog>
+
+@section Scripts {
+    <script src="~/categorias-admin.js" asp-append-version="true" defer></script>
+}

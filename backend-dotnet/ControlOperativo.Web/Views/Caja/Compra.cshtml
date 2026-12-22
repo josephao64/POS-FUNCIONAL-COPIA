@@ -1,0 +1,80 @@
+@model ControlOperativo.Web.Models.CompraTurnoViewModel
+@using ControlOperativo.Application.Abstractions
+@{ ViewData["Title"] = "Compra del turno";
+   string ProductoEtiqueta(ProductoCompraOpcion p) => string.Join(" · ", new[] { p.Nombre, p.PresentacionNombre, p.Unidad }.Where(x => !string.IsNullOrWhiteSpace(x))); }
+<section class="purchase-form-page cash-open-page">
+    <a class="back-link" href="/caja?posPanel=true">← Volver al turno</a>
+    <div class="purchase-heading"><span class="eyebrow">CAJA · COMPRA</span><h1>Registrar compra</h1><p>La compra quedará ligada a tu turno. Los productos del catálogo actualizarán inventario y kardex.</p></div>
+    <form method="post" action="/caja/compras/nueva?posPanel=true" class="purchase-form payable-form" id="cash-purchase-form" data-dup-check-url="/caja/compras/verificar-duplicado">
+        @Html.AntiForgeryToken()<input asp-for="AperturaId" type="hidden" /><input asp-for="EditId" type="hidden"/><input asp-for="DraftId" type="hidden"/><input asp-for="OperacionId" type="hidden"/><input type="hidden" name="ConfirmarDuplicado" value="@(Model.ConfirmarDuplicado ? "true" : "false")"/>
+        <div asp-validation-summary="ModelOnly" class="error-banner"></div>
+        @if (Model.PosiblesDuplicados.Count > 0)
+        {
+            <div class="dup-inline-warning" role="alert">
+                <strong>Posible compra duplicada detectada</strong>
+                <p>Ya existe @(Model.PosiblesDuplicados.Count == 1 ? "una compra activa" : $"{Model.PosiblesDuplicados.Count} compras activas") con el mismo proveedor, sucursal, fecha e importe. Revisa antes de guardar de nuevo:</p>
+                <div class="dup-purchase-list">
+                    @foreach (var dup in Model.PosiblesDuplicados)
+                    {
+                        <div class="dup-purchase-item">
+                            <div>
+                                <strong>@dup.Proveedor · Q @dup.Total.ToString("N2")</strong>
+                                <small>@dup.Fecha.ToString("dd/MM/yyyy") · @(string.IsNullOrWhiteSpace(dup.Documento) ? "Sin referencia" : dup.Documento) · @dup.Tipo @dup.FormaPago · @dup.Lineas prod. · Registrada @dup.CreatedAt.HoraGuatemala().ToString("dd/MM/yyyy HH:mm")</small>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="dup-inline-actions">
+                    <button type="button" class="primary-button" data-confirm-dup-submit>Sí, confirmar y guardar de todas formas</button>
+                </div>
+            </div>
+        }
+        <section class="purchase-details"><div class="purchase-grid">
+            <div><label for="ProveedorId">Proveedor del catálogo <small data-medio-when="Crédito">(obligatorio a crédito)</small></label><select asp-for="ProveedorId"><option value="">Proveedor no catalogado</option>@foreach (var p in Model.Proveedores) { <option value="@p.Id">@p.Nombre</option> }</select></div>
+            <div><label asp-for="ProveedorNombre">Nombre de proveedor (si no está en catálogo)</label><input asp-for="ProveedorNombre" maxlength="180" placeholder="Nombre del proveedor" /></div>
+            <div><label asp-for="Documento">Factura / documento</label><input asp-for="Documento" maxlength="60" /></div>
+            <div><label asp-for="Fecha">Fecha</label><input asp-for="Fecha" type="date" /></div>
+            <div class="medio-pago-field"><label asp-for="FormaPago">Forma de pago</label><select asp-for="FormaPago" data-medio-pago>@foreach (var medio in ControlOperativo.Domain.Entities.MedioPagoTurno.Turno) { <option value="@medio">@ControlOperativo.Domain.Entities.MedioPagoTurno.Etiqueta(medio)</option> }</select><small class="medio-pago-ayuda" data-medio-ayuda role="status"></small><span asp-validation-for="FormaPago" class="field-error"></span></div>
+            <div data-medio-when="Otro"><label asp-for="FormaPagoDetalle">¿Cómo se pagó?</label><input asp-for="FormaPagoDetalle" maxlength="120" data-medio-required placeholder="Ej. tarjeta de la propietaria" /><span asp-validation-for="FormaPagoDetalle" class="field-error"></span></div>
+            <div class="wide-field comprobante-field"><label for="compra-foto">Foto de la factura o recibo <small>(opcional)</small></label><input id="compra-foto" type="file" accept="image/*,application/pdf" capture="environment" data-comprobante-target="ArchivoUrl" /><input asp-for="ArchivoUrl" type="hidden" /><p class="comprobante-preview" data-comprobante-preview hidden><a href="#" target="_blank" rel="noopener">Ver foto adjunta</a> <button type="button" class="link-button" data-comprobante-clear>Quitar</button></p><p class="comprobante-status" data-comprobante-status role="status"></p></div>
+            <div class="wide-field"><label asp-for="Observaciones">Observaciones</label><textarea asp-for="Observaciones" rows="2"></textarea></div>
+        </div></section>
+        <section class="purchase-lines"><div class="purchase-lines-heading"><div><h2>Productos</h2><p>Elige productos y registra cantidad y costo unitario.</p></div><button type="button" class="secondary-button" id="add-purchase-line">+ Agregar producto</button></div>
+            <div class="purchase-lines-table"><div class="purchase-line header-row"><span>Producto</span><span>Cantidad</span><span>Costo unitario (Q)</span><span>Subtotal</span><span></span></div>
+                <div id="purchase-lines">@for (var i=0;i<Model.Items.Count;i++) { <div class="purchase-line"><select name="Items[@i].ProductoId" class="product-choice" aria-label="Producto" required><option value="">Selecciona producto</option>@foreach (var p in Model.Productos) { <option value="@p.Id" selected="@(Model.Items[i].ProductoId==p.Id)">@ProductoEtiqueta(p)</option> }</select><input name="Items[@i].Cantidad" value="@(Model.Items[i].Cantidad==0?"":Model.Items[i].Cantidad.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0.001" step="0.001" placeholder="0"/><input name="Items[@i].PrecioUnitario" value="@(Model.Items[i].PrecioUnitario==0?"":Model.Items[i].PrecioUnitario.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="0.01" placeholder="0.00"/><strong class="line-subtotal">Q 0.00</strong><button type="button" class="remove-line" aria-label="Quitar producto">×</button></div> }</div>
+            </div><div class="cash-purchase-total">Total <strong id="purchase-total">Q 0.00</strong></div>
+            <template id="cash-purchase-line-template"><div class="purchase-line"><select name="Items[__i__].ProductoId" class="product-choice" aria-label="Producto" required><option value="">Selecciona producto</option>@foreach (var p in Model.Productos) { <option value="@p.Id">@ProductoEtiqueta(p)</option> }</select><input name="Items[__i__].Cantidad" type="number" min="0.001" step="0.001" placeholder="0"/><input name="Items[__i__].PrecioUnitario" type="number" min="0" step="0.01" placeholder="0.00"/><strong class="line-subtotal">Q 0.00</strong><button type="button" class="remove-line" aria-label="Quitar producto">×</button></div></template>
+        </section>
+        <footer class="purchase-footer"><span>Los productos siempre suman existencias y kardex. Solo "Efectivo desde caja" se descuenta del efectivo esperado.</span><button class="primary-button" type="submit">Guardar compra</button></footer>
+    </form>
+</section>
+<dialog class="cg-vendor-dialog dup-purchase-dialog" data-dup-purchase-dialog aria-labelledby="dup-purchase-title">
+    <div class="cg-vendor-dialog-panel">
+        <header>
+            <div>
+                <span class="eyebrow dup-eyebrow">PREVENCIÓN DE DUPLICADOS</span>
+                <h2 id="dup-purchase-title">Posible compra duplicada</h2>
+                <p data-dup-purchase-summary>Ya existe una compra registrada con el mismo proveedor, sucursal, fecha e importe.</p>
+            </div>
+            <button type="button" class="cg-vendor-dialog-close" data-dup-purchase-cancel aria-label="Cerrar advertencia">×</button>
+        </header>
+        <div class="dup-purchase-list" data-dup-purchase-list></div>
+        <div class="purchase-footer dup-dialog-actions">
+            <button type="button" class="secondary-button" data-dup-purchase-cancel>Cancelar y revisar</button>
+            <button type="button" class="primary-button" data-dup-purchase-proceed>Sí, registrar de todas formas</button>
+        </div>
+    </div>
+</dialog>
+<script src="~/turn-documents.js" asp-append-version="true" defer></script>
+<script src="~/turno-medios-pago.js" asp-append-version="true" defer></script>
+<script src="~/compra-duplicado.js" asp-append-version="true" defer></script>
+@section Scripts { <script>
+(() => {
+ const list=document.getElementById('purchase-lines'), add=document.getElementById('add-purchase-line'), template=document.getElementById('cash-purchase-line-template');
+ const refresh=()=>{let total=0;list?.querySelectorAll('.purchase-line:not(.header-row)').forEach(row=>{const q=Number(row.querySelector('[name$=".Cantidad"]')?.value||0),p=Number(row.querySelector('[name$=".PrecioUnitario"]')?.value||0),sub=Math.round(q*p*100)/100;total+=sub;const label=row.querySelector('.line-subtotal');if(label)label.textContent=`Q ${sub.toFixed(2)}`;});const output=document.getElementById('purchase-total');if(output)output.textContent=`Q ${total.toFixed(2)}`;};
+ const bind=row=>{row.querySelectorAll('input,select').forEach(x=>{x.addEventListener('input',refresh);x.addEventListener('change',refresh);});row.querySelector('.remove-line')?.addEventListener('click',()=>{row.remove();renumber();refresh();});};
+ const renumber=()=>list?.querySelectorAll('.purchase-line:not(.header-row)').forEach((row,i)=>row.querySelectorAll('select,input').forEach(x=>x.name=x.name.replace(/Items\[\d+\]/,`Items[${i}]`)));
+ list?.querySelectorAll('.purchase-line:not(.header-row)').forEach(bind);add?.addEventListener('click',()=>{if(!list||!template)return;const fragment=template.content.cloneNode(true),row=fragment.firstElementChild,index=list.querySelectorAll('.purchase-line:not(.header-row)').length;row.querySelectorAll('[name]').forEach(x=>x.name=x.name.replaceAll('__i__',String(index)));list.appendChild(fragment);window.initializePurchaseProductSearch?.(row);bind(row);refresh();});
+ refresh();
+})();
+</script> }

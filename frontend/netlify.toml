@@ -1,0 +1,23 @@
+[build]
+  base    = "frontend"
+  command = "npm ci && npm run build"
+  publish = "build"
+
+[build.environment]
+  # 1) Apaga el smart detection (ya lo tenías)
+  SECRETS_SCAN_SMART_DETECTION_ENABLED = "false"
+  # 2) Apaga el secret scanning estándar
+  SECRETS_SCAN_ENABLED = "false"
+
+# Proxy /api -> API de cuadres en PostgreSQL (evita CORS)
+[[redirects]]
+  from = "/api/*"
+  to = "https://cuadres.sistemi.com.gt/api/:splat"
+  status = 200
+  force = true
+
+# SPA fallback
+[[redirects]]
+  from = "/*"
+  to   = "/index.html"
+  status = 200

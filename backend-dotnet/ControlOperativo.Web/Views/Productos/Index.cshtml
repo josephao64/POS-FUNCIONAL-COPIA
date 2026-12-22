@@ -1,0 +1,366 @@
+@using System.Globalization
+@using ControlOperativo.Application.Abstractions
+@model ControlOperativo.Web.Models.ProductosIndexViewModel
+@{
+    var inv = CultureInfo.InvariantCulture;
+    ViewData["Title"] = Model.Inventario ? "Kardex" : "Productos";
+    var branchName = Model.SucursalId == "all"
+        ? "todas las sucursales"
+        : (Model.Sucursales.FirstOrDefault(x => x.Id == Model.SucursalId)?.Nombre ?? Model.SucursalId);
+    var defaultVisibilidad = Model.SucursalId == "all" ? "todos" : "habilitados";
+    var type = Model.TipoProducto;
+    var totalPaginas = Math.Max(1, (int)Math.Ceiling(Model.TotalProductos / (double)Model.TamanoPagina));
+    var desdeReg = Model.TotalProductos == 0 ? 0 : ((Model.Pagina - 1) * Model.TamanoPagina) + 1;
+    var hastaReg = Model.TotalProductos == 0 ? 0 : Math.Min(Model.TotalProductos, Model.Pagina * Model.TamanoPagina);
+    string SortState(string col) => Model.OrdenarPor == col ? (Model.Direccion == "asc" ? "ascending" : "descending") : "none";
+
+    var kTotalPaginas = Math.Max(1, (int)Math.Ceiling(Model.KardexTotal / (double)Model.KardexTamanoPagina));
+    var kDesdeReg = Model.KardexTotal == 0 ? 0 : ((Model.KardexPagina - 1) * Model.KardexTamanoPagina) + 1;
+    var kHastaReg = Model.KardexTotal == 0 ? 0 : Math.Min(Model.KardexTotal, Model.KardexPagina * Model.KardexTamanoPagina);
+    string KardexSortState(string col) => Model.KardexOrdenarPor == col ? (Model.KardexDireccion == "asc" ? "ascending" : "descending") : "none";
+}
+<section class="branch-page product-catalog-page admin-module"
+         data-catalog-dynamic
+         data-catalog-url="@Url.Action("Catalogo", "Productos")"
+         data-kardex-url="@Url.Action("Kardex", "Productos")"
+         data-index-url="@Url.Action("Index", "Productos")"
+         data-inventario="@Model.Inventario.ToString().ToLowerInvariant()"
+         data-default-branch="@Model.SucursalId"
+         data-default-visibilidad="@defaultVisibilidad"
+         data-default-page-size="@ReglasCatalogoProductos.TamanoPaginaPorDefecto">
+    <header class="branch-heading admin-module-heading">
+        <div>
+            <span class="eyebrow">@(Model.Inventario ? "INVENTARIO · KARDEX" : "CATÁLOGO · PRODUCTOS")</span>
+            <h1>@ViewData["Title"]</h1>
+            @if (Model.Inventario)
+            {
+                <p>Historial de movimientos recientes de existencias (compras, ventas, producción, cargas y ajustes) para @branchName.</p>
+            }
+            else
+            {
+                <p>Productos, proveedores asociados y configuración de venta para @branchName.</p>
+            }
+        </div>
+        <div class="heading-actions">
+            @if (Model.Inventario)
+            {
+                <a class="primary-link catalog-action" href="/inventario/movimientos?sucursalId=@Model.SucursalId">Registrar movimiento</a>
+            }
+            else
+            {
+                <a class="secondary-link catalog-action" href="/productos/menu-pos?sucursalId=@Model.SucursalId">Configurar menú POS</a>
+                <a class="secondary-link catalog-action" href="@Url.Action("Index", "Presentaciones", new { sucursalId = Model.SucursalId == "all" ? null : Model.SucursalId, crear = 1 })">Crear con presentaciones</a>
+                <a class="primary-link catalog-action" data-product-open asp-action="Nuevo" asp-route-tipoProducto="@type" asp-route-sucursalId="@(Model.SucursalId == "all" ? null : Model.SucursalId)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Crear producto</a>
+            }
+        </div>
+    </header>
+    @if (TempData["Success"] is string message) { <div class="success-banner">@message</div> }
+    @if (TempData["Error"] is string error) { <div class="error-banner">@error</div> }
+
+    @if (Model.Inventario)
+    {
+        <nav class="product-type-tabs" aria-label="Secciones del módulo de inventario">
+            <a class="selected" href="@Url.Action("Index", "Productos", new { sucursalId = Model.SucursalId, inventario = true })">Kardex</a>
+            <a href="/inventario/movimientos?sucursalId=@(Model.SucursalId == "all" ? "" : Model.SucursalId)">Movimientos de inventario</a>
+            <a href="@Url.Action("Index", "TomasInventario", new { sucursalId = Model.SucursalId == "all" ? null : Model.SucursalId })">Tomas físicas</a>
+            <a href="@Url.Action("Index", "CargaInventario", new { sucursalId = Model.SucursalId == "all" ? null : Model.SucursalId })">Carga de inventario</a>
+        </nav>
+    }
+    else
+    {
+        <nav class="product-type-tabs" aria-label="Secciones del catálogo de productos">
+            <a class="selected" href="@Url.Action("Index", "Productos", new { sucursalId = Model.SucursalId })">Productos</a>
+            <a href="@Url.Action("Index", "Presentaciones", new { sucursalId = Model.SucursalId == "all" ? null : Model.SucursalId })">Agrupaciones</a>
+            <a href="@Url.Action("Categorias", "Productos", new { sucursalId = Model.SucursalId == "all" ? null : Model.SucursalId })">Categorías</a>
+        </nav>
+    }
+
+    @if (!Model.Inventario)
+    {
+        <div class="catalog-pending-banner" id="prod-pending-banner" hidden="@(Model.PendientesConfiguracion <= 0)">
+            <strong id="prod-pending-count">@Model.PendientesConfiguracion @(Model.PendientesConfiguracion == 1 ? "producto requiere atención" : "productos requieren atención")</strong>
+            <span>Revisa precios, existencias, recetas, disponibilidad en caja y solicitudes de cajero.</span>
+        </div>
+
+        <form method="get" class="admin-module-filter product-filters" id="prod-filter-form">
+            @if (!Model.EsSuperadmin) { <input type="hidden" name="sucursalId" id="prod-filter-sucursal-hidden" value="@Model.SucursalId" /> }
+            <input type="hidden" name="inventario" id="prod-filter-inventario" value="false" />
+            <input type="hidden" name="tamano" id="prod-filter-tamano" value="@Model.TamanoPagina" />
+            <input type="hidden" name="orden" id="prod-filter-orden" value="@Model.OrdenarPor" />
+            <input type="hidden" name="dir" id="prod-filter-dir" value="@Model.Direccion" />
+            <input type="hidden" name="pagina" id="prod-filter-pagina" value="1" />
+
+            <input name="q" id="prod-filter-q" value="@Model.Consulta" placeholder="Buscar por nombre, código, SKU o categoría…" aria-label="Buscar productos" />
+            <select name="tipo" id="prod-filter-tipo" aria-label="Catálogo">
+                <option value="" selected="@(type == "")">Todo el catálogo</option>
+                <option value="NoTransformado" selected="@(type == "NoTransformado")">Productos directos</option>
+                <option value="Transformado" selected="@(type == "Transformado")">Preparados</option>
+                <option value="Insumo" selected="@(type == "Insumo")">Insumos</option>
+            </select>
+            <select name="categoria" id="prod-filter-categoria" aria-label="Categoría">
+                <option value="" selected="@(string.IsNullOrWhiteSpace(Model.Categoria))">Todas las categorías</option>
+                @foreach (var cat in Model.Categorias)
+                {
+                    <option value="@cat.Nombre" selected="@(string.Equals(Model.Categoria, cat.Nombre, StringComparison.OrdinalIgnoreCase))">@cat.Nombre</option>
+                }
+            </select>
+            <select name="estado" id="prod-filter-estado" aria-label="Estado de configuración">
+                <option value="" selected="@(Model.Estado == "")">Todos los estados</option>
+                <option value="pendiente" selected="@(Model.Estado == "pendiente")">Por configurar</option>
+                <option value="listo" selected="@(Model.Estado == "listo")">Listos</option>
+            </select>
+            <select name="visibilidad" id="prod-filter-visibilidad" aria-label="Visibilidad en sucursal">
+                <option value="habilitados" selected="@(Model.Visibilidad == "habilitados")">@(Model.SucursalId == "all" ? "Activos y habilitados" : "Disponibles en sucursal")</option>
+                <option value="ocultos" selected="@(Model.Visibilidad == "ocultos")">Ocultos e inactivos</option>
+                <option value="todos" selected="@(Model.Visibilidad == "todos")">Todos los productos</option>
+            </select>
+            @if (Model.EsSuperadmin)
+            {
+                <select name="sucursalId" id="prod-filter-sucursal" aria-label="Sucursal">
+                    <option value="all" selected="@(Model.SucursalId == "all")">Todas las sucursales</option>
+                    @foreach (var branch in Model.Sucursales)
+                    {
+                        <option value="@branch.Id" selected="@(Model.SucursalId == branch.Id)">@branch.Nombre</option>
+                    }
+                </select>
+            }
+            <button type="submit" class="filter-button">Filtrar</button>
+            <a class="cg-clear-filter" id="prod-filter-reset" asp-action="Index" asp-route-sucursalId="@Model.SucursalId">Restablecer</a>
+            <strong class="product-count" id="prod-total-badge">@Model.TotalProductos @(Model.TotalProductos == 1 ? "producto" : "productos")</strong>
+        </form>
+
+        <div class="pc-table-toolbar">
+            <label class="pc-page-size-control">
+                <span>Mostrar</span>
+                <select id="prod-page-size" aria-label="Productos por página">
+                    @foreach (var size in Model.TamanosPaginaPermitidos)
+                    {
+                        <option value="@size" selected="@(Model.TamanoPagina == size)">@size</option>
+                    }
+                </select>
+                <span>registros</span>
+            </label>
+            <div class="pc-table-status">
+                <span id="prod-loading" class="pc-loading-badge" hidden>Actualizando…</span>
+                <span id="prod-range" class="pc-range-text" hidden="@(Model.TotalProductos == 0)">Mostrando @desdeReg–@hastaReg de @Model.TotalProductos @(Model.TotalProductos == 1 ? "producto" : "productos")</span>
+            </div>
+        </div>
+
+        <div class="error-banner" id="prod-error" role="alert" hidden></div>
+
+        <div class="user-table-wrap" id="prod-table-wrap" hidden="@(Model.Productos.Count == 0)">
+            <table class="admin-module-table user-table product-table product-catalog-table"
+                   id="prod-catalog-table"
+                   data-sort-col="@Model.OrdenarPor"
+                   data-sort-dir="@Model.Direccion"
+                   data-page="@Model.Pagina"
+                   data-page-size="@Model.TamanoPagina">
+                <thead>
+                    <tr>
+                        <th aria-sort="@SortState("nombre")"><button type="button" class="pc-sort-btn" data-sort-col="nombre">Producto <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                        <th aria-sort="@SortState("tipo")"><button type="button" class="pc-sort-btn" data-sort-col="tipo">Tipo <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                        <th aria-sort="@SortState("precio")"><button type="button" class="pc-sort-btn" data-sort-col="precio">Precio / costo <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                        <th aria-sort="@SortState("proveedor")"><button type="button" class="pc-sort-btn" data-sort-col="proveedor">Proveedor habitual <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                        <th>Estado de venta</th>
+                        <th aria-sort="@SortState("existencia")"><button type="button" class="pc-sort-btn" data-sort-col="existencia">Existencia <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="prod-catalog-tbody">
+                    @foreach (var product in Model.Productos)
+                    {
+                        var solicitud = (product.Codigo ?? "").StartsWith("PEND-", StringComparison.OrdinalIgnoreCase);
+                        var issues = Model.Problemas.GetValueOrDefault(product.Id, Array.Empty<string>());
+                        <tr class="@(!product.VisibleEnSucursal ? "is-inactive" : "")">
+                            <td>
+                                <div class="catalog-product-cell">
+                                    <div>
+                                        <strong>@product.Nombre</strong>
+                                        <small>@product.Categoria @if (!string.IsNullOrWhiteSpace(product.Codigo)) { <span>· @product.Codigo</span> } @if (!string.IsNullOrWhiteSpace(product.GrupoNombre)) { <span>· Agrupador: @product.GrupoNombre</span> } @if (!string.IsNullOrWhiteSpace(product.PresentacionNombre) && !string.Equals(product.PresentacionNombre.Trim(), product.Nombre.Trim(), StringComparison.OrdinalIgnoreCase)) { <span>· @product.PresentacionNombre</span> } @if (product.TiempoEstimadoMinutos is int estMin) { <span>· ⏱ @estMin min cocina</span> }</small>
+                                        @if (solicitud) { <small class="catalog-pending-label">Solicitud de cajero</small> }
+                                    </div>
+                                </div>
+                            </td>
+                            <td>@(product.Tipo switch { "NoTransformado" => "Directo", "Transformado" => "Preparado", _ => "Insumo" })<small>@product.Unidad</small></td>
+                            <td>
+                                @(product.Tipo == "Insumo" ? string.Format(inv, "Costo Q {0:N2}", product.CostoUnitario) : string.Format(inv, "Q {0:N2}", product.PrecioVenta))
+                                @if (product.PrecioDeSucursal && product.Tipo != "Insumo") { <small>Precio sucursal</small> }
+                            </td>
+                            <td>@(product.Tipo == "Transformado" ? "—" : product.ProveedorNombre ?? "Sin proveedor")</td>
+                            <td>
+                                @if (issues.Count == 0)
+                                {
+                                    <span class="status-on">@(product.Tipo == "Insumo" ? "Insumo disponible" : "Listo para vender")</span>
+                                }
+                                else
+                                {
+                                    <span class="product-sale-status">
+                                        <span class="status-pending">@(!product.VisibleEnSucursal ? "Oculto / inactivo" : "Revisar configuración")</span>
+                                        <small class="product-issues">@string.Join(" · ", issues)</small>
+                                    </span>
+                                }
+                            </td>
+                            <td class="@(product.Tipo != "Transformado" && product.Existencia <= product.StockMinimo ? "money-overdue" : "")">
+                                @product.Existencia.ToString("0.###", inv) <small>@product.Unidad</small>
+                                @if (product.Tipo == "Insumo" && product.Existencia <= product.StockMinimo) { <small class="product-stock-low">Stock bajo</small> }
+                            </td>
+                            <td class="user-actions">
+                                <a class="catalog-row-action" data-product-open asp-action="Editar" asp-route-id="@product.Id">@(solicitud ? "Configurar" : "Editar")</a>
+                                <a class="catalog-row-action" asp-action="Inventario" asp-route-id="@product.Id" asp-route-sucursalId="@Model.SucursalId">Stock</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="branch-empty" id="prod-empty" hidden="@(Model.Productos.Count > 0)">
+            <strong>No hay productos que coincidan</strong>
+            <span>Ajusta la búsqueda, visibilidad, catálogo, categoría o estado. Si buscas un producto deshabilitado, cambia el filtro a «Ocultos e inactivos» o «Todos los productos».</span>
+        </div>
+
+        <nav class="pc-pagination" id="prod-pagination" aria-label="Paginación de productos" hidden="@(Model.TotalProductos == 0)">
+            <span id="prod-page-info">Página @Model.Pagina de @totalPaginas · @Model.TotalProductos @(Model.TotalProductos == 1 ? "producto" : "productos")</span>
+            <div class="pc-page-controls" id="prod-page-controls">
+                @if (Model.Pagina > 1)
+                {
+                    <a class="pc-page-btn" data-page="@(Model.Pagina - 1)" href="@Url.Action("Index", new { sucursalId = Model.SucursalId, q = Model.Consulta, tipo = Model.TipoProducto, categoria = Model.Categoria, estado = Model.Estado, visibilidad = Model.Visibilidad, pagina = Model.Pagina - 1, tamano = Model.TamanoPagina, orden = Model.OrdenarPor, dir = Model.Direccion })">← Anterior</a>
+                }
+                @for (var p = Math.Max(1, Model.Pagina - 2); p <= Math.Min(totalPaginas, Model.Pagina + 2); p++)
+                {
+                    <a class="pc-page-btn @(p == Model.Pagina ? "is-current" : "")" data-page="@p" aria-current="@(p == Model.Pagina ? "page" : null)" href="@Url.Action("Index", new { sucursalId = Model.SucursalId, q = Model.Consulta, tipo = Model.TipoProducto, categoria = Model.Categoria, estado = Model.Estado, visibilidad = Model.Visibilidad, pagina = p, tamano = Model.TamanoPagina, orden = Model.OrdenarPor, dir = Model.Direccion })">@p</a>
+                }
+                @if (Model.Pagina < totalPaginas)
+                {
+                    <a class="pc-page-btn" data-page="@(Model.Pagina + 1)" href="@Url.Action("Index", new { sucursalId = Model.SucursalId, q = Model.Consulta, tipo = Model.TipoProducto, categoria = Model.Categoria, estado = Model.Estado, visibilidad = Model.Visibilidad, pagina = Model.Pagina + 1, tamano = Model.TamanoPagina, orden = Model.OrdenarPor, dir = Model.Direccion })">Siguiente →</a>
+                }
+            </div>
+        </nav>
+    }
+    else
+    {
+        <section class="catalog-kardex catalog-kardex--standalone" data-kardex-dynamic>
+            <form method="get" class="admin-module-filter product-filters" id="kardex-filter-form">
+                <input type="hidden" name="inventario" value="true" />
+                @if (!Model.EsSuperadmin) { <input type="hidden" name="sucursalId" id="kardex-filter-sucursal-hidden" value="@Model.SucursalId" /> }
+                <input type="hidden" name="kTamano" id="kardex-filter-tamano" value="@Model.KardexTamanoPagina" />
+                <input type="hidden" name="kOrden" id="kardex-filter-orden" value="@Model.KardexOrdenarPor" />
+                <input type="hidden" name="kDir" id="kardex-filter-dir" value="@Model.KardexDireccion" />
+                <input type="hidden" name="kPagina" id="kardex-filter-pagina" value="1" />
+
+                <input type="search" name="q" id="kardex-filter-q" value="@Model.Consulta" placeholder="Buscar producto, código, referencia o motivo…" aria-label="Buscar en kardex" />
+                <select name="kTipo" id="kardex-filter-tipo" aria-label="Tipo de movimiento de kardex">
+                    <option value="" selected="@(Model.KardexTipoMovimiento == "")">Todos los tipos</option>
+                    <option value="Venta" selected="@(Model.KardexTipoMovimiento == "Venta")">Venta</option>
+                    <option value="Merma" selected="@(Model.KardexTipoMovimiento == "Merma")">Merma</option>
+                    <option value="Devolucion" selected="@(Model.KardexTipoMovimiento == "Devolucion")">Devolución</option>
+                    <option value="Compra" selected="@(Model.KardexTipoMovimiento == "Compra")">Compra</option>
+                    <option value="Ajuste" selected="@(Model.KardexTipoMovimiento == "Ajuste")">Ajuste</option>
+                    <option value="Produccion" selected="@(Model.KardexTipoMovimiento == "Produccion")">Producción</option>
+                    <option value="Apertura" selected="@(Model.KardexTipoMovimiento == "Apertura")">Apertura</option>
+                    <option value="Traslado" selected="@(Model.KardexTipoMovimiento == "Traslado")">Traslados</option>
+                </select>
+                @if (Model.EsSuperadmin)
+                {
+                    <select name="sucursalId" id="kardex-filter-sucursal" aria-label="Sucursal">
+                        @foreach (var branch in Model.Sucursales)
+                        {
+                            <option value="@branch.Id" selected="@(Model.SucursalId == branch.Id)">@branch.Nombre</option>
+                        }
+                    </select>
+                }
+                <button type="submit" class="filter-button">Filtrar</button>
+                <a class="cg-clear-filter" id="kardex-filter-reset" asp-action="Index" asp-route-inventario="true" asp-route-sucursalId="@Model.SucursalId">Restablecer</a>
+                <strong class="product-count" id="kardex-total-badge">@Model.KardexTotal @(Model.KardexTotal == 1 ? "movimiento" : "movimientos")</strong>
+            </form>
+
+            <div class="pc-table-toolbar">
+                <label class="pc-page-size-control">
+                    <span>Mostrar</span>
+                    <select id="kardex-page-size" aria-label="Movimientos por página">
+                        @foreach (var size in Model.TamanosPaginaPermitidos)
+                        {
+                            <option value="@size" selected="@(Model.KardexTamanoPagina == size)">@size</option>
+                        }
+                    </select>
+                    <span>registros</span>
+                </label>
+                <div class="pc-table-status">
+                    <span id="kardex-loading" class="pc-loading-badge" hidden>Actualizando…</span>
+                    <span id="kardex-range" class="pc-range-text" hidden="@(Model.KardexTotal == 0)">Mostrando @kDesdeReg–@kHastaReg de @Model.KardexTotal @(Model.KardexTotal == 1 ? "movimiento" : "movimientos")</span>
+                </div>
+            </div>
+
+            <div class="error-banner" id="kardex-error" role="alert" hidden></div>
+
+            <div class="user-table-wrap" id="kardex-table-wrap" hidden="@(Model.Movimientos.Count == 0)">
+                <table class="admin-module-table user-table"
+                       id="kardex-table"
+                       data-sort-col="@Model.KardexOrdenarPor"
+                       data-sort-dir="@Model.KardexDireccion"
+                       data-page="@Model.KardexPagina"
+                       data-page-size="@Model.KardexTamanoPagina">
+                    <thead>
+                        <tr>
+                            <th aria-sort="@KardexSortState("fecha")"><button type="button" class="pc-sort-btn" data-sort-col="fecha">Fecha <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                            <th aria-sort="@KardexSortState("producto")"><button type="button" class="pc-sort-btn" data-sort-col="producto">Producto <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                            <th aria-sort="@KardexSortState("tipo")"><button type="button" class="pc-sort-btn" data-sort-col="tipo">Tipo <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                            <th aria-sort="@KardexSortState("cantidad")"><button type="button" class="pc-sort-btn" data-sort-col="cantidad">Cantidad <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                            <th aria-sort="@KardexSortState("costo")"><button type="button" class="pc-sort-btn" data-sort-col="costo">Costo <span class="pc-sort-icon" aria-hidden="true"></span></button></th>
+                            <th>Referencia / motivo</th>
+                            <th class="pc-actions-col">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="kardex-tbody">
+                        @foreach (var move in Model.Movimientos)
+                        {
+                            <tr>
+                                <td>@move.CreatedAt.AddHours(-6).ToString("dd/MM/yyyy HH:mm", inv)</td>
+                                <td>@move.Producto</td>
+                                <td>@(move.Tipo == "TrasladoEntrada" ? "Traslado recibido" : move.Tipo == "TrasladoSalida" ? "Traslado enviado" : move.Tipo == "Devolucion" ? "Devolución" : move.Tipo)</td>
+                                <td class="@(move.Cantidad < 0 ? "money-overdue" : "money-cell")">@move.Cantidad.ToString("+0.###;-0.###;0", inv)</td>
+                                <td>@string.Format(inv, "Q {0:N4}", move.CostoUnitario)</td>
+                                <td>@(string.IsNullOrWhiteSpace(move.Observacion) ? move.Referencia : move.Observacion)</td>
+                                <td class="user-actions"><a class="catalog-row-action" asp-action="Inventario" asp-route-id="@move.ProductoId" asp-route-sucursalId="@Model.SucursalId">Abrir producto</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="branch-empty" id="kardex-empty" hidden="@(Model.Movimientos.Count > 0)">
+                <strong>Aún no hay movimientos</strong>
+                <span>Las compras, ventas, producción y ajustes de esta sucursal aparecerán aquí.</span>
+            </div>
+            <nav class="pc-pagination" id="kardex-pagination" aria-label="Paginación de kardex" hidden="@(Model.KardexTotal == 0)">
+                <span id="kardex-page-info">Página @Model.KardexPagina de @kTotalPaginas · @Model.KardexTotal @(Model.KardexTotal == 1 ? "movimiento" : "movimientos")</span>
+                <div class="pc-page-controls" id="kardex-page-controls">
+                    @if (Model.KardexPagina > 1)
+                    {
+                        <a class="pc-page-btn" data-page="@(Model.KardexPagina - 1)" href="@Url.Action("Index", new { sucursalId = Model.SucursalId, q = Model.Consulta, inventario = true, kPagina = Model.KardexPagina - 1, kTamano = Model.KardexTamanoPagina, kTipo = Model.KardexTipoMovimiento, kOrden = Model.KardexOrdenarPor, kDir = Model.KardexDireccion })">← Anterior</a>
+                    }
+                    @for (var p = Math.Max(1, Model.KardexPagina - 2); p <= Math.Min(kTotalPaginas, Model.KardexPagina + 2); p++)
+                    {
+                        <a class="pc-page-btn @(p == Model.KardexPagina ? "is-current" : "")" data-page="@p" aria-current="@(p == Model.KardexPagina ? "page" : null)" href="@Url.Action("Index", new { sucursalId = Model.SucursalId, q = Model.Consulta, inventario = true, kPagina = p, kTamano = Model.KardexTamanoPagina, kTipo = Model.KardexTipoMovimiento, kOrden = Model.KardexOrdenarPor, kDir = Model.KardexDireccion })">@p</a>
+                    }
+                    @if (Model.KardexPagina < kTotalPaginas)
+                    {
+                        <a class="pc-page-btn" data-page="@(Model.KardexPagina + 1)" href="@Url.Action("Index", new { sucursalId = Model.SucursalId, q = Model.Consulta, inventario = true, kPagina = Model.KardexPagina + 1, kTamano = Model.KardexTamanoPagina, kTipo = Model.KardexTipoMovimiento, kOrden = Model.KardexOrdenarPor, kDir = Model.KardexDireccion })">Siguiente →</a>
+                    }
+                </div>
+            </nav>
+        </section>
+    }
+</section>
+
+<dialog id="product-editor-dialog" class="product-editor-dialog" aria-labelledby="product-dialog-title" aria-describedby="product-dialog-description">
+    <header class="product-dialog-heading"><div><span class="eyebrow">CATÁLOGO · INVENTARIO</span><h2 id="product-dialog-title">Crear producto</h2><p id="product-dialog-description">Configura el producto sin salir del catálogo.</p></div><button type="button" class="product-dialog-close" data-product-close aria-label="Cerrar formulario de producto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+    <div class="product-dialog-status" role="status" aria-live="polite" hidden></div>
+    <div class="product-modal-content" id="product-modal-content"></div>
+</dialog>
+<dialog id="product-discard-dialog" class="product-discard-dialog" aria-labelledby="product-discard-title">
+    <h2 id="product-discard-title">¿Descartar los cambios?</h2><p>Los datos que escribiste no se guardarán.</p><div><button type="button" class="secondary-button" data-product-keep autofocus>Seguir editando</button><button type="button" class="primary-button" data-product-discard>Descartar cambios</button></div>
+</dialog>
+@section Scripts {
+    <script src="~/product-editor.js" asp-append-version="true"></script>
+    <script src="~/product-catalog.js" asp-append-version="true"></script>
+    <script src="~/productos-dynamic-tables.js" asp-append-version="true" defer></script>
+}

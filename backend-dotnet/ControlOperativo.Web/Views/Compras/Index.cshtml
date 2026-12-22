@@ -1,0 +1,126 @@
+@model ControlOperativo.Web.Models.ComprasIndexViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Compras y gastos";
+    var gt = CultureInfo.GetCultureInfo("es-GT");
+    var branchQuery = Model.SucursalId == "all" ? null : Model.SucursalId;
+    var quickVendorModel = new ControlOperativo.Web.Models.ProveedorRapidoViewModel { SucursalId = branchQuery };
+}
+<section class="branch-page cg-page admin-module">
+    <header class="branch-heading cg-heading admin-module-heading">
+        <div><span class="eyebrow">FINANZAS · ABASTECIMIENTO</span><h1>Compras y gastos</h1><p>Registra y consulta en un solo lugar las entradas de inventario y los egresos del negocio.</p></div>
+        <div class="cg-heading-tools">
+        <nav class="cg-top-actions" aria-label="Acciones de compras y gastos">
+            <a class="primary-link" asp-controller="Compras" asp-action="Nueva" asp-route-sucursalId="@branchQuery" asp-permiso="compras-gastos:crear" data-cg-modal-open data-modal-title="Registrar compra">＋ Registrar compra</a>
+            <a class="secondary-link cg-action-expense" asp-controller="Gastos" asp-action="Nuevo" asp-route-sucursalId="@branchQuery" asp-permiso="compras-gastos:crear" data-cg-modal-open data-modal-title="Registrar gasto">＋ Registrar gasto</a>
+            <a class="secondary-link" asp-controller="Proveedores" asp-action="Rapido" asp-route-sucursalId="@branchQuery" asp-permiso="proveedores:crear" data-quick-vendor-open data-modal-url="@Url.Action("RapidoModal", "Proveedores", new { sucursalId = branchQuery })">＋ Proveedor rápido</a>
+            <a class="secondary-link" asp-controller="ReporteComprasGastos" asp-action="Index" asp-route-sucursalId="@Model.SucursalId" asp-permiso="compras-gastos:ver">Reportes de compras y gastos</a>
+        </nav>
+        @if (Model.EsSuperadmin)
+        {
+            <form method="get" class="cg-branch-filter">
+                <label for="purchase-scope">Sucursal</label>
+                <select id="purchase-scope" name="sucursalId" onchange="this.form.submit()">
+                    <option value="all" selected="@(Model.SucursalId == "all")">Todas las sucursales</option>
+                    @foreach (var s in Model.Sucursales) { <option value="@s.Id" selected="@(Model.SucursalId == s.Id)">@s.Nombre</option> }
+                </select>
+                <input type="hidden" name="desde" value="@Model.Desde.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="hasta" value="@Model.Hasta.ToString("yyyy-MM-dd")" />
+            </form>
+        }
+        </div>
+    </header>
+    <div class="success-banner quick-vendor-success" data-quick-vendor-success role="status" hidden></div>
+    <partial name="_QuickVendorDialog" model="quickVendorModel" />
+
+    @if (TempData["Success"] is string msg) { <div class="success-banner">@msg</div> }
+    @if (TempData["Error"] is string err) { <div class="error-banner" role="alert">@err</div> }
+    <section class="cg-stats-grid" aria-label="Resumen de compras y gastos">
+        <article class="cg-stat-card"><span class="cg-stat-icon cg-stat-icon--compras" aria-hidden="true">↗</span><div class="cg-stat-body"><small>Compras del período</small><strong>Q @Model.TotalCompras.ToString("N2", gt)</strong><span>@Model.ComprasCount compras registradas</span></div></article>
+        <article class="cg-stat-card"><span class="cg-stat-icon cg-stat-icon--gastos" aria-hidden="true">−</span><div class="cg-stat-body"><small>Gastos del período</small><strong>Q @Model.TotalGastos.ToString("N2", gt)</strong><span>@Model.GastosCount gastos registrados</span></div></article>
+    </section>
+
+    <section class="user-table-wrap cg-section-card cg-ledger-card">
+        <header class="cg-table-head">
+            <div><span class="eyebrow">MOVIMIENTOS</span><h2>Historial de compras y gastos</h2><p>Resumen por fecha de registro: @Model.Desde.ToString("dd/MM/yyyy") al @Model.Hasta.ToString("dd/MM/yyyy").</p></div>
+            <span class="cg-result-count">@Model.Movimientos.Count movimientos</span>
+        </header>
+        <form method="get" class="admin-module-filter lv-toolbar cg-ledger-filters">
+            @if (Model.SucursalId != "all") { <input type="hidden" name="sucursalId" value="@Model.SucursalId" /> }
+            <label class="cg-ledger-search lv-search">Buscar<input type="search" name="buscar" value="@Model.Buscar" placeholder="Proveedor, beneficiario, documento o descripción" /></label>
+            <label>Desde<input type="date" name="desde" value="@Model.Desde.ToString("yyyy-MM-dd")" /></label>
+            <label>Hasta<input type="date" name="hasta" value="@Model.Hasta.ToString("yyyy-MM-dd")" /></label>
+            <div class="cg-period-presets">
+                <span>Período</span>
+                <div class="date-range-presets" aria-label="Accesos rápidos de fecha"></div>
+            </div>
+            <label>Tipo de movimiento<select name="tipoMovimiento"><option value="todos" selected="@(Model.TipoMovimiento == "todos")">Todos</option><option value="compra" selected="@(Model.TipoMovimiento == "compra")">Compras</option><option value="gasto" selected="@(Model.TipoMovimiento == "gasto")">Gastos</option></select></label>
+            <button class="filter-button" type="submit">Buscar</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Buscar) || Model.TipoMovimiento != "todos") { <a class="cg-clear-filter" asp-action="Index" asp-route-sucursalId="@branchQuery" asp-route-desde="@Model.Desde.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Hasta.ToString("yyyy-MM-dd")">Limpiar búsqueda</a> }
+        </form>
+        @if (Model.GastosIncompletos > 0) { <p class="cg-data-warning" role="status">@Model.GastosIncompletos gasto(s) histórico(s) tienen datos incompletos y requieren revisión.</p> }
+        <div class="cg-ledger-table-wrap lv-table-wrap"><table class="lv-table admin-module-table user-table cg-ledger-table"><thead><tr><th>Fecha / sucursal</th><th>Movimiento</th><th>Proveedor o beneficiario</th><th>Detalle</th><th>Origen / pago</th><th class="cg-amount-heading lv-num">Monto</th><th>Acciones</th></tr></thead><tbody>
+        @foreach (var item in Model.Movimientos)
+        {
+            var isVoid = item.Tipo == "compra" && item.Estado == "Anulada";
+            <tr class="@(isVoid ? "cg-row-void" : "")">
+                <td data-label="Fecha / sucursal"><strong>@item.Fecha.ToString("dd/MM/yyyy")</strong><small>@item.Sucursal</small></td>
+                <td data-label="Movimiento">
+                    <span class="cg-kind-pill @(item.Tipo == "compra" ? "is-purchase" : "is-expense")">@(item.Tipo == "compra" ? "Compra" : "Gasto")</span>
+                    @if (isVoid) { <span class="cg-kind-pill is-void">Anulada</span> }
+                </td>
+                <td data-label="Proveedor o beneficiario"><strong>@item.Nombre</strong></td>
+                <td data-label="Detalle">
+                    @item.Detalle
+                    @if (!string.IsNullOrWhiteSpace(item.ArchivoUrl)) { <small><a href="@item.ArchivoUrl" target="_blank" rel="noopener">Abrir comprobante</a></small> }
+                    @if (isVoid)
+                    {
+                        <small class="cg-void-meta">Anulada@(string.IsNullOrWhiteSpace(item.AnuladaPor) ? "" : $" por {item.AnuladaPor}")@(item.AnuladaAt.HasValue ? $" · {item.AnuladaAt.Value.HoraGuatemala():dd/MM/yyyy HH:mm}" : "")@(string.IsNullOrWhiteSpace(item.AnuladaMotivo) ? "" : $" · Motivo: {item.AnuladaMotivo}")</small>
+                    }
+                </td>
+                <td data-label="Origen / pago">@item.Origen</td>
+                <td data-label="Monto" class="money-cell lv-num @(isVoid ? "is-void-amount" : "")">Q @item.Monto.ToString("N2", gt)</td>
+                <td data-label="Acciones" class="cg-actions-cell">
+                    @if (item.Tipo == "compra" && !string.IsNullOrWhiteSpace(item.CompraId))
+                    {
+                        <div class="cg-row-actions">
+                            <a class="provider-inline-link" asp-controller="Compras" asp-action="Ver" asp-route-id="@item.CompraId">Ver compra</a>
+                            @if (item.Editable)
+                            {
+                                <a class="provider-inline-link" asp-controller="Compras" asp-action="Editar" asp-route-id="@item.CompraId" asp-permiso="compras-gastos:editar">Editar compra</a>
+                            }
+                            @if (item.Anulable)
+                            {
+                                <button type="button" class="cg-void-btn"
+                                    data-void-purchase-open
+                                    data-purchase-id="@item.CompraId"
+                                    data-purchase-provider="@item.Nombre"
+                                    data-purchase-doc="@item.Detalle"
+                                    data-purchase-date="@item.Fecha.ToString("dd/MM/yyyy")"
+                                    data-purchase-total="Q @item.Monto.ToString("N2", gt)"
+                                    data-return-url="@(Context.Request.Path + Context.Request.QueryString)">Anular compra</button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <span class="cg-action-none">—</span>
+                    }
+                </td>
+            </tr>
+        }
+        @if (Model.Movimientos.Count == 0) { <tr><td colspan="7" class="expense-empty lv-empty-cell">@(string.IsNullOrWhiteSpace(Model.Buscar) && Model.TipoMovimiento == "todos" ? "Aún no hay compras ni gastos registrados." : "No hay movimientos que coincidan con esos filtros.")</td></tr> }
+        </tbody></table></div>
+        <footer class="cg-card-footer"><a asp-controller="Gastos" asp-action="Index" asp-route-sucursalId="@branchQuery">Ver historial completo de gastos →</a><a asp-controller="Proveedores" asp-action="Index" asp-route-sucursalId="@Model.SucursalId">Administrar proveedores →</a></footer>
+    </section>
+</section>
+<dialog class="cg-action-dialog" data-cg-action-dialog aria-labelledby="cg-action-title">
+    <header><h2 id="cg-action-title">Formulario</h2><button type="button" data-cg-action-close aria-label="Cerrar modal">×</button></header>
+    <div class="cg-action-content">
+        <p class="cg-action-loading" data-cg-action-loading role="status"><span class="cg-action-loading-indicator" aria-hidden="true"></span><span>Cargando formulario…</span></p>
+        <iframe data-cg-action-frame title="Formulario" src="about:blank"></iframe>
+    </div>
+</dialog>
+<partial name="_AnularCompraModal" />
+<script src="~/cg-actions.js" asp-append-version="true" defer></script>
+<script src="~/anular-compra.js" asp-append-version="true" defer></script>

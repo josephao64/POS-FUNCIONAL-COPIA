@@ -1,0 +1,90 @@
+@model ControlOperativo.Web.Models.MermasViewModel
+@using ControlOperativo.Application.Abstractions
+@using System.Globalization
+@{
+    ViewData["Title"] = "Mermas de inventario";
+    ViewData["CompactContentCard"] = true;
+    var location = Model.Ubicaciones.FirstOrDefault(l => l.Id == Model.Formulario.UbicacionId);
+    var pages = Math.Max(1, (int)Math.Ceiling(Model.Historial.Total / (double)ReglasMerma.TamanoPagina));
+    string Qty(decimal value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+}
+<link rel="stylesheet" href="~/inventario-mermas.css" asp-append-version="true" />
+<section class="branch-page admin-module merma-page" data-mermas-page>
+    <header class="branch-heading admin-module-heading">
+        <div><h1>Mermas de inventario</h1><p>Registra productos dañados, vencidos o echados a perder en @location?.Nombre.</p></div>
+        @if (!User.IsInRole("inventario"))
+        {
+            <a class="secondary-button" asp-controller="Recetas" asp-action="Produccion" asp-route-sucursalId="@Model.Formulario.UbicacionId">Volver a Producción</a>
+        }
+    </header>
+    @if (TempData["Success"] is string message) { <div class="success-banner" role="status">@message</div> }
+    <form asp-action="Index" method="get" class="admin-module-filter merma-location">
+        <label for="merma-location">Ubicación</label>
+        <select id="merma-location" name="ubicacionId">
+            @foreach (var item in Model.Ubicaciones) { <option value="@item.Id" selected="@(item.Id == Model.Formulario.UbicacionId)">@item.Nombre</option> }
+        </select>
+        <button type="submit" class="secondary-button">Consultar</button>
+    </form>
+
+    <section class="merma-register" aria-labelledby="merma-title" asp-permiso="mermas:crear">
+        <h2 id="merma-title">Registrar merma</h2>
+        <p class="merma-help">La cantidad se descontará de esta ubicación. Usa la unidad base y selecciona el lote afectado cuando corresponda.</p>
+        <form asp-action="Registrar" method="post" class="merma-form" id="merma-form">
+            <div asp-validation-summary="All" class="error-banner" role="alert"></div>
+            <input asp-for="Formulario.UbicacionId" type="hidden" />
+            <input asp-for="Formulario.OperacionId" type="hidden" />
+            <div class="merma-fields">
+                <div class="merma-product-field">
+                    <label for="merma-search">Buscar producto</label>
+                    <div class="merma-search"><input id="merma-search" type="search" placeholder="Nombre o código" autocomplete="off" /><button type="button" class="secondary-button" id="merma-search-button">Buscar</button></div>
+                    <label for="merma-product">Producto</label>
+                    <select asp-for="Formulario.ProductoId" id="merma-product" required>
+                        <option value="">Selecciona un producto</option>
+                        @if (Model.Producto is { } detail) { <option value="@detail.Producto.Id" selected>@detail.Producto.Nombre · @Qty(detail.Producto.Existencia) @detail.Producto.Unidad disponibles</option> }
+                    </select>
+                    <p id="merma-search-status" class="merma-help" role="status" aria-live="polite"></p>
+                </div>
+                <div><label asp-for="Formulario.Unidad">Unidad base</label><input asp-for="Formulario.Unidad" readonly id="merma-unit" /></div>
+                <div><label asp-for="Formulario.Cantidad">Cantidad de merma</label><input asp-for="Formulario.Cantidad" type="number" min="0.001" step="0.001" id="merma-quantity" required aria-describedby="merma-stock" /><p id="merma-stock" class="merma-help" aria-live="polite">Selecciona un producto para consultar la existencia.</p></div>
+                <div class="merma-lot-field" id="merma-lot-field" hidden>
+                    <label for="merma-lot">Lote afectado</label><select asp-for="Formulario.LoteId" id="merma-lot"><option value="">Sin lote</option>
+                        @foreach (var item in Model.Producto?.Lotes ?? []) { <option value="@item.Id">@item.Codigo</option> }
+                    </select>
+                </div>
+                <div class="merma-reason-field"><label asp-for="Formulario.Motivo">Motivo de la merma</label><textarea asp-for="Formulario.Motivo" rows="2" maxlength="300" required placeholder="Ej. Pan vencido o tortillas dañadas"></textarea></div>
+            </div>
+            <p id="merma-error" class="error-banner" role="alert" hidden></p>
+            <div class="merma-submit"><span class="merma-help">No genera venta ni movimiento de caja.</span><button type="submit" class="primary-link" id="merma-submit" disabled>Registrar merma</button></div>
+        </form>
+    </section>
+
+    <section aria-labelledby="merma-history-title">
+        <div class="merma-history-heading"><h2 id="merma-history-title">Historial de mermas</h2><span>@Model.Historial.Total registro(s)</span></div>
+        <div class="merma-table" role="region" aria-label="Historial de mermas" tabindex="0">
+            <table class="admin-module-table">
+                <thead><tr><th>Fecha y responsable</th><th>Producto / lote</th><th>Cantidad</th><th>Existencia anterior</th><th>Existencia posterior</th><th>Motivo / referencia</th></tr></thead>
+                <tbody>
+                @if (Model.Historial.Filas.Count == 0) { <tr><td colspan="6">Todavía no hay mermas registradas en esta ubicación.</td></tr> }
+                @foreach (var row in Model.Historial.Filas)
+                {
+                    <tr>
+                        <td>@row.CreatedAt.AddHours(-6).ToString("dd/MM/yyyy HH:mm")<small>@row.ActorNombre</small></td>
+                        <td><strong>@row.ProductoNombre</strong><small>@(row.LoteId is null ? "Sin lote" : row.LoteCodigo)</small></td>
+                        <td class="merma-number">@Qty(row.Cantidad) @row.Unidad</td><td class="merma-number">@Qty(row.ExistenciaAnterior)</td><td class="merma-number">@Qty(row.ExistenciaPosterior)</td>
+                        <td>@row.Motivo<small class="merma-reference">MERMA:@row.Id</small></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (pages > 1)
+        {
+            <nav class="merma-pagination" aria-label="Páginas del historial">
+                @if (Model.Historial.Pagina > 1) { <a class="secondary-button" asp-action="Index" asp-route-ubicacionId="@Model.Formulario.UbicacionId" asp-route-pagina="@(Model.Historial.Pagina - 1)">Anterior</a> }
+                <span>Página @Model.Historial.Pagina de @pages</span>
+                @if (Model.Historial.Pagina < pages) { <a class="secondary-button" asp-action="Index" asp-route-ubicacionId="@Model.Formulario.UbicacionId" asp-route-pagina="@(Model.Historial.Pagina + 1)">Siguiente</a> }
+            </nav>
+        }
+    </section>
+</section>
+<script src="~/inventario-mermas.js" asp-append-version="true" defer></script>

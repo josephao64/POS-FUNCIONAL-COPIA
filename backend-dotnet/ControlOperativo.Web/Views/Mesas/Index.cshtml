@@ -1,0 +1,482 @@
+@{
+    ViewData["Title"] = "Mesas";
+    var initialJson = (string)ViewData["MesasInitial"]!;
+}
+<link rel="stylesheet" href="~/mesas.css" asp-append-version="true" />
+
+<section class="mesas-page" id="mesas-admin-app">
+    <header class="mesas-header">
+        <div class="mesas-header-copy">
+            <span class="mesas-eyebrow">PRODUCTOS Y VENTA · SERVICIO EN SALÓN</span>
+            <h1>Mesas configurables</h1>
+            <p>Diseña el plano visual de tu sucursal, arrastra y redimensiona mesas dinámicamente, administra zonas e historial de cuentas.</p>
+        </div>
+        <div class="mesas-header-controls">
+            <label class="mesas-field" id="mesas-branch-wrap" hidden>
+                <span>Sucursal</span>
+                <select id="mesas-branch-select" aria-label="Sucursal"></select>
+            </label>
+            <button type="button" id="mesas-module-status-pill" class="mesas-badge inactive mesas-status-toggle" title="Clic para habilitar o deshabilitar el módulo de mesas en el POS">Deshabilitado</button>
+            <button type="button" class="secondary-button" id="mesas-refresh-btn">Actualizar</button>
+        </div>
+    </header>
+
+    <div id="mesas-feedback" class="mesas-alert" role="status" hidden></div>
+
+    <div class="mesas-kpis" aria-label="Resumen de mesas">
+        <article class="mesas-kpi"><span>Total registradas</span><strong id="kpi-total">0</strong></article>
+        <article class="mesas-kpi"><span>Mesas activas</span><strong id="kpi-activas">0</strong></article>
+        <article class="mesas-kpi is-free"><span>Mesas libres</span><strong id="kpi-libres">0</strong></article>
+        <article class="mesas-kpi is-occupied"><span>Mesas ocupadas</span><strong id="kpi-ocupadas">0</strong></article>
+    </div>
+
+    <nav class="mesas-tabs" role="tablist" aria-label="Secciones de mesas">
+        <button type="button" class="mesas-tab active" role="tab" aria-selected="true" data-tab="distribucion">Plano interactivo</button>
+        <button type="button" class="mesas-tab" role="tab" aria-selected="false" data-tab="catalogo">Lista de mesas</button>
+        <button type="button" class="mesas-tab" role="tab" aria-selected="false" data-tab="configuracion">Configuración e historial</button>
+    </nav>
+
+    <!-- TAB 1 (PRINCIPAL): EDITOR VISUAL INTERACTIVO DE PLANO -->
+    <section id="tab-distribucion" class="mesas-card" role="tabpanel">
+        <div class="mesas-toolbar">
+            <div class="mesas-toolbar-group">
+                <label class="mesas-field">
+                    <span>Zona del plano</span>
+                    <select id="editor-zone-select"></select>
+                </label>
+                <span id="editor-version-badge" class="mesas-badge free">Sin publicar</span>
+                <span id="editor-dirty-badge" class="mesas-badge draft" hidden>Cambios sin publicar</span>
+            </div>
+            <div class="mesas-toolbar-group">
+                <button type="button" class="secondary-button" data-open-new-zone>＋ Nueva zona</button>
+                <button type="button" class="secondary-button" data-open-batch>＋ Crear varias</button>
+                <button type="button" class="primary-button" data-open-new-table>＋ Nueva mesa</button>
+            </div>
+        </div>
+
+        <div class="mesas-toolbar mesas-editor-subbar">
+            <div class="mesas-toolbar-group">
+                <button type="button" class="pos-table-btn" id="btn-auto-grid">Distribuir en cuadrícula</button>
+                <button type="button" class="pos-table-btn" id="btn-toggle-preview">Vista previa POS</button>
+                <label class="mesas-snap-toggle">
+                    <input type="checkbox" id="editor-snap-grid" checked />
+                    <span>Ajustar a cuadrícula (10 px)</span>
+                </label>
+            </div>
+            <div class="mesas-toolbar-group">
+                <button type="button" class="pos-table-btn" id="btn-save-draft">Guardar borrador</button>
+                <button type="button" class="pos-table-btn" id="btn-discard-draft">Descartar</button>
+                <button type="button" class="pos-table-btn primary" id="btn-publish-layout">Guardar y publicar plano</button>
+            </div>
+        </div>
+
+        <div id="editor-overlap-alert" class="mesas-alert error" hidden></div>
+
+        <div class="mesas-editor-grid">
+            <aside class="mesas-editor-panel mesas-editor-panel--tray" aria-label="Mesas de la zona">
+                <div class="mesas-panel-head">
+                    <h3>Mesas de la zona</h3>
+                    <span id="editor-tray-count" class="mesas-badge free">0</span>
+                </div>
+                <p class="mesas-panel-hint">Arrastra una mesa al plano o pulsa <strong>+ Ubicar</strong>. Marca varias para distribuir en cuadrícula.</p>
+                <div class="mesas-toolbar-group mesas-tray-actions">
+                    <button type="button" class="pos-mini-btn" id="btn-tray-select-all">Todas</button>
+                    <button type="button" class="pos-mini-btn" id="btn-tray-clear-sel">Limpiar</button>
+                    <button type="button" class="pos-mini-btn" id="btn-place-all-unplaced">+ Ubicar pendientes</button>
+                </div>
+                <div id="editor-tray-list" class="mesas-tray-list"></div>
+            </aside>
+
+            <div class="mesas-canvas-shell">
+                <div class="mesas-canvas-bar">
+                    <span>Arrastra mesas para moverlas, usa la esquina ↘ para redimensionar o doble clic para editar.</span>
+                    <span id="editor-canvas-dims">1200 × 760</span>
+                </div>
+                <div id="editor-canvas" class="mesas-canvas-stage" tabindex="0" aria-label="Lienzo de distribución de mesas"></div>
+            </div>
+
+            <aside class="mesas-editor-panel mesas-editor-panel--inspector" aria-label="Propiedades de la mesa seleccionada">
+                <h3>Propiedades</h3>
+                <div id="inspector-empty" class="mesas-panel-hint">
+                    Haz clic en una mesa del plano para moverla, redimensionarla, cambiar su forma o editar sus datos.
+                </div>
+                <div id="inspector-controls" class="mesas-inspector-controls" hidden>
+                    <div class="mesas-insp-head">
+                        <strong id="insp-title">Mesa</strong>
+                        <button type="button" class="pos-mini-btn" id="insp-edit-meta-btn">✎ Editar datos</button>
+                    </div>
+                    <div class="mesas-shape-quick" role="group" aria-label="Forma rápida">
+                        <button type="button" class="mesas-shape-pill" data-quick-forma="Cuadrada"><span class="mesas-shape-icon" aria-hidden="true">■</span><span>Cuadrada</span></button>
+                        <button type="button" class="mesas-shape-pill" data-quick-forma="Redonda"><span class="mesas-shape-icon" aria-hidden="true">●</span><span>Redonda</span></button>
+                        <button type="button" class="mesas-shape-pill" data-quick-forma="Rectangular"><span class="mesas-shape-icon" aria-hidden="true">▬</span><span>Rect.</span></button>
+                    </div>
+                    <div class="mesas-inspector-grid">
+                        <label class="mesas-field"><span>X</span><input type="number" id="insp-x" min="0" step="1" /></label>
+                        <label class="mesas-field"><span>Y</span><input type="number" id="insp-y" min="0" step="1" /></label>
+                        <label class="mesas-field"><span>Ancho</span><input type="number" id="insp-w" min="40" max="600" step="1" /></label>
+                        <label class="mesas-field"><span>Alto</span><input type="number" id="insp-h" min="40" max="600" step="1" /></label>
+                    </div>
+                    <label class="mesas-field" hidden>
+                        <span>Forma</span>
+                        <select id="insp-forma">
+                            <option value="Cuadrada">Cuadrada</option>
+                            <option value="Redonda">Redonda</option>
+                            <option value="Rectangular">Rectangular</option>
+                        </select>
+                    </label>
+                    <label class="mesas-field">
+                        <span>Orientación</span>
+                        <select id="insp-rot">
+                            <option value="0">0°</option>
+                            <option value="90">90°</option>
+                            <option value="180">180°</option>
+                            <option value="270">270°</option>
+                        </select>
+                    </label>
+                    <div class="mesas-inspector-actions">
+                        <button type="button" class="pos-table-btn" id="insp-rotate-btn">↻ Rotar 90°</button>
+                        <button type="button" class="pos-table-btn danger" id="insp-remove-btn">Quitar del plano</button>
+                    </div>
+                </div>
+                <hr class="mesas-inspector-divider" />
+                <div class="mesas-inspector-grid">
+                    <label class="mesas-field"><span>Lienzo ancho</span><input type="number" id="canvas-ref-w" min="400" max="4000" step="20" value="1200" /></label>
+                    <label class="mesas-field"><span>Lienzo alto</span><input type="number" id="canvas-ref-h" min="300" max="3000" step="20" value="760" /></label>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <!-- TAB 2: LISTA DE MESAS Y ZONAS -->
+    <section id="tab-catalogo" class="mesas-card" role="tabpanel" hidden>
+        <div class="mesas-toolbar">
+            <div class="mesas-zones-strip" id="zones-strip" aria-label="Zonas configuradas"></div>
+            <div class="mesas-toolbar-group">
+                <button type="button" class="secondary-button" id="btn-new-zone" data-open-new-zone>＋ Nueva zona</button>
+                <button type="button" class="secondary-button" id="btn-batch-tables" data-open-batch>＋ Crear varias</button>
+                <button type="button" class="primary-button" id="btn-new-table" data-open-new-table>＋ Nueva mesa</button>
+            </div>
+        </div>
+
+        <div class="mesas-toolbar">
+            <div class="mesas-toolbar-group">
+                <label class="mesas-field">
+                    <span>Estado</span>
+                    <select id="filter-status">
+                        <option value="activas">Activas</option>
+                        <option value="inactivas">Inactivas</option>
+                        <option value="todas">Todas</option>
+                    </select>
+                </label>
+                <label class="mesas-field">
+                    <span>Buscar</span>
+                    <input type="search" id="filter-search" placeholder="Código o nombre..." />
+                </label>
+            </div>
+            <div class="mesas-toolbar-group" id="bulk-actions-wrap" hidden>
+                <span id="bulk-selected-count" class="mesas-badge draft">0 seleccionadas</span>
+                <button type="button" class="secondary-button" id="btn-bulk-deactivate">Desactivar libres</button>
+                <button type="button" class="secondary-button" id="btn-bulk-reactivate">Reactivar</button>
+            </div>
+        </div>
+
+        <div class="mesas-table-wrap">
+            <table class="mesas-table">
+                <thead>
+                    <tr>
+                        <th style="width:36px;"><input type="checkbox" id="select-all-tables" aria-label="Seleccionar todas" /></th>
+                        <th>Código</th>
+                        <th>Nombre</th>
+                        <th>Zona</th>
+                        <th>Capacidad</th>
+                        <th>Forma</th>
+                        <th>Estado</th>
+                        <th>Cuenta activa</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tables-tbody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- TAB 3: CONFIGURACIÓN E HISTORIAL -->
+    <section id="tab-configuracion" class="mesas-page" role="tabpanel" hidden>
+        <div class="mesas-card">
+            <h2 style="margin:0;font-size:1.1rem;">Configuración de sucursal</h2>
+            <form id="config-form" class="mesas-toolbar" style="align-items:flex-end;">
+                <div class="mesas-toolbar-group" style="align-items:flex-end;">
+                    <label class="mesas-field" style="flex-direction:row;align-items:center;gap:.5rem;padding:.45rem .65rem;border:1px solid #cbd5e1;border-radius:9px;">
+                        <input type="checkbox" id="cfg-habilitado" />
+                        <span>Habilitar módulo de mesas en esta sucursal</span>
+                    </label>
+                    <label class="mesas-field">
+                        <span>Vista inicial en POS</span>
+                        <select id="cfg-vista-default">
+                            <option value="Plano">Plano</option>
+                            <option value="Lista">Lista</option>
+                        </select>
+                    </label>
+                    <label class="mesas-field">
+                        <span>Zona inicial en POS</span>
+                        <select id="cfg-zona-inicial">
+                            <option value="">Primera zona activa</option>
+                        </select>
+                    </label>
+                </div>
+                <button type="submit" class="primary-button">Guardar configuración</button>
+            </form>
+
+            <div>
+                <h3 style="margin:.35rem 0 .5rem;font-size:.92rem;color:#334155;">Políticas operativas aprobadas</h3>
+                <div class="mesas-policies-grid">
+                    <div class="mesas-policy-box">
+                        <strong>1. Preparación antes del pago</strong>
+                        <p>Cuenta persistente con múltiples envíos a cocina antes de cobrar; venta directa sin mesa intacta.</p>
+                    </div>
+                    <div class="mesas-policy-box">
+                        <strong>2. Consumo al enviar</strong>
+                        <p>Inventario se descuenta al enviar a cocina/confirmar directos; cobrar no vuelve a descontar. Cancelar ya preparado registra merma sin devolución automática.</p>
+                    </div>
+                    <div class="mesas-policy-box">
+                        <strong>3. Liberación segura</strong>
+                        <p>Libera automáticamente al pagar solo si todo fue entregado o cancelado; si falta entrega, permanece ocupada en estado Pagada hasta Finalizar atención.</p>
+                    </div>
+                    <div class="mesas-policy-box">
+                        <strong>4. Turno y responsabilidad</strong>
+                        <p>Un responsable por cuenta; transferencia con autorización admin; cierre de turno bloqueado mientras existan cuentas activas.</p>
+                    </div>
+                    <div class="mesas-policy-box">
+                        <strong>5. Precio protegido al enviar</strong>
+                        <p>Los artículos enviados conservan el precio aceptado; editarlo requiere autorización administrativa y motivo auditado.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mesas-card">
+            <div class="mesas-toolbar">
+                <h2 style="margin:0;font-size:1.1rem;">Historial de cuentas de mesa</h2>
+                <div class="mesas-toolbar-group" style="align-items:flex-end;">
+                    <label class="mesas-field"><span>Desde</span><input type="date" id="hist-desde" /></label>
+                    <label class="mesas-field"><span>Hasta</span><input type="date" id="hist-hasta" /></label>
+                    <label class="mesas-field">
+                        <span>Estado</span>
+                        <select id="hist-estado">
+                            <option value="">Todos</option>
+                            <option value="Abierta">Abierta</option>
+                            <option value="Pagada">Pagada</option>
+                            <option value="Cancelada">Cancelada</option>
+                        </select>
+                    </label>
+                    <label class="mesas-field"><span>Buscar</span><input type="search" id="hist-buscar" placeholder="Mesa, cliente o #..." /></label>
+                    <button type="button" class="primary-button" id="hist-filter-btn">Filtrar</button>
+                </div>
+            </div>
+            <div class="mesas-table-wrap">
+                <table class="mesas-table">
+                    <thead>
+                        <tr>
+                            <th>Cuenta</th>
+                            <th>Mesa</th>
+                            <th>Estado</th>
+                            <th>Responsable / Cobró</th>
+                            <th>Venta</th>
+                            <th>Envíos</th>
+                            <th>Total</th>
+                            <th>Apertura</th>
+                            <th>Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody id="hist-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</section>
+
+<!-- MODAL: ZONA -->
+<div class="mesas-modal-backdrop" id="modal-zone" hidden>
+    <section class="mesas-modal" role="dialog" aria-modal="true" aria-labelledby="modal-zone-title">
+        <div class="mesas-modal-head">
+            <h2 id="modal-zone-title">Nueva zona</h2>
+            <button type="button" class="secondary-button" data-close-modal="modal-zone">Cerrar</button>
+        </div>
+        <div id="modal-zone-error" class="mesas-alert error" hidden role="alert"></div>
+        <form id="form-zone" style="display:flex;flex-direction:column;gap:.75rem;">
+            <input type="hidden" id="zone-id" />
+            <label class="mesas-field"><span>Nombre de la zona</span><input id="zone-nombre" maxlength="50" required placeholder="Ej. Salón, Terraza, Barra..." /></label>
+            <label class="mesas-field"><span>Orden de visualización</span><input type="number" id="zone-orden" value="0" /></label>
+            <label class="mesas-field" id="zone-activa-wrap" style="flex-direction:row;align-items:center;gap:.45rem;">
+                <input type="checkbox" id="zone-activa" checked /><span>Zona activa</span>
+            </label>
+            <div class="mesas-modal-actions">
+                <button type="button" class="secondary-button" data-close-modal="modal-zone">Cancelar</button>
+                <button type="submit" class="primary-button" id="zone-submit-btn">Guardar zona</button>
+            </div>
+        </form>
+    </section>
+</div>
+
+<!-- MODAL: MESA INDIVIDUAL (CON VISTA PREVIA GRÁFICA Y CREACIÓN DE ZONA INLINE) -->
+<div class="mesas-modal-backdrop" id="modal-table" hidden>
+    <section class="mesas-modal" role="dialog" aria-modal="true" aria-labelledby="modal-table-title">
+        <div class="mesas-modal-head">
+            <h2 id="modal-table-title">Nueva mesa</h2>
+            <button type="button" class="secondary-button" data-close-modal="modal-table">Cerrar</button>
+        </div>
+        <div id="modal-table-error" class="mesas-alert error" hidden role="alert"></div>
+        <form id="form-table" style="display:flex;flex-direction:column;gap:.8rem;">
+            <input type="hidden" id="table-id" />
+            <div class="mesas-live-preview" id="table-live-preview" aria-label="Vista previa gráfica de la mesa"></div>
+            <div class="mesas-inspector-grid">
+                <label class="mesas-field"><span>Código único</span><input id="table-codigo" maxlength="20" required placeholder="Ej. M01, T01" /></label>
+                <label class="mesas-field"><span>Nombre visible</span><input id="table-nombre" maxlength="60" required placeholder="Ej. Mesa 1" /></label>
+            </div>
+            <div class="mesas-inspector-grid">
+                <label class="mesas-field"><span>Zona</span><select id="table-zona"></select></label>
+                <label class="mesas-field"><span>Capacidad (personas)</span><input type="number" id="table-capacidad" min="1" max="99" placeholder="Ej. 4" /></label>
+            </div>
+            <label class="mesas-field" id="table-new-zone-wrap" hidden>
+                <span>Nombre de la nueva zona</span>
+                <input id="table-new-zone-name" maxlength="50" placeholder="Ej. Salón, Terraza, Barra..." />
+            </label>
+            <div>
+                <span style="display:block;font-size:.82rem;font-weight:500;color:#334155;margin-bottom:.3rem;">Forma visual</span>
+                <div class="mesas-shape-picker" id="table-shape-picker" role="group" aria-label="Forma de la mesa">
+                    <button type="button" class="mesas-shape-card is-selected" data-pick-forma="Cuadrada">
+                        <span class="mesas-shape-thumb is-cuadrada" aria-hidden="true"></span>
+                        <strong>Cuadrada</strong>
+                    </button>
+                    <button type="button" class="mesas-shape-card" data-pick-forma="Redonda">
+                        <span class="mesas-shape-thumb is-redonda" aria-hidden="true"></span>
+                        <strong>Redonda</strong>
+                    </button>
+                    <button type="button" class="mesas-shape-card" data-pick-forma="Rectangular">
+                        <span class="mesas-shape-thumb is-rectangular" aria-hidden="true"></span>
+                        <strong>Rectangular</strong>
+                    </button>
+                </div>
+                <select id="table-forma" hidden>
+                    <option value="Cuadrada">Cuadrada</option>
+                    <option value="Redonda">Redonda</option>
+                    <option value="Rectangular">Rectangular</option>
+                </select>
+            </div>
+            <div class="mesas-inspector-grid" style="align-items:center;">
+                <label class="mesas-field"><span>Orden</span><input type="number" id="table-orden" value="0" /></label>
+                <label class="mesas-snap-toggle" id="table-auto-place-wrap" style="margin-top:1rem;">
+                    <input type="checkbox" id="table-auto-place" checked />
+                    <span>Ubicar automáticamente en el plano</span>
+                </label>
+            </div>
+            <div class="mesas-modal-actions">
+                <button type="button" class="secondary-button" data-close-modal="modal-table">Cancelar</button>
+                <button type="submit" class="primary-button" id="table-submit-btn">Guardar mesa</button>
+            </div>
+        </form>
+    </section>
+</div>
+
+<!-- MODAL: CREACIÓN EN LOTE -->
+<div class="mesas-modal-backdrop" id="modal-batch" hidden>
+    <section class="mesas-modal" role="dialog" aria-modal="true" aria-labelledby="modal-batch-title">
+        <div class="mesas-modal-head">
+            <h2 id="modal-batch-title">Crear varias mesas</h2>
+            <button type="button" class="secondary-button" data-close-modal="modal-batch">Cerrar</button>
+        </div>
+        <div id="modal-batch-error" class="mesas-alert error" hidden role="alert"></div>
+        <form id="form-batch" style="display:flex;flex-direction:column;gap:.75rem;">
+            <label class="mesas-field"><span>Zona destino</span><select id="batch-zona"></select></label>
+            <label class="mesas-field" id="batch-new-zone-wrap" hidden>
+                <span>Nombre de la nueva zona</span>
+                <input id="batch-new-zone-name" maxlength="50" placeholder="Ej. Salón, Terraza, Barra..." />
+            </label>
+            <div class="mesas-inspector-grid">
+                <label class="mesas-field"><span>Cantidad de mesas</span><input type="number" id="batch-cantidad" min="1" max="200" value="6" required /></label>
+                <label class="mesas-field"><span>Número inicial</span><input type="number" id="batch-inicio" min="1" max="99999" value="1" required /></label>
+            </div>
+            <div class="mesas-inspector-grid">
+                <label class="mesas-field"><span>Prefijo de código</span><input id="batch-prefijo" maxlength="10" value="M" placeholder="Ej. M, T, B" /></label>
+                <label class="mesas-field"><span>Ceros a la izquierda (dígitos)</span><input type="number" id="batch-ceros" min="0" max="6" value="2" /></label>
+            </div>
+            <div class="mesas-inspector-grid">
+                <label class="mesas-field"><span>Nombre base</span><input id="batch-nombre-base" maxlength="40" value="Mesa" /></label>
+                <label class="mesas-field"><span>Capacidad (personas)</span><input type="number" id="batch-capacidad" min="1" max="99" value="4" placeholder="Ej. 4" /></label>
+            </div>
+            <div>
+                <span style="display:block;font-size:.82rem;font-weight:500;color:#334155;margin-bottom:.3rem;">Forma inicial</span>
+                <div class="mesas-shape-picker" id="batch-shape-picker" role="group" aria-label="Forma inicial del lote">
+                    <button type="button" class="mesas-shape-card is-selected" data-batch-forma="Cuadrada">
+                        <span class="mesas-shape-thumb is-cuadrada" aria-hidden="true"></span>
+                        <strong>Cuadrada</strong>
+                    </button>
+                    <button type="button" class="mesas-shape-card" data-batch-forma="Redonda">
+                        <span class="mesas-shape-thumb is-redonda" aria-hidden="true"></span>
+                        <strong>Redonda</strong>
+                    </button>
+                    <button type="button" class="mesas-shape-card" data-batch-forma="Rectangular">
+                        <span class="mesas-shape-thumb is-rectangular" aria-hidden="true"></span>
+                        <strong>Rectangular</strong>
+                    </button>
+                </div>
+                <select id="batch-forma" hidden>
+                    <option value="Cuadrada">Cuadrada</option>
+                    <option value="Redonda">Redonda</option>
+                    <option value="Rectangular">Rectangular</option>
+                </select>
+            </div>
+            <label class="mesas-snap-toggle">
+                <input type="checkbox" id="batch-auto-place" checked />
+                <span>Ubicar automáticamente en cuadrícula sobre el plano</span>
+            </label>
+            <div class="mesas-batch-preview">
+                <strong id="batch-preview-summary">Vista previa de códigos:</strong>
+                <div class="mesas-batch-chips" id="batch-preview-chips"></div>
+            </div>
+            <div class="mesas-modal-actions">
+                <button type="button" class="secondary-button" data-close-modal="modal-batch">Cancelar</button>
+                <button type="submit" class="primary-button" id="batch-submit-btn">Crear lote de mesas</button>
+            </div>
+        </form>
+    </section>
+</div>
+
+<!-- MODAL: DISTRIBUCIÓN EN CUADRÍCULA -->
+<div class="mesas-modal-backdrop" id="modal-grid" hidden>
+    <section class="mesas-modal" role="dialog" aria-modal="true" aria-labelledby="modal-grid-title">
+        <div class="mesas-modal-head">
+            <h2 id="modal-grid-title">Distribuir mesas en cuadrícula</h2>
+            <button type="button" class="secondary-button" data-close-modal="modal-grid">Cerrar</button>
+        </div>
+        <form id="form-grid" style="display:flex;flex-direction:column;gap:.75rem;">
+            <p id="grid-target-info" style="margin:0;font-size:.84rem;color:#475569;"></p>
+            <div class="mesas-inspector-grid">
+                <label class="mesas-field"><span>Columnas</span><input type="number" id="grid-cols" min="1" max="20" value="4" required /></label>
+                <label class="mesas-field"><span>Separación (px)</span><input type="number" id="grid-gap" min="8" max="200" value="36" required /></label>
+                <label class="mesas-field"><span>Ancho mesa</span><input type="number" id="grid-w" min="40" max="600" value="124" required /></label>
+                <label class="mesas-field"><span>Alto mesa</span><input type="number" id="grid-h" min="40" max="600" value="104" required /></label>
+            </div>
+            <div class="mesas-modal-actions">
+                <button type="button" class="secondary-button" data-close-modal="modal-grid">Cancelar</button>
+                <button type="submit" class="primary-button">Aplicar al borrador</button>
+            </div>
+        </form>
+    </section>
+</div>
+
+<!-- MODAL: DETALLE DE CUENTA (ADMIN) -->
+<div class="mesas-modal-backdrop" id="modal-account-detail" hidden>
+    <section class="mesas-modal wide" role="dialog" aria-modal="true" aria-labelledby="modal-account-title">
+        <div class="mesas-modal-head">
+            <h2 id="modal-account-title">Detalle de cuenta</h2>
+            <button type="button" class="secondary-button" data-close-modal="modal-account-detail">Cerrar</button>
+        </div>
+        <div id="account-detail-body" style="display:flex;flex-direction:column;gap:.85rem;"></div>
+    </section>
+</div>
+
+<div class="mesas-toast" id="mesas-toast" role="status" aria-live="polite" hidden></div>
+<form id="mesas-antiforgery" hidden>@Html.AntiForgeryToken()</form>
+<script id="mesas-initial-data" type="application/json">@Html.Raw(initialJson)</script>
+@section Scripts { <script src="~/mesas-admin.js" asp-append-version="true"></script> }

@@ -1,0 +1,11 @@
+.env
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules/
+**/build/
+**/bin/
+**/obj/
+.vs/
+output/
+backend-dotnet/Dockerfile.dev

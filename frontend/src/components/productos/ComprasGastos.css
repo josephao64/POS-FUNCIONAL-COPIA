@@ -1,0 +1,315 @@
+/* Estilos de Compras y Gastos - SISTEMI Control Operativo */
+.cg-page {
+  padding: clamp(16px, 2.5vw, 30px);
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.cg-kicker {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cg-change-branch-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--brand, #16794c);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: normal;
+  text-decoration: underline;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.cg-change-branch-link:hover {
+  opacity: 1;
+  color: var(--brand-hover, #125e3b);
+}
+
+/* Acciones en la cabecera */
+.cg-top-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cg-btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  transition: all 0.16s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cg-btn-primary {
+  background: var(--brand, #16794c);
+  color: #ffffff !important;
+  border: 1px solid var(--brand, #16794c);
+  box-shadow: 0 2px 8px rgba(22, 121, 76, 0.2);
+}
+
+.cg-btn-primary:hover {
+  background: var(--brand-hover, #125e3b);
+  border-color: var(--brand-hover, #125e3b);
+  transform: translateY(-1px);
+}
+
+.cg-btn-secondary {
+  background: #ffffff;
+  color: #314155 !important;
+  border: 1px solid #dce3eb;
+}
+
+.cg-btn-secondary:hover {
+  background: #f7faf9;
+  border-color: #cbd5e1;
+  color: #172536 !important;
+}
+
+/* Grilla de métricas KPI */
+.cg-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.cg-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 22px;
+  background: #ffffff;
+  border: 1px solid #e5eaf0;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(35, 56, 76, 0.04);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cg-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 22px rgba(35, 56, 76, 0.08);
+}
+
+.cg-stat-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  flex-shrink: 0;
+}
+
+.cg-stat-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.cg-stat-icon--compras {
+  background: #eaf5ef;
+  color: #16794c;
+}
+
+.cg-stat-icon--gastos {
+  background: #fbf3e1;
+  color: #9c6e18;
+}
+
+.cg-stat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cg-stat-body small {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.cg-stat-body strong {
+  font-size: 26px;
+  font-weight: 750;
+  color: #172536;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.cg-stat-body span {
+  font-size: 12px;
+  color: #718096;
+}
+
+/* Secciones y tablas */
+.cg-section-card {
+  margin-bottom: 24px;
+}
+
+.cg-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #edf1f5;
+  margin-bottom: 14px;
+}
+
+.cg-table-head h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #172536;
+  margin: 0 0 3px;
+}
+
+.cg-table-head p {
+  color: #718096;
+  font-size: 12px;
+  margin: 0;
+}
+
+.cg-table-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cg-search-input {
+  height: 38px;
+  width: min(290px, 100%);
+  padding: 0 12px;
+  border: 1px solid #dce3eb;
+  border-radius: 9px;
+  background: #ffffff;
+  font: inherit;
+  font-size: 12.5px;
+  color: #172536;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.cg-search-input:focus {
+  border-color: #16794c;
+  box-shadow: 0 0 0 2px rgba(22, 121, 76, 0.14);
+}
+
+.cg-counter {
+  font-size: 11px;
+  font-weight: 650;
+  color: #718096;
+  background: #f1f5f9;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+/* Badges y montos */
+.cg-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.cg-badge--compra {
+  background: #eef6f2;
+  color: #1b6343;
+}
+
+.cg-badge--gasto {
+  background: #fcf4e8;
+  color: #8c6017;
+}
+
+.cg-desc {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  color: #4b5563;
+}
+
+.cg-amount {
+  font-size: 13.5px;
+  font-weight: 750;
+}
+
+.cg-amount--compra {
+  color: #16794c;
+}
+
+.cg-amount--gasto {
+  color: #963b36;
+}
+
+.cg-origen-tag {
+  font-size: 11px;
+  font-weight: 650;
+  color: #475569;
+  background: #f1f5f9;
+  padding: 3px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.cg-card-footer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #edf1f5;
+  text-align: right;
+}
+
+.cg-report-link {
+  font-size: 12px;
+  font-weight: 700;
+  color: #16794c;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.cg-report-link:hover {
+  color: #0e5032;
+  text-decoration: underline;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .cg-top-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .cg-table-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cg-table-tools {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .cg-search-input {
+    width: 100%;
+  }
+}

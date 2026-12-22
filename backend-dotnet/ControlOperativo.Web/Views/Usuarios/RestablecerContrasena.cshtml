@@ -1,0 +1,25 @@
+@model ControlOperativo.Web.Models.RestablecerContrasenaViewModel
+@{
+    ViewData["Title"] = "Restablecer contraseña";
+}
+<section class="login-card user-form-card admin-module admin-module-form">
+    <a class="back-link" asp-action="Detalle" asp-route-uid="@Model.Uid">← Volver al usuario</a>
+    <header class="admin-module-heading">
+        <div>
+            <span class="eyebrow">SEGURIDAD · RESTABLECIMIENTO</span>
+            <h1>Nueva contraseña</h1>
+            <p>Restablece el acceso de <strong>@Model.Usuario</strong>.</p>
+        </div>
+    </header>
+    <form asp-action="RestablecerContrasena" asp-route-uid="@Model.Uid" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="login-error"></div>
+        <label asp-for="Password">Contraseña nueva</label><input asp-for="Password" autocomplete="new-password" required placeholder="Mínimo 10 caracteres" />
+        <span asp-validation-for="Password" class="login-error"></span>
+        <label asp-for="Confirmacion">Confirmar contraseña</label><input asp-for="Confirmacion" autocomplete="new-password" required />
+        <span asp-validation-for="Confirmacion" class="login-error"></span>
+        <label class="check-row"><input asp-for="DebeCambiarContrasena" /> Solicitar cambio en el siguiente ingreso</label>
+        <button type="submit">Restablecer contraseña</button>
+    </form>
+    <small>La contraseña se almacena como hash bcrypt. El registro quedará en la auditoría de la cuenta.</small>
+</section>

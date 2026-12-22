@@ -1,0 +1,98 @@
+@model ControlOperativo.Web.Models.LoginViewModel
+@inject Microsoft.Extensions.Options.IOptions<ControlOperativo.Web.Services.SsoOptions> Sso
+@{
+    ViewData["Title"] = "Iniciar sesión";
+    Layout = "_Layout";
+}
+@section Head {
+    <link rel="preload" as="image" href="~/img/login-restaurante-optimized.jpg" fetchpriority="high" />
+}
+<main class="login-screen">
+    <section class="login-shell" aria-labelledby="login-title">
+        <aside class="login-brand-panel" aria-label="SISTEMI Restaurante, Control Operativo">
+            <div class="login-brand-logo">
+                <span class="login-brand-mark"><img src="~/img/login-icon.png" asp-append-version="true" alt="" decoding="async" /></span>
+                <span class="login-brand-lockup"><strong>SISTEMI</strong><small>Restaurante</small></span>
+            </div>
+            <div class="login-brand-copy">
+                <p class="login-brand-name">CONTROL DE RESTAURANTES</p>
+                <h2>Control Operativo</h2>
+                <p>Todo tu negocio, en un solo lugar.</p>
+            </div>
+            <svg class="login-circuit-art" viewBox="0 0 520 390" fill="none" aria-hidden="true">
+                <path d="M520 54H404a36 36 0 0 0-36 36v18a26 26 0 0 1-26 26H244a30 30 0 0 0-30 30v33a25 25 0 0 1-25 25H93a34 34 0 0 0-34 34v34" />
+                <path d="M520 144h-69a31 31 0 0 0-31 31v11a26 26 0 0 1-26 26h-79a32 32 0 0 0-32 32v42a24 24 0 0 1-24 24h-92" />
+                <path d="M414 0v40a30 30 0 0 1-30 30h-30a28 28 0 0 0-28 28v16" />
+                <circle cx="59" cy="290" r="5" /><circle cx="167" cy="320" r="5" /><circle cx="368" cy="108" r="5" />
+                <circle cx="420" cy="206" r="5" /><circle cx="354" cy="114" r="3" />
+            </svg>
+            <div class="login-brand-rule"><span></span><span></span><span></span></div>
+        </aside>
+
+        <div class="login-form-panel">
+            <div class="login-form-content">
+                <div class="login-form-heading">
+                    <span class="login-symbol" aria-hidden="true">
+                        <img src="~/img/login-icon.png" asp-append-version="true" alt="" decoding="async" />
+                    </span>
+                    <h1 id="login-title">Iniciar sesión</h1>
+                    <p>Ingresa tus credenciales para continuar.</p>
+                </div>
+
+                @if (ViewBag.BootstrapSuccess is string bootstrapSuccess)
+                {
+                    <p class="login-bootstrap-success" role="status">@bootstrapSuccess</p>
+                }
+
+                <form asp-action="Ingresar" method="post" class="login-form">
+                    @Html.AntiForgeryToken()
+                    <input asp-for="ReturnUrl" type="hidden" />
+                    <div asp-validation-summary="ModelOnly" class="login-error" role="alert"></div>
+
+                    <div class="login-field">
+                        <label asp-for="Usuario">Usuario</label>
+                        <div class="login-input-wrap">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+                            <input asp-for="Usuario" autocomplete="username" placeholder="Tu usuario" required />
+                        </div>
+                        <span asp-validation-for="Usuario" class="login-error"></span>
+                    </div>
+
+                    <div class="login-field">
+                        <label asp-for="Contrasena">Contraseña</label>
+                        <div class="login-input-wrap">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></svg>
+                            <input asp-for="Contrasena" autocomplete="current-password" placeholder="Tu contraseña" required />
+                        </div>
+                        <span asp-validation-for="Contrasena" class="login-error"></span>
+                    </div>
+
+                    <button type="submit" class="login-submit">
+                        <span>Ingresar al sistema</span>
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M10 5l5 5-5 5"/></svg>
+                    </button>
+                </form>
+
+                @if (Sso.Value.IsConfigured)
+                {
+                    @* Solo para administradores: el usuario local administrador debe tener el mismo nombre de usuario que su cuenta del SSO. *@
+                    <form asp-action="SsoLogin" method="post" class="login-sso">
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <button type="submit" class="login-sso-submit" data-sso-login>Entrar como administrador (SSO)</button>
+                    </form>
+                }
+
+                <div class="login-form-footer">
+                    @if (Model.SuperadminBootstrapDisponible)
+                    {
+                        <a class="login-bootstrap-link" asp-action="CrearSuperadmin">Crear superadmin inicial</a>
+                    }
+                </div>
+            </div>
+            <footer class="login-footer" aria-label="Información del sistema">
+                <p class="login-attribution"><span>Desarrollado por</span><img src="~/img/login-icon.png" asp-append-version="true" alt="" decoding="async" /><strong>SISTEMI · sistemi.com.gt</strong></p>
+                <small class="login-version" aria-label="Versión del sistema">Versión 1.1.0 · @(ViewBag.AppVersion)</small>
+            </footer>
+        </div>
+    </section>
+</main>

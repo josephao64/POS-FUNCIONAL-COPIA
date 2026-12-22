@@ -1,0 +1,24 @@
+@model ControlOperativo.Web.Models.PinAdministradorViewModel
+@{
+    ViewData["Title"] = "PIN único de usuario";
+}
+<section class="login-card">
+    <span class="eyebrow">SEGURIDAD DE LA CUENTA</span>
+    <h1>PIN único de usuario</h1>
+    <p>Es tu número personal y único de 4 a 6 dígitos para autorizaciones rápidas en el POS sin escribir usuario ni contraseña (cancelar cuentas/artículos, editar precios o transferir cuentas). @(Model.TienePin ? "Ya tienes un PIN configurado: al guardar uno nuevo, el anterior deja de servir." : "Todavía no tienes un PIN configurado.")</p>
+    @if (TempData["PinGuardado"] is string saved) { <div class="success-banner" role="status">@saved</div> }
+    <form asp-action="Pin" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="login-error"></div>
+        <label asp-for="Actual">Contraseña actual</label>
+        <input asp-for="Actual" type="password" autocomplete="current-password" required />
+        <span asp-validation-for="Actual" class="login-error"></span>
+        <label asp-for="Nuevo">PIN nuevo (4 a 6 dígitos)</label>
+        <input asp-for="Nuevo" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="off" required />
+        <span asp-validation-for="Nuevo" class="login-error"></span>
+        <label asp-for="Confirmar">Confirma el PIN</label>
+        <input asp-for="Confirmar" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="off" required />
+        <span asp-validation-for="Confirmar" class="login-error"></span>
+        <button type="submit">Guardar PIN</button>
+    </form>
+</section>

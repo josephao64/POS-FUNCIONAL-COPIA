@@ -1,0 +1,30 @@
+{
+  "name": "control-operativo-backend",
+  "version": "1.0.0",
+  "description": "Sistema de Control Operativo - Backend",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "db:test": "node scripts/test-db.js",
+    "test:recetas": "node scripts/test-recetas-rutas.js",
+    "db:upgrade": "node scripts/migrate.js",
+    "db:migrate": "node scripts/migrate-firestore.js",
+    "db:migrate:dry": "node scripts/migrate-firestore.js --dry-run"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}

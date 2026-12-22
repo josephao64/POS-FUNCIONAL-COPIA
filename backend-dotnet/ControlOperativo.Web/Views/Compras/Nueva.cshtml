@@ -1,0 +1,141 @@
+@model ControlOperativo.Web.Models.NuevaCompraViewModel
+@using ControlOperativo.Application.Abstractions
+@{
+    var isModal = ViewData["PurchaseModal"] is true;
+    ViewData["Title"] = Model.EsBodega ? "Ingresar factura o recibo de compra" : "Registrar compra";
+    var quickVendorModel = new ControlOperativo.Web.Models.ProveedorRapidoViewModel { SucursalId = Model.SucursalId };
+    string ProductoEtiqueta(ProductoCompraOpcion p) => string.Join(" · ", new[] { p.Nombre, p.PresentacionNombre, p.Unidad }.Where(x => !string.IsNullOrWhiteSpace(x)));
+}
+<section class="purchase-form-page admin-module admin-module-form @(Model.EsBodega ? "purchase-bodega-mode" : "") @(isModal ? "purchase-modal-mode" : "")">
+    @if (!isModal)
+    {
+        <a class="back-link" href="@(Model.EsBodega ? "/inventario/traslados?tab=cuentas-pagar&subtab=compras" : "/compras")">@(Model.EsBodega ? "← Volver a cuentas por pagar" : "← Volver a compras")</a><header class="purchase-heading admin-module-heading"><div><span class="eyebrow">@(Model.EsBodega ? "BODEGA CENTRAL · FACTURAS Y RECIBOS" : "RECEPCIÓN DE MERCADERÍA")</span><h1>@(Model.EsBodega ? "Ingresar factura o recibo de compra" : "Registrar compra")</h1><p>@(Model.EsBodega ? "La factura o recibo queda asociado al proveedor; el inventario recibido aumenta la existencia de Bodega Central." : "Al guardar se actualiza el inventario y se genera un movimiento de kardex por producto.")</p></div></header>
+    }
+    <form action="@(Model.EsBodega ? "/inventario/bodega/compras/nueva" : "/compras/nueva")" method="post" enctype="multipart/form-data" id="purchase-form" class="purchase-form" data-bodega-purchase-form="@(isModal ? "true" : null)" data-dup-check-url="@(Model.EsBodega ? "/inventario/bodega/compras/verificar-duplicado" : "/compras/verificar-duplicado")">@Html.AntiForgeryToken()<input asp-for="OperacionId" type="hidden" /><input type="hidden" name="ConfirmarDuplicado" value="@(Model.ConfirmarDuplicado ? "true" : "false")" /><div asp-validation-summary="ModelOnly" class="login-error"></div>
+        @if (Model.PosiblesDuplicados.Count > 0)
+        {
+            <div class="dup-inline-warning" role="alert">
+                <strong>Posible compra duplicada detectada</strong>
+                <p>Ya existe @(Model.PosiblesDuplicados.Count == 1 ? "una compra activa" : $"{Model.PosiblesDuplicados.Count} compras activas") con el mismo proveedor, sucursal, fecha e importe. Revisa antes de registrar de nuevo:</p>
+                <div class="dup-purchase-list">
+                    @foreach (var dup in Model.PosiblesDuplicados)
+                    {
+                        <div class="dup-purchase-item">
+                            <div>
+                                <strong>@dup.Proveedor · Q @dup.Total.ToString("N2")</strong>
+                                <small>@dup.Fecha.ToString("dd/MM/yyyy") · @(string.IsNullOrWhiteSpace(dup.Documento) ? "Sin referencia" : dup.Documento) · @dup.Tipo @dup.FormaPago · @dup.Lineas prod. · Registrada @dup.CreatedAt.HoraGuatemala().ToString("dd/MM/yyyy HH:mm")</small>
+                            </div>
+                            <a class="secondary-link" asp-controller="Compras" asp-action="Ver" asp-route-id="@dup.Id" target="_blank" rel="noopener">Ver compra existente ↗</a>
+                        </div>
+                    }
+                </div>
+                <div class="dup-inline-actions">
+                    <button type="button" class="primary-button" data-confirm-dup-submit>Sí, confirmar y guardar de todas formas</button>
+                </div>
+            </div>
+        }
+        <section class="purchase-details"><div class="purchase-grid">
+            <div class="purchase-identity wide-field @(Model.EsSuperadmin ? "has-branch" : "")">
+            @if(Model.EsSuperadmin){<div><label asp-for="SucursalId">Sucursal</label><select asp-for="SucursalId" required><option value="">Selecciona</option>@foreach(var s in Model.Sucursales){<option value="@s.Id">@s.Nombre</option>}</select></div>}else{<input asp-for="SucursalId" type="hidden"/>}
+            <div class="cg-provider-pick"><label asp-for="ProveedorId">Proveedor</label><select asp-for="ProveedorId" required><option value="">Selecciona proveedor</option>@foreach(var p in Model.Proveedores){<option value="@p.Id">@p.Nombre · @p.DiasCredito días crédito</option>}</select>@if(!Model.EsBodega){<a asp-controller="Proveedores" asp-action="Rapido" asp-route-sucursalId="@Model.SucursalId" data-quick-vendor-open data-modal-url="@Url.Action("RapidoModal", "Proveedores", new { sucursalId = Model.SucursalId })">＋ Crear proveedor rápido</a>}else{<small>Los proveedores se administran desde Administración.</small>}</div>
+            <div class="purchase-date"><label asp-for="Fecha">Fecha</label><input asp-for="Fecha" type="date" max="@ControlOperativo.Domain.Entities.FechaOperativa.Hoy.ToString("yyyy-MM-dd")" required /><span asp-validation-for="Fecha"></span></div>
+            </div>
+            <div><label asp-for="Documento">Factura / recibo</label><input asp-for="Documento" placeholder="No. de factura o recibo" /></div>
+            @if(Model.EsBodega){<div><label asp-for="EmpresaCompradora">Empresa compradora (opcional)</label><input asp-for="EmpresaCompradora" maxlength="120" placeholder="Ej. SISTEMI / Razón social" /></div>}
+            <div><label asp-for="Tipo">Tipo de compra</label><select asp-for="Tipo" id="purchase-type"><option>Crédito</option><option>Contado</option></select></div>
+            @if(Model.EsBodega){<div id="credit-due-wrap"><label asp-for="VencimientoCreditoManual">Vencimiento crédito (opcional)</label><input asp-for="VencimientoCreditoManual" type="date" /><small>Moneda: Quetzales (GTQ). Si se omite, se calculan los días del proveedor.</small><span asp-validation-for="VencimientoCreditoManual"></span></div>}
+            <div id="payment-method-wrap"><label asp-for="FormaPago">Forma de pago</label><select asp-for="FormaPago" id="payment-method"><option value="">Selecciona</option><option>Efectivo</option><option>Depósito</option><option>Tarjeta</option><option>Transferencia</option><option>Cheque</option></select><span asp-validation-for="FormaPago"></span></div>
+            @if(Model.EsBodega){<div class="wide-field"><label><input asp-for="RecepcionPendiente" type="checkbox" style="width:auto;min-height:auto;margin-right:8px;" />Guardar como pendiente de recepción física (permite recibir total o parcialmente después)</label></div>}
+            <div class="wide-field"><label asp-for="Observaciones">Observaciones</label><textarea asp-for="Observaciones" rows="2"></textarea></div>
+            <div class="wide-field"><label asp-for="Comprobante">Comprobante de factura o recibo (opcional)</label><input asp-for="Comprobante" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" /><small>PDF o imagen · máximo 10 MB</small><span asp-validation-for="Comprobante"></span></div>
+        </div></section>
+        <section class="purchase-lines"><div class="purchase-lines-heading"><div><h2>Productos @(Model.EsBodega ? "de la factura o recibo" : "recibidos")</h2><p>@(Model.EsBodega ? "Puedes comprar en unidad base o en empaques configurados (cajas, fardos, paquetes, botes...) con conversión automática a inventario de Bodega Central." : "El costo ingresado actualizará el costo unitario del producto.")</p></div><button type="button" id="add-line" class="secondary-button">+ Agregar producto</button></div>
+            @if (Model.EsBodega)
+            {
+                <script type="application/json" id="bodega-presentations-data">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PresentacionesCompra))</script>
+            }
+            <div class="purchase-lines-table purchase-lot-lines @(Model.EsBodega ? "purchase-bodega-pack-lines" : "")"><div class="purchase-line header-row"><span>Producto</span>@if (Model.EsBodega){<span>Empaque / presentación</span>}<span>Cantidad</span><span>@(Model.EsBodega ? "Costo por empaque / ud." : "Costo unitario")</span><span>Lote (opc.)</span><span>Vencimiento (opc.)</span><span>Subtotal</span><span></span></div><div id="purchase-lines">
+                @for(var i=0;i<Model.Items.Count;i++){<div class="purchase-line"><select name="Items[@i].ProductoId" class="product-choice" required><option value="">Selecciona producto</option>@foreach(var p in Model.Productos){<option value="@p.Id" data-cost="@p.CostoUnitario.ToString("0.0000",System.Globalization.CultureInfo.InvariantCulture)" data-unit="@p.Unidad" selected="@(Model.Items[i].ProductoId==p.Id)">@ProductoEtiqueta(p)</option>}</select>@if(Model.EsBodega){<div class="bc-pack-cell"><select name="Items[@i].PresentacionId" class="line-presentation" data-selected="@Model.Items[i].PresentacionId"><option value="">Unidad base (×1)</option></select><small class="bc-pack-conv" data-line-conv></small><input name="Items[@i].ContenidoReal" class="line-real-content" maxlength="4000" value="@Model.Items[i].ContenidoReal" placeholder="Contenido real: total o por empaque (12.5;13.2)" aria-label="Contenido real total o por empaque" hidden /></div>}<input name="Items[@i].Cantidad" type="number" min="0.001" step="0.001" value="@Model.Items[i].Cantidad.ToString("0.###",System.Globalization.CultureInfo.InvariantCulture)" class="line-quantity" required/><input name="Items[@i].PrecioUnitario" type="number" min="0" step="0.01" value="@Model.Items[i].PrecioUnitario.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)" class="line-price" required/><input name="Items[@i].CodigoLote" maxlength="80" aria-label="Lote del proveedor" value="@Model.Items[i].CodigoLote" placeholder="Lote" /><input name="Items[@i].FechaVencimiento" type="date" aria-label="Vencimiento del lote" value="@Model.Items[i].FechaVencimiento?.ToString("yyyy-MM-dd")" /><strong class="line-subtotal">Q 0.00</strong><button type="button" class="remove-line" aria-label="Quitar producto">×</button></div>}
+            </div></div>
+            <template id="line-template"><div class="purchase-line"><select name="Items[__i__].ProductoId" class="product-choice" required><option value="">Selecciona producto</option>@foreach(var p in Model.Productos){<option value="@p.Id" data-cost="@p.CostoUnitario.ToString("0.0000",System.Globalization.CultureInfo.InvariantCulture)" data-unit="@p.Unidad">@ProductoEtiqueta(p)</option>}</select>@if(Model.EsBodega){<div class="bc-pack-cell"><select name="Items[__i__].PresentacionId" class="line-presentation"><option value="">Unidad base (×1)</option></select><small class="bc-pack-conv" data-line-conv></small><input name="Items[__i__].ContenidoReal" class="line-real-content" maxlength="4000" placeholder="Contenido real: total o por empaque (12.5;13.2)" aria-label="Contenido real total o por empaque" hidden /></div>}<input name="Items[__i__].Cantidad" type="number" min="0.001" step="0.001" value="1" class="line-quantity" required/><input name="Items[__i__].PrecioUnitario" type="number" min="0" step="0.01" value="0.00" class="line-price" required/><input name="Items[__i__].CodigoLote" maxlength="80" aria-label="Lote del proveedor" placeholder="Lote" /><input name="Items[__i__].FechaVencimiento" type="date" aria-label="Vencimiento del lote" /><strong class="line-subtotal">Q 0.00</strong><button type="button" class="remove-line" aria-label="Quitar producto">×</button></div></template>
+        </section>
+        <footer class="purchase-footer"><span>Total compra</span><strong id="purchase-total">Q 0.00</strong><div class="purchase-footer-actions">@if(isModal){<button type="button" class="secondary-link" data-close-bodega-purchase>Cancelar</button>}<button type="submit" class="primary-button">@(Model.EsBodega ? "Registrar compra en bodega" : "Guardar compra")</button></div></footer>
+    </form>
+</section>
+@if(!Model.EsBodega){<partial name="_QuickVendorDialog" model="quickVendorModel" /><div class="success-banner quick-vendor-success" data-quick-vendor-success role="status" hidden></div>}
+@if (!isModal)
+{
+<dialog class="cg-vendor-dialog dup-purchase-dialog" data-dup-purchase-dialog aria-labelledby="dup-purchase-title">
+    <div class="cg-vendor-dialog-panel">
+        <header>
+            <div>
+                <span class="eyebrow dup-eyebrow">PREVENCIÓN DE DUPLICADOS</span>
+                <h2 id="dup-purchase-title">Posible compra duplicada</h2>
+                <p data-dup-purchase-summary>Ya existe una compra registrada con el mismo proveedor, sucursal, fecha e importe.</p>
+            </div>
+            <button type="button" class="cg-vendor-dialog-close" data-dup-purchase-cancel aria-label="Cerrar advertencia">×</button>
+        </header>
+        <div class="dup-purchase-list" data-dup-purchase-list></div>
+        <div class="purchase-footer dup-dialog-actions">
+            <button type="button" class="secondary-button" data-dup-purchase-cancel>Cancelar y revisar</button>
+            <button type="button" class="primary-button" data-dup-purchase-proceed>Sí, registrar de todas formas</button>
+        </div>
+    </div>
+</dialog>
+<script>
+(()=>{const list=document.getElementById('purchase-lines'),template=document.getElementById('line-template'),type=document.getElementById('purchase-type'),method=document.getElementById('payment-method'),wrap=document.getElementById('payment-method-wrap'),creditWrap=document.getElementById('credit-due-wrap');
+const reindex=()=>[...list.children].forEach((row,i)=>row.querySelectorAll('[name]').forEach(input=>input.name=input.name.replace(/Items\[\d+\]/,`Items[${i}]`)));
+const presMap = (() => { try { return JSON.parse(document.getElementById('bodega-presentations-data')?.textContent || '{}'); } catch { return {}; } })();
+// Decisión 03: empaque variable. Cantidad = empaques; el subtotal usa contenido real × costo por unidad de control.
+const isVariable = row => row.querySelector('.line-presentation')?.selectedOptions[0]?.dataset.variable === '1';
+const realTotal = row => { const inp = row.querySelector('.line-real-content'); const parts = (inp?.value || '').split(';').map(x => x.trim()).filter(Boolean); if (!parts.length) return 0; const nums = parts.map(Number); if (nums.some(n => !(n > 0))) return 0; const q = Number(row.querySelector('.line-quantity')?.value) || 0; if (nums.length !== 1 && nums.length !== q) return 0; return Math.round(nums.reduce((a, b) => a + b, 0) * 1000) / 1000; };
+const syncVariable = row => { const inp = row.querySelector('.line-real-content'); const qty = row.querySelector('.line-quantity'); if (!inp) return; const v = isVariable(row); inp.hidden = !v; inp.required = v; if (!v) inp.value = ''; if (qty) qty.step = v ? '1' : '0.001'; };
+const populatePack = (row, autoDefault) => {
+  const prodSel = row.querySelector('.product-choice');
+  const packSel = row.querySelector('.line-presentation');
+  if (!prodSel || !packSel) return;
+  const pid = prodSel.value;
+  const unit = prodSel.selectedOptions[0]?.dataset.unit || 'Unidad';
+  const listP = presMap[pid] || [];
+  const prev = packSel.dataset.selected || packSel.value || '';
+  packSel.replaceChildren();
+  const baseOpt = document.createElement('option');
+  baseOpt.value = ''; baseOpt.textContent = `${unit} (base ×1)`; baseOpt.dataset.factor = '1';
+  packSel.append(baseOpt);
+  let defId = '';
+  for (const pr of listP) {
+    const opt = document.createElement('option');
+    opt.value = String(pr.Id ?? pr.id);
+    const factor = Number(pr.FactorConversion ?? pr.factorConversion ?? 1);
+    const costoRef = pr.CostoReferencia ?? pr.costoReferencia;
+    opt.textContent = `${pr.Nombre ?? pr.nombre} (×${factor} ${unit})`;
+    opt.dataset.factor = String(factor);
+    const variable = !!(pr.ContenidoVariable ?? pr.contenidoVariable);
+    opt.dataset.variable = variable ? '1' : '0';
+    if (variable) opt.textContent = `${pr.Nombre ?? pr.nombre} (contenido variable · nominal ${factor} ${unit})`;
+    if (costoRef !== null && costoRef !== undefined) opt.dataset.costRef = String(costoRef);
+    if (pr.EsPredeterminadaCompra ?? pr.esPredeterminadaCompra) defId = opt.value;
+    packSel.append(opt);
+  }
+  if (prev && [...packSel.options].some(o => o.value === prev)) packSel.value = prev;
+  else if (autoDefault && defId) packSel.value = defId;
+  packSel.dataset.selected = '';
+  syncVariable(row);
+  if (autoDefault && packSel.value) {
+    const ref = packSel.selectedOptions[0]?.dataset.costRef;
+    const baseCost = Number(prodSel.selectedOptions[0]?.dataset.cost || 0);
+    const factor = Number(packSel.selectedOptions[0]?.dataset.factor || 1);
+    const priceInp = row.querySelector('.line-price');
+    if (priceInp) priceInp.value = Number(isVariable(row) ? baseCost : (ref ?? (baseCost * factor))).toFixed(2);
+  }
+};
+const calc=()=>{let total=0;for(const row of list.children){const q=Number(row.querySelector('.line-quantity').value)||0,p=Number(row.querySelector('.line-price').value)||0,variable=isVariable(row),real=variable?realTotal(row):0,s=Math.round((variable?real:q)*p*100)/100;total+=s;row.querySelector('.line-subtotal').textContent=`Q ${s.toFixed(2)}`;const packSel=row.querySelector('.line-presentation'),conv=row.querySelector('[data-line-conv]');if(packSel&&conv){const factor=Number(packSel.selectedOptions[0]?.dataset.factor||1);const unit=row.querySelector('.product-choice')?.selectedOptions[0]?.dataset.unit||'ud';if(variable){const nominal=Math.round(q*factor*1000)/1000;conv.textContent=real>0?`Real ${real} ${unit} (nominal ${nominal}) · ${q>0?Math.round(real/q*1000)/1000:0} ${unit}/empaque · Q ${p.toFixed(2)}/${unit}`:`Indica el contenido real total o uno por empaque (${q}). Costo por ${unit}.`;}else if(packSel.value&&q>0&&factor>0){const baseQty=Math.round(q*factor*1000)/1000;const baseCost=Math.round((p/factor)*100)/100;conv.textContent=`→ ${baseQty} ${unit} · Q ${baseCost.toFixed(2)}/${unit}`;}else{conv.textContent='';}}}document.getElementById('purchase-total').textContent=`Q ${total.toFixed(2)}`;};
+const toggle=()=>{const cash=type.value==='Contado';wrap.hidden=!cash;method.required=cash;method.value=cash?(method.value||'Efectivo'):'';if(creditWrap)creditWrap.hidden=cash;};
+document.getElementById('add-line').addEventListener('click',()=>{list.insertAdjacentHTML('beforeend',template.innerHTML.replaceAll('__i__',list.children.length));window.initializePurchaseProductSearch?.(list.lastElementChild);populatePack(list.lastElementChild,true);calc();});
+list.addEventListener('input',e=>{if(e.target.matches('.line-quantity,.line-price,.line-real-content'))calc();});
+list.addEventListener('change',e=>{const row=e.target.closest('.purchase-line');if(e.target.matches('.product-choice')){const price=e.target.selectedOptions[0]?.dataset.cost;if(price)row.querySelector('.line-price').value=Number(price).toFixed(2);populatePack(row,true);calc();}else if(e.target.matches('.line-presentation')){const opt=e.target.selectedOptions[0];const baseCost=Number(row.querySelector('.product-choice')?.selectedOptions[0]?.dataset.cost||0);const factor=Number(opt?.dataset.factor||1);const ref=opt?.dataset.costRef;syncVariable(row);row.querySelector('.line-price').value=Number(isVariable(row)?baseCost:(ref??(baseCost*factor))).toFixed(2);calc();}});
+[...list.children].forEach(r=>populatePack(r,false));
+list.addEventListener('click',e=>{if(e.target.matches('.remove-line')){if(list.children.length>1){e.target.closest('.purchase-line').remove();reindex();calc();}}});type.addEventListener('change',toggle);toggle();calc();})();
+</script>
+<script src="~/compra-duplicado.js" asp-append-version="true" defer></script>
+}

@@ -1,0 +1,317 @@
+@model ControlOperativo.Web.Models.MenuPosViewModel
+@using System.Globalization
+@{
+    var list = ViewData["MenuMode"] as string == "table";
+    var branchName = Model.Sucursales.FirstOrDefault(x => x.Id == Model.SucursalId)?.Nombre ?? Model.SucursalId;
+    var categories = Model.Categorias.ToDictionary(x => x.Nombre.Trim(), x => x.Nombre, StringComparer.OrdinalIgnoreCase);
+    var hasSellable = Model.Productos.Any(x => x.Tipo != "Insumo");
+    IEnumerable<ControlOperativo.Application.Abstractions.ProductoResumen> items;
+    if (ViewData["MenuMode"] is null)
+    {
+        var baseItems = Model.Productos.Where(p => !hasSellable || p.Tipo != "Insumo");
+        items = (Model.Visibilidad switch
+        {
+            "ocultos" => baseItems.Where(p => !p.VisibleEnSucursal),
+            "todos" => baseItems,
+            _ => baseItems.Where(p => p.VisibleEnSucursal)
+        }).Take(36);
+    }
+    else
+    {
+        items = Model.Productos;
+    }
+}
+@if (!list)
+{
+            foreach (var product in items)
+            {
+                var isInsumo = product.Tipo == "Insumo";
+                var typeLabel = product.Tipo switch { "Transformado" => "Preparado", "NoTransformado" => "Directo", "Insumo" => "Insumo", _ => product.Tipo };
+                var globalPrice = product.PrecioGlobalMenu ?? product.PrecioVenta;
+                var lowStock = product.Tipo != "Transformado" && product.Existencia <= product.StockMinimo && product.StockMinimo > 0;
+                var matchedCat = categories.GetValueOrDefault(product.Categoria.Trim(), product.Categoria.Trim());
+
+                <article class="mp-card @(product.VisibleEnSucursal ? "is-visible" : "is-hidden") @(!product.Activo ? "is-inactive" : "") @(isInsumo ? "is-insumo" : "")"
+                         data-product-item
+                         data-product-id="@product.Id"
+                         data-name="@product.Nombre"
+                         data-code="@product.Codigo @product.CodigoBarras"
+                         data-type="@product.Tipo"
+                         data-category="@matchedCat"
+                         data-vendible="@(product.Vendible ? "true" : "false")"
+                         data-enabled-pos="@(product.VisibleEnSucursal ? "true" : "false")"
+                         data-active="@(product.Activo ? "true" : "false")"
+                         data-branch-price="@(product.PrecioDeSucursal ? "true" : "false")"
+                         data-price="@product.PrecioVenta.ToString("0.00", CultureInfo.InvariantCulture)"
+                         data-global-price="@globalPrice.ToString("0.00", CultureInfo.InvariantCulture)">
+
+                    <div class="mp-card-head">
+                        @if (!isInsumo)
+                        {
+                            <label class="mp-product-select" title="Seleccionar @product.Nombre">
+                                <input type="checkbox" data-select-product value="@product.Id" aria-label="Seleccionar @product.Nombre" />
+                            </label>
+                        }
+                        <div class="mp-card-title-wrap">
+                            <div class="mp-card-badges">
+                                <span class="mp-type-pill is-@product.Tipo.ToLowerInvariant()">@typeLabel</span>
+                                @if (!string.IsNullOrWhiteSpace(product.Codigo))
+                                {
+                                    <span class="mp-code-pill">@product.Codigo</span>
+                                }
+                                @if (product.RequiereCocina)
+                                {
+                                    <span class="mp-kitchen-pill" title="Envía comanda a cocina">
+                                        🍳 @(product.TiempoEstimadoMinutos is int min ? $"{min}m" : "Cocina")
+                                    </span>
+                                }
+                                @if (!product.Activo)
+                                {
+                                    <span class="mp-inactive-pill">Inactivo</span>
+                                }
+                                @if (!isInsumo && product.CategoriaOcultaPos)
+                                {
+                                    <span class="mp-inactive-pill" title="La categoría está oculta para esta sucursal en Productos → Categorías">Categoría oculta en POS</span>
+                                }
+                                @if (!isInsumo && !product.DisponibleMenu)
+                                {
+                                    <span class="mp-inactive-pill">No disponible</span>
+                                }
+                            </div>
+                            <h3 class="mp-card-title">@product.Nombre</h3>
+                        </div>
+
+                        <div class="mp-card-toggle">
+                            @if (!isInsumo)
+                            {
+                                <form action="/productos/menu-pos/@product.Id" method="post" class="hp-product-menu-form js-menu-item-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                                    <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                                    <input type="hidden" name="Categoria" value="@matchedCat" data-sync-cat />
+                                    <input type="hidden" name="Vendible" value="@(product.Vendible ? "false" : "true")" data-sync-next-vendible />
+                                    <button class="mp-switch-pill @(product.Vendible ? "is-on" : "")"
+                                            type="submit"
+                                            disabled="@(!product.Activo)"
+                                            data-role="vendible-btn"
+                                            aria-label="@(product.Vendible ? $"Ocultar {product.Nombre} del POS" : $"Mostrar {product.Nombre} en POS")">
+                                        <span class="mp-switch-dot" aria-hidden="true"></span>
+                                        <span data-role="vendible-text">@(product.Vendible ? "En caja" : "Oculto")</span>
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="mp-insumo-badge">Uso interno</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="mp-card-body">
+                        <div class="mp-price-block">
+                            <div class="mp-price-main">
+                                @if (!isInsumo)
+                                {
+                                    <strong class="mp-price-amount" data-role="price-display">Q @product.PrecioVenta.ToString("N2")</strong>
+                                    <span class="mp-price-tag @(product.PrecioDeSucursal ? "is-branch" : "")" data-role="price-origin">
+                                        @(product.PrecioDeSucursal ? $"Precio sucursal · Global Q {globalPrice:N2}" : "Precio global")
+                                    </span>
+                                }
+                                else
+                                {
+                                    <strong class="mp-price-amount is-cost">Costo Q @product.CostoUnitario.ToString("N2")</strong>
+                                    <span class="mp-price-tag">Insumo de inventario / receta</span>
+                                }
+                            </div>
+                            @if (!isInsumo)
+                            {
+                                <div class="mp-price-btns">
+                                    <button type="button" class="mp-btn mp-btn-sm mp-btn-outline js-toggle-price-editor" aria-expanded="false">
+                                        ✎ Precio
+                                    </button>
+                                    <form action="/productos/menu-pos/@product.Id/precio/global" method="post" class="hp-product-menu-form js-global-price-form" hidden="@(!product.PrecioDeSucursal)" data-role="reset-price-form"
+                                          data-confirm="El precio global de @product.Nombre pasará de Q @globalPrice.ToString("N2") a Q @product.PrecioVenta.ToString("N2") en todas las sucursales que no tengan precio propio. ¿Continuar?">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                                        <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                                        <button class="mp-btn mp-btn-sm mp-btn-ghost" type="submit" title="Guardar este precio como precio global (todas las sucursales)">↑ Global</button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+
+                        @if (!isInsumo)
+                        {
+                            <div class="mp-price-editor" data-role="price-editor" hidden>
+                                <form action="/productos/menu-pos/@product.Id/precio" method="post" class="mp-price-edit-form js-price-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                                    <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                                    <label class="mp-currency-field">
+                                        <span>Q</span>
+                                        <input name="Precio" type="number" min="0.01" step="0.01" required
+                                               value="@product.PrecioVenta.ToString("0.00", CultureInfo.InvariantCulture)"
+                                               data-role="price-input"
+                                               aria-label="Precio de @product.Nombre en @branchName" />
+                                    </label>
+                                    <button class="mp-btn mp-btn-sm mp-btn-primary" type="submit">Guardar</button>
+                                    <button class="mp-btn mp-btn-sm mp-btn-ghost js-cancel-price-editor" type="button">Cancelar</button>
+                                </form>
+                            </div>
+                        }
+
+                        <div class="mp-cat-field">
+                            <form action="/productos/menu-pos/@product.Id" method="post" class="hp-product-menu-form js-cat-select-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                                <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                                <input type="hidden" name="Vendible" value="@(product.Vendible ? "true" : "false")" data-sync-current-vendible />
+                                <label class="mp-field-label">
+                                    <span>Categoría POS</span>
+                                    <select name="Categoria" data-role="cat-select" data-lazy-category-options aria-label="Categoría de @product.Nombre">
+                                        <option value="">Sin categoría</option>
+                                        @if (!string.IsNullOrWhiteSpace(matchedCat)) { <option value="@matchedCat" selected>@matchedCat</option> }
+                                    </select>
+                                </label>
+                            </form>
+                        </div>
+                        @if (!isInsumo)
+                        {
+                            <details class="mp-cat-field">
+                                <summary>Disponibilidad y orden</summary>
+                                <form action="/productos/menu-pos/@product.Id/configuracion" method="post" class="hp-product-menu-form js-menu-config-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                                    <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                                    <label class="mp-field-label">Orden <input name="Orden" type="number" min="0" required value="@product.OrdenMenu" /></label>
+                                    <label><input type="checkbox" name="Disponible" value="true" checked="@product.DisponibleMenu" /> Disponible</label>
+                                    <button type="submit" class="mp-btn mp-btn-sm mp-btn-outline">Guardar</button>
+                                </form>
+                            </details>
+                        }
+                    </div>
+
+                    <footer class="mp-card-footer">
+                        <span class="mp-stock-badge @(lowStock ? "is-low" : "")" title="Existencia actual en @branchName">
+                            Stock: <strong>@product.Existencia.ToString("0.##")</strong> @product.Unidad
+                        </span>
+                        <div class="mp-card-links">
+                            <a class="mp-btn mp-btn-sm mp-btn-ghost" href="/productos/@Uri.EscapeDataString(product.Id)/inventario?sucursalId=@Uri.EscapeDataString(Model.SucursalId)">Stock</a>
+                            <a class="mp-btn mp-btn-sm mp-btn-outline" data-product-open href="/productos/@Uri.EscapeDataString(product.Id)/editar">Editar ficha</a>
+                        </div>
+                    </footer>
+                </article>
+            }
+}
+else
+{
+                    foreach (var product in items)
+                    {
+                        var isInsumo = product.Tipo == "Insumo";
+                        var typeLabel = product.Tipo switch { "Transformado" => "Preparado", "NoTransformado" => "Directo", "Insumo" => "Insumo", _ => product.Tipo };
+                        var globalPrice = product.PrecioGlobalMenu ?? product.PrecioVenta;
+                        var lowStock = product.Tipo != "Transformado" && product.Existencia <= product.StockMinimo && product.StockMinimo > 0;
+                        var photoUrl = product.FotoActualizadaAt is DateTime ft ? $"/producto-fotos/{Uri.EscapeDataString(product.Id)}?v={ft.Ticks}" : "";
+                        var matchedCat = categories.GetValueOrDefault(product.Categoria.Trim(), product.Categoria.Trim());
+
+                        <tr class="mp-table-row @(product.VisibleEnSucursal ? "is-visible" : "is-hidden") @(!product.Activo ? "is-inactive" : "")"
+                            data-product-row
+                            data-product-id="@product.Id">
+                            <td>
+                                @if (!isInsumo)
+                                {
+                                    <label class="mp-product-select mp-table-product-select" title="Seleccionar @product.Nombre">
+                                        <input type="checkbox" data-select-product value="@product.Id" aria-label="Seleccionar @product.Nombre" />
+                                    </label>
+                                }
+                                @if (!isInsumo)
+                                {
+                                    <form action="/productos/menu-pos/@product.Id" method="post" class="hp-product-menu-form js-menu-item-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                                        <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                                        <input type="hidden" name="Categoria" value="@matchedCat" data-sync-cat />
+                                        <input type="hidden" name="Vendible" value="@(product.Vendible ? "false" : "true")" data-sync-next-vendible />
+                                        <button class="mp-switch-pill @(product.Vendible ? "is-on" : "")" type="submit" disabled="@(!product.Activo)" data-role="vendible-btn" aria-label="@(product.Vendible ? $"Ocultar {product.Nombre}" : $"Mostrar {product.Nombre}")">
+                                            <span class="mp-switch-dot" aria-hidden="true"></span>
+                                            <span data-role="vendible-text">@(product.Vendible ? "En caja" : "Oculto")</span>
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="mp-insumo-badge">Insumo</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="mp-row-product">
+                                    @if (!string.IsNullOrEmpty(photoUrl))
+                                    {
+                                        <img class="mp-row-photo" loading="lazy" decoding="async" src="@photoUrl" alt="" />
+                                    }
+                                    <div>
+                                        <strong>@product.Nombre</strong>
+                                        <small>
+                                            @typeLabel
+                                            @if (!string.IsNullOrWhiteSpace(product.Codigo)) { <span>· @product.Codigo</span> }
+                                            @if (product.RequiereCocina) { <span>· 🍳 @(product.TiempoEstimadoMinutos is int min ? $"{min}m" : "Cocina")</span> }
+                                            @if (!product.Activo) { <span class="mp-text-danger">· Inactivo</span> }
+                                            @if (!isInsumo && product.CategoriaOcultaPos) { <span class="mp-text-danger">· Categoría oculta en POS</span> }
+                                            @if (!isInsumo && !product.DisponibleMenu) { <span class="mp-text-danger">· No disponible</span> }
+                                        </small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <form action="/productos/menu-pos/@product.Id" method="post" class="hp-product-menu-form js-cat-select-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                                    <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                                    <input type="hidden" name="Vendible" value="@(product.Vendible ? "true" : "false")" data-sync-current-vendible />
+                                    <select name="Categoria" data-role="cat-select" data-lazy-category-options aria-label="Categoría de @product.Nombre">
+                                        <option value="">Sin categoría</option>
+                                        @if (!string.IsNullOrWhiteSpace(matchedCat)) { <option value="@matchedCat" selected>@matchedCat</option> }
+                                    </select>
+                                </form>
+                            </td>
+                            <td>
+                                @if (!isInsumo)
+                                {
+                                    <div class="mp-row-price-cell">
+                                        <div>
+                                            <strong class="mp-row-price" data-role="price-display">Q @product.PrecioVenta.ToString("N2")</strong>
+                                            <small class="@(product.PrecioDeSucursal ? "mp-text-brand" : "")" data-role="price-origin">
+                                                @(product.PrecioDeSucursal ? $"Sucursal (global Q {globalPrice:N2})" : "Precio global")
+                                            </small>
+                                        </div>
+                                        <div class="mp-row-price-actions">
+                                            <button type="button" class="mp-btn mp-btn-sm mp-btn-outline js-open-price-modal" data-product-id="@product.Id">✎</button>
+                                            <form action="/productos/menu-pos/@product.Id/precio/global" method="post" class="hp-product-menu-form js-global-price-form" hidden="@(!product.PrecioDeSucursal)" data-role="reset-price-form"
+                                                  data-confirm="El precio global de @product.Nombre pasará de Q @globalPrice.ToString("N2") a Q @product.PrecioVenta.ToString("N2") en todas las sucursales que no tengan precio propio. ¿Continuar?">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="SucursalId" value="@Model.SucursalId" />
+                                                <input type="hidden" name="Consulta" value="@Model.Consulta" />
+                                                <button class="mp-btn mp-btn-sm mp-btn-ghost" type="submit" title="Guardar este precio como precio global (todas las sucursales)">↑</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="mp-text-muted">Costo Q @product.CostoUnitario.ToString("N2")</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="mp-stock-badge @(lowStock ? "is-low" : "")">
+                                    <strong>@product.Existencia.ToString("0.##")</strong> @product.Unidad
+                                </span>
+                            </td>
+                            <td>
+                                <div class="mp-row-actions">
+                                    <a class="mp-btn mp-btn-sm mp-btn-ghost" href="/productos/@Uri.EscapeDataString(product.Id)/inventario?sucursalId=@Uri.EscapeDataString(Model.SucursalId)">Stock</a>
+                                    <a class="mp-btn mp-btn-sm mp-btn-outline" data-product-open href="/productos/@Uri.EscapeDataString(product.Id)/editar">Editar ficha</a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+}

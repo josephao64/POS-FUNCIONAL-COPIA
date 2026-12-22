@@ -1,0 +1,409 @@
+/* Compact shared presentation for authenticated MVC administration. */
+@media screen {
+  .admin-panel {
+    --admin-module-inset: clamp(12px, 1.5vw, 20px);
+    --admin-module-gap: clamp(12px, 1.3vw, 18px);
+    --admin-panel-radius: 12px;
+    --admin-control-radius: 8px;
+    --admin-control-height: 38px;
+  }
+
+  .admin-panel .content-card:has(> .admin-module) {
+    padding: var(--admin-module-inset);
+    border-radius: var(--admin-panel-radius);
+  }
+
+  .admin-panel .content-card > .admin-module {
+    line-height: 1.45;
+  }
+
+  .admin-panel .content-card > .admin-module > .admin-module-heading {
+    gap: 8px 14px;
+    margin-bottom: var(--admin-module-gap);
+    padding-bottom: 11px;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-heading h1 {
+    font-size: clamp(1.4rem, 1.16rem + .55vw, 1.75rem);
+    line-height: 1.18;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-heading h1 + p {
+    margin-top: 4px;
+    font-size: .8125rem;
+    line-height: 1.4;
+  }
+
+  .admin-panel .content-card > .admin-module :is(h2, .hp-panel-header h2) {
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
+
+  .admin-panel .content-card > .admin-module :is(.hp-panel, .cg-section-card, .closure-card, .bank-card, .result-card, .user-detail-card, .user-audit-card) {
+    margin-bottom: 14px;
+    padding: 15px;
+    border-radius: 11px;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-filter {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    margin-block: 0 12px;
+    padding: 10px;
+    border-radius: 11px;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-filter > label {
+    display: grid;
+    flex: 0 1 170px;
+    align-content: end;
+    gap: 4px;
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  /* Etiqueta suelta junto a su control (label for=...): ocupa su texto y se centra con el control. */
+  .admin-panel .content-card > .admin-module .admin-module-filter > label:not(:has(input, select, textarea)) {
+    flex: 0 0 auto;
+    align-self: center;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-filter > input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="submit"]) {
+    flex: 1 1 230px;
+    width: auto;
+    min-width: 160px;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-filter :is(input:not([type="hidden"]), select) {
+    min-height: 38px;
+    padding-block: 7px;
+    font-size: 12px;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-filter :is(button, .filter-button) {
+    min-height: 38px;
+    padding: 7px 13px;
+    font-size: 12px;
+  }
+
+  /* Alineación de la barra de filtros: todos los controles y botones con la misma altura,
+     y los mensajes de validación vacíos no ocupan una fila debajo del campo. */
+  .admin-panel .content-card > .admin-module .admin-module-filter :is(
+    select,
+    input:not([type="hidden"], [type="checkbox"], [type="radio"]),
+    button,
+    .hp-button,
+    .filter-button,
+    .secondary-button,
+    .primary-button,
+    .cg-clear-filter
+  ) {
+    box-sizing: border-box;
+    /* !important: la regla genérica de botones de responsive.css (body:not(...) .content-card ...) fija 42px con mayor especificidad. */
+    height: 40px !important;
+    min-height: 40px !important;
+    padding-block: 0 !important;
+  }
+
+  /* Botones de acción en formularios de filtro (Filtrar / Limpiar / Restablecer): misma altura y tamaño de texto. */
+  .admin-panel .content-card form:is(.admin-module-filter, .ti-filters) :is(a.secondary-link, a.primary-link, button.secondary-link, button.primary-link, a.cg-clear-filter, button.primary-button, button.secondary-button, button.filter-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding-block: 0 !important;
+    font-size: 14px !important;
+    font-weight: 650;
+  }
+
+  /* "Restablecer" como enlace: mismo tamaño y texto que el botón de consultar. */
+  .admin-panel .content-card > .admin-module .admin-module-filter .cg-clear-filter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-filter :is(.field-validation-valid, span:empty) {
+    display: none;
+  }
+
+  /* Casillas en la barra de filtros: casilla y texto en línea, a la altura de los demás controles. */
+  .admin-panel .content-card > .admin-module .admin-module-filter > label:has(> input:is([type="checkbox"], [type="radio"])) {
+    display: inline-flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    align-self: flex-end;
+    gap: 8px;
+    height: 40px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-filter input:is([type="checkbox"], [type="radio"]) {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    accent-color: #267879;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-table :is(th, td) {
+    padding: 8px 11px;
+    line-height: 1.35;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-table thead th {
+    padding-block: 9px;
+    font-size: 11px;
+  }
+
+  .admin-panel .content-card > .admin-module :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
+    font-size: 12px;
+  }
+
+  .admin-panel .content-card > .admin-module :is(button, input[type="submit"], input[type="button"], a.primary-link, a.secondary-link, a.primary-button, a.secondary-button, a.hp-button, a.filter-button) {
+    min-height: 38px;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .admin-panel .content-card > .admin-module :is(.heading-actions, .hp-header-actions, .cg-top-actions, .closure-heading-actions) {
+    gap: 7px;
+  }
+
+  .admin-panel .admin-module-dialog {
+    box-sizing: border-box;
+    width: min(480px, calc(100vw - 28px));
+    max-width: none;
+    max-height: min(90dvh, 680px);
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 20px 56px #102c3a36;
+  }
+
+  .admin-panel .admin-module-dialog::backdrop {
+    background: var(--backdrop);
+  }
+
+  .admin-panel .admin-module-dialog > form {
+    display: grid;
+    gap: 10px;
+    padding: 17px;
+  }
+
+  .admin-panel .admin-module-dialog > form > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 3px;
+    padding: 0 0 11px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .admin-panel .admin-module-dialog h2 {
+    margin: 0;
+    font-size: 19px;
+  }
+
+  .admin-panel .admin-module-dialog label {
+    display: grid;
+    gap: 4px;
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 650;
+  }
+
+  .admin-panel .admin-module-dialog :is(input, select, textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--admin-control-radius);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+  }
+
+  .admin-panel .admin-module-dialog > form > footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+    padding-top: 11px;
+    border-top: 1px solid var(--line);
+  }
+
+  .admin-panel .admin-module-dialog :is(button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  /* Clients: compact search and the existing create/update action in one dialog. */
+  .admin-panel .clientes-page .clientes-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .admin-panel .clientes-page .clientes-search > input {
+    flex: 1 1 260px;
+    min-height: 38px;
+    margin: 0;
+  }
+
+  .admin-panel .clientes-page .clientes-search > button {
+    min-height: 38px;
+    margin: 0;
+  }
+
+  .admin-panel .clientes-table {
+    min-width: 560px;
+  }
+
+  .admin-panel .clientes-table td:first-child {
+    width: 60%;
+  }
+
+  .admin-panel .clientes-empty {
+    color: var(--ink-muted);
+    font-size: 12px;
+  }
+
+  .admin-panel .clientes-success {
+    margin: 0 0 10px;
+    padding: 9px 11px;
+    border: 1px solid var(--ok-border);
+    border-radius: 8px;
+    background: var(--ok-bg);
+    color: var(--ink);
+    font-size: 12px;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .admin-panel .content-card > .admin-module .admin-module-heading {
+    gap: 8px;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-heading :is(.heading-actions, .hp-header-actions, .cg-top-actions) {
+    width: 100%;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-filter > label {
+    flex: 1 1 145px;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-filter > input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="submit"]) {
+    flex-basis: 100%;
+  }
+
+  .admin-panel .clientes-page .admin-module-heading .heading-actions {
+    width: auto;
+  }
+}
+
+@media screen and (max-width: 520px) {
+  .admin-panel {
+    --admin-module-inset: 12px;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-heading :is(.heading-actions, .hp-header-actions, .cg-top-actions) > * {
+    flex: 1 1 135px;
+  }
+
+  .admin-panel .content-card > .admin-module .admin-module-filter > label,
+  .admin-panel .content-card > .admin-module .admin-module-filter > select {
+    flex: 1 1 100%;
+  }
+
+  .admin-panel .clientes-page .clientes-search > input {
+    flex-basis: 100%;
+  }
+
+  .admin-panel .admin-module-dialog > form {
+    padding: 14px;
+  }
+
+  .admin-panel .admin-module-dialog > form > footer > * {
+    flex: 1;
+  }
+}
+
+.admin-panel .clientes-page .clientes-table .catalog-row-action {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-panel .clientes-page .clientes-search > button {
+  border: 1px solid var(--brand);
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--surface);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-panel .clientes-page .heading-actions > button,
+.admin-panel .admin-module-dialog > form > footer > .primary-button {
+  border: 1px solid var(--brand);
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--surface);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-panel .admin-module-dialog > form > footer > .secondary-button {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--brand-text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.admin-panel .admin-module-dialog .dialog-close {
+  display: grid;
+  flex: 0 0 36px;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 21px;
+  cursor: pointer;
+}

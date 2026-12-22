@@ -1,0 +1,4 @@
+@model ControlOperativo.Web.Models.ProductoFormViewModel
+@{ ViewData["Title"]=Model.Id is not null?"Editar producto":"Nuevo producto"; }
+@await Html.PartialAsync("_Formulario", Model)
+@section Scripts { <script src="~/product-editor.js" asp-append-version="true"></script> }
